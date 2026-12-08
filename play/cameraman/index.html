@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cameraman</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#fff}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#view{position:fixed;inset:0;touch-action:none}
+.fix{position:fixed;pointer-events:none}
+.sm{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:500;text-shadow:0 0 3px rgba(0,0,0,.7)}
+.br{position:fixed;width:26px;height:26px;border:0 solid #fff;pointer-events:none;opacity:.9}
+#b1{left:14px;top:14px;border-left-width:2px;border-top-width:2px}
+#b2{right:14px;top:14px;border-right-width:2px;border-top-width:2px}
+#b3{left:14px;bottom:14px;border-left-width:2px;border-bottom-width:2px}
+#b4{right:14px;bottom:14px;border-right-width:2px;border-bottom-width:2px}
+#focus{left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border:1.5px solid #fff;box-sizing:border-box;transition:border-color .12s,box-shadow .12s;opacity:.95}
+#focus.on{border-color:#3ddc6a;box-shadow:0 0 6px rgba(61,220,106,.7)}
+#tl{left:36px;top:30px;display:flex;align-items:center;gap:8px}
+#rec{width:10px;height:10px;border-radius:50%;background:#e53935}
+#tr{right:36px;top:30px;display:flex;align-items:center;gap:10px}
+#tally{display:flex;align-items:center;gap:6px}
+#tdot{width:10px;height:10px;border-radius:50%;background:#e53935}
+#tally.on #tdot{background:#3ddc6a}
+#tally.loose #tdot{background:#ffb300}
+#dir{left:0;right:0;top:58px;text-align:center}
+#shwrap{position:fixed;display:flex;flex-direction:column;align-items:center;gap:8px;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%)}
+#shots{pointer-events:none}
+#shutter{width:78px;height:78px;border-radius:50%;background:#fff;border:0;padding:0;box-shadow:0 0 0 4px rgba(255,255,255,.35);touch-action:none;cursor:pointer}
+#shutter:active{background:#ddd}
+#zoom{position:fixed;right:6px;top:26%;height:40%;width:54px;touch-action:none}
+#ztrack{position:absolute;left:26px;top:20px;bottom:20px;width:2px;background:rgba(255,255,255,.8);pointer-events:none}
+#zthumb{position:absolute;left:5px;width:44px;height:44px;margin-top:-2px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.25);box-sizing:border-box}
+#zlabel{right:6px;top:calc(26% - 28px);width:54px;text-align:center}
+#recenter{position:fixed;left:16px;bottom:calc(34px + env(safe-area-inset-bottom));height:34px;padding:0 12px;border:1.5px solid #fff;background:rgba(0,0,0,.25);color:#fff;border-radius:17px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;touch-action:none}
+@media (orientation:landscape){
+#shwrap{left:auto;right:88px;top:50%;bottom:auto;transform:translateY(-50%)}
+#zoom{top:20%;height:60%}
+#zlabel{top:calc(20% - 28px)}
+#recenter{bottom:calc(20px + env(safe-area-inset-bottom))}
+}
+#flash{inset:0;background:#fff;opacity:0}
+#flash.go{animation:fl .18s ease-out}
+@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+#toast{left:0;right:0;top:64%;text-align:center;opacity:0;font-size:14px}
+#toast.go{animation:ts 1.3s ease-out}
+@keyframes ts{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+#count{left:0;right:0;top:36%;text-align:center;font-size:84px;font-weight:200;text-shadow:0 0 8px rgba(0,0,0,.6)}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none}
+.card{pointer-events:auto;background:rgba(10,12,16,.82);border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:22px 24px;max-width:320px;text-align:center}
+.card h1{margin:0 0 12px;font-size:26px;font-weight:300;letter-spacing:.3em;text-indent:.3em}
+.card p{margin:6px 0;font-size:14px;line-height:1.35;color:#e8e8e8}
+.btn{margin-top:14px;height:44px;padding:0 26px;border:1.5px solid #fff;background:#fff;color:#111;border-radius:22px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;touch-action:none}
+#results{pointer-events:auto;background:rgba(6,8,12,.92);overflow-y:auto;align-items:flex-start;touch-action:pan-y}
+#rwrap{width:100%;max-width:560px;margin:0 auto;padding:22px 16px 40px;box-sizing:border-box;text-align:center}
+#grade{font-size:64px;font-weight:200;line-height:1}
+#rstats{font-size:13px;line-height:1.7;margin:8px 0 14px;color:#ddd}
+#sheet{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ph{position:relative;background:#222;border:1px solid rgba(255,255,255,.35);line-height:0}
+.ph.big{grid-column:1/3}
+.ph img{width:100%;display:block}
+.ph span{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;line-height:1.2;background:rgba(0,0,0,.6);font-size:11px;letter-spacing:.1em;text-transform:uppercase;text-align:left}
+#dev{left:8px;top:92px;font:11px monospace;white-space:pre;background:rgba(0,0,0,.55);padding:4px;display:none;color:#0f0}
+#devmark{width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #f0f;border-radius:50%;display:none}
+body[data-phase=title] .gameui,body[data-phase=done] .gameui{display:none}
+</style>
+</head>
+<body data-phase="title">
+<canvas id="c"></canvas>
+<div id="view"></div>
+<div id="flash" class="fix"></div>
+<div class="gameui">
+<div class="br" id="b1"></div><div class="br" id="b2"></div><div class="br" id="b3"></div><div class="br" id="b4"></div>
+<div id="focus" class="fix"></div>
+<div id="tl" class="fix sm"><span id="rec"></span><span id="clock">00:00.0</span></div>
+<div id="tr" class="fix sm"><span id="lap">1/3</span><span id="tally"><span id="tdot"></span><span id="ttxt">LOST</span></span></div>
+<div id="dir" class="fix sm"></div>
+<div id="count" class="fix"></div>
+<div id="toast" class="fix sm"></div>
+<div id="zlabel" class="fix sm">1.0x</div>
+<div id="zoom"><div id="ztrack"></div><div id="zthumb"></div></div>
+<div id="shwrap"><span id="shots" class="sm">12/12</span><button id="shutter" aria-label="Shutter"></button></div>
+<button id="recenter">Re-centre</button>
+</div>
+<div id="dev" class="fix"></div><div id="devmark" class="fix"></div>
+<div id="title" class="screen"><div class="card"><h1>CAMERAMAN</h1>
+<p>Turn your phone like a camera and keep the action in the middle of the frame.</p>
+<p>Use the slider to zoom. Tap the shutter to snap photos, 12 per race.</p>
+<p>Big moments score triple. Be ready.</p>
+<button class="btn" id="start">Start</button></div></div>
+<div id="results" class="screen"><div id="rwrap"><div id="grade">-</div><div id="rstats"></div><div id="sheet"></div><button class="btn" id="again">Shoot again</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const BASE = 'https://eturner58.github.io/game-assets/kenney/3D%20assets/Racing%20Kit/Models/GLTF%20format/';
+const CARS = [
+  { name: 'RED', file: 'raceCarRed', hex: 0xd32f2f },
+  { name: 'GREEN', file: 'raceCarGreen', hex: 0x2e9d4a },
+  { name: 'ORANGE', file: 'raceCarOrange', hex: 0xf08a1c },
+  { name: 'WHITE', file: 'raceCarWhite', hex: 0xeeeeee }
+];
+const LAPS = 3, LAP_T = 25, CAR_LEN = 4, TRACK_W = 10, SHOTS = 12, SHOT_GAP = 0.4;
+const EYE = new THREE.Vector3(0, 6, 19);
+const CAR_FLIP = false;
+const $ = id => document.getElementById(id);
+
+const G = {};
+window.G = G;
+const thumbs = [];
+const MODEL_INFO = { cars: 0, fallback: 0, props: 0 };
+window.MODEL_INFO = MODEL_INFO;
+
+function rnd() {
+  G.rng = (G.rng + 0x6D2B79F5) >>> 0;
+  let t = G.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+window.setSeed = n => { G.seed = n >>> 0; G.rng = G.seed; };
+
+let QS = { seed: 1, auto: false, dev: false };
+try {
+  const p = new URLSearchParams(location.search);
+  QS = { seed: parseInt(p.get('seed'), 10) || 1, auto: p.get('auto') === '1', dev: p.get('dev') === '1' };
+} catch (e) { /* defaults */ }
+
+/* ---------- track ---------- */
+const ctrl = [[0, 0], [45, 0], [72, -25], [55, -62], [15, -72], [-10, -60], [-35, -70], [-65, -55], [-75, -22], [-45, 0]]
+  .map(p => new THREE.Vector3(p[0], 0, p[1]));
+const curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal');
+curve.arcLengthDivisions = 4000;
+const NS = 1600;
+const spaced = curve.getSpacedPoints(NS);
+const TL = curve.getLength();
+const DS = TL / NS;
+const tX = new Float32Array(NS + 1), tZ = new Float32Array(NS + 1), tTx = new Float32Array(NS + 1), tTz = new Float32Array(NS + 1), tK = new Float32Array(NS + 1);
+for (let i = 0; i <= NS; i++) {
+  tX[i] = spaced[i].x; tZ[i] = spaced[i].z;
+}
+for (let i = 0; i < NS; i++) {
+  const a = spaced[(i + 1) % NS], b = spaced[(i - 1 + NS) % NS];
+  const dx = a.x - b.x, dz = a.z - b.z, l = Math.hypot(dx, dz) || 1;
+  tTx[i] = dx / l; tTz[i] = dz / l;
+}
+tTx[NS] = tTx[0]; tTz[NS] = tTz[0];
+const kraw = new Float32Array(NS);
+for (let i = 0; i < NS; i++) {
+  const a = Math.atan2(tTx[(i + 1) % NS], tTz[(i + 1) % NS]), b = Math.atan2(tTx[(i - 1 + NS) % NS], tTz[(i - 1 + NS) % NS]);
+  let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  kraw[i] = Math.abs(d) / (2 * DS);
+}
+const SM = 20;
+for (let i = 0; i < NS; i++) {
+  let s = 0;
+  for (let k = -SM; k <= SM; k++) s += kraw[(i + k + NS) % NS];
+  tK[i] = s / (2 * SM + 1);
+}
+tK[NS] = tK[0];
+const kf = k => Math.max(0.45, 1 - 12 * k);
+let sumInv = 0;
+for (let i = 0; i < NS; i++) sumInv += DS / kf(tK[i]);
+const VMAX = sumInv / LAP_T;
+const tmpP = { x: 0, z: 0, tx: 0, tz: 0, k: 0 };
+function trackAt(d) {
+  let u = (((d % TL) + TL) % TL) / DS;
+  let i = Math.floor(u); const f = u - i;
+  if (i >= NS) i = NS - 1;
+  tmpP.x = tX[i] + (tX[i + 1] - tX[i]) * f;
+  tmpP.z = tZ[i] + (tZ[i + 1] - tZ[i]) * f;
+  let tx = tTx[i] + (tTx[i + 1] - tTx[i]) * f, tz = tTz[i] + (tTz[i + 1] - tTz[i]) * f;
+  const l = Math.hypot(tx, tz) || 1;
+  tmpP.tx = tx / l; tmpP.tz = tz / l;
+  tmpP.k = tK[i];
+  return tmpP;
+}
+
+/* ---------- three setup ---------- */
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ecfee);
+scene.fog = new THREE.Fog(0x9ecfee, 160, 480);
+scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(-40, 80, 50);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1200);
+camera.position.copy(EYE);
+camera.rotation.order = 'YXZ';
+let vw = 390, vh = 844;
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: 0x4f9a3f }));
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+function ribbon(o0, o1, y, mat) {
+  const pos = [], idx = [];
+  for (let i = 0; i < NS; i++) {
+    const px = tX[i], pz = tZ[i], rx = -tTz[i], rz = tTx[i];
+    pos.push(px + rx * o0, y, pz + rz * o0, px + rx * o1, y, pz + rz * o1);
+    const a = i * 2, b = ((i + 1) % NS) * 2;
+    idx.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat);
+  scene.add(m);
+  return m;
+}
+ribbon(-TRACK_W / 2, TRACK_W / 2, 0.03, new THREE.MeshLambertMaterial({ color: 0x3a3d42, side: THREE.DoubleSide }));
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+ribbon(-TRACK_W / 2 + 0.1, -TRACK_W / 2 + 0.5, 0.05, lineMat);
+ribbon(TRACK_W / 2 - 0.5, TRACK_W / 2 - 0.1, 0.05, lineMat);
+{
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 16;
+  const x = cv.getContext('2d');
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#111'; x.fillRect(i * 4, j * 4, 4, 4); }
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter;
+  const sl = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_W - 0.2, 1.6), new THREE.MeshBasicMaterial({ map: tex }));
+  sl.rotation.x = -Math.PI / 2;
+  const grp = new THREE.Group();
+  const t0 = trackAt(0);
+  grp.position.set(t0.x, 0.07, t0.z);
+  grp.rotation.y = Math.atan2(t0.tx, t0.tz);
+  grp.add(sl);
+  scene.add(grp);
+}
+
+/* ---------- models ---------- */
+const loader = new GLTFLoader();
+const cache = {};
+function loadModel(file) {
+  if (cache[file]) return cache[file];
+  cache[file] = new Promise(res => {
+    const timer = setTimeout(() => res(null), 8000);
+    loader.load(BASE + file + '.glb', gltf => { clearTimeout(timer); res(gltf.scene); }, undefined, () => { clearTimeout(timer); res(null); });
+  });
+  return cache[file];
+}
+function fit(obj, target, mode) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const s = new THREE.Vector3(); box.getSize(s);
+  const c = new THREE.Vector3(); box.getCenter(c);
+  const dim = mode === 'h' ? s.y : Math.max(s.x, s.z, mode === 'max' ? s.y : 0);
+  const k = target / (dim || 1);
+  obj.position.set(-c.x, -box.min.y, -c.z);
+  const g = new THREE.Group();
+  g.add(obj);
+  g.scale.setScalar(k);
+  const w = new THREE.Group();
+  w.add(g);
+  return { w, longX: s.x > s.z };
+}
+function fallbackBox(w, l, h, hex) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), new THREE.MeshLambertMaterial({ color: hex }));
+  m.position.y = h / 2;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, h * 0.5, l * 0.2), new THREE.MeshLambertMaterial({ color: 0x222222 }));
+  nose.position.set(0, h * 0.6, l * 0.4);
+  g.add(m, nose);
+  return g;
+}
+const carGroups = [];
+const carVis = [];
+
+const PROPS = [
+  ['grandStand', -14, -10, 0, 12, 'len'], ['grandStand', 14, -10, 0, 12, 'len'],
+  ['flagCheckers', -6, -6.8, 0, 3.4, 'h'], ['flagCheckers', 6, -6.8, 0, 3.4, 'h'],
+  ['tent', -84, -98, 0, 8, 'len'], ['pitsGarage', 84, -100, 0, 12, 'len'],
+  ['lightPostLarge', -84, -12, 0, 7, 'h'], ['lightPostLarge', 86, -14, 0, 7, 'h'],
+  ['lightPostLarge', -30, -84, 0, 7, 'h'], ['lightPostLarge', 36, -84, 0, 7, 'h'],
+  ['barrierRed', 84, -20, 90, 6, 'len'], ['barrierWhite', 84, -27, 90, 6, 'len'], ['barrierRed', 84, -34, 90, 6, 'len'],
+  ['barrierRed', -86, -16, 90, 6, 'len'], ['barrierWhite', -86, -23, 90, 6, 'len'], ['barrierRed', -86, -30, 90, 6, 'len'],
+  ['billboard', -50, -96, 0, 14, 'len'], ['billboardLow', 0, -98, 0, 14, 'len'], ['billboard', 50, -96, 0, 14, 'len'],
+  ['bannerTowerRed', -70, -80, 0, 9, 'h'], ['bannerTowerGreen', 72, -78, 0, 9, 'h']];
+const TREES = [[-96, -10], [-100, -40], [-92, -70], [-60, -92], [-20, -100], [24, -102], [70, -92], [96, -66], [100, -34], [96, -4], [-98, 14], [98, 16], [-110, -20], [110, -50], [-40, -110], [60, -110]];
+
+let readyResolve;
+window.READY = new Promise(r => { readyResolve = r; });
+async function buildWorld() {
+  const names = [...new Set(PROPS.map(p => p[0]).concat(['treeLarge', 'treeSmall']))];
+  const [cs, ps] = await Promise.all([Promise.all(CARS.map(c => loadModel(c.file))), Promise.all(names.map(loadModel))]);
+  const pm = {};
+  names.forEach((n, i) => { pm[n] = ps[i]; });
+  cs.forEach((m, i) => {
+    const holder = new THREE.Group();
+    let inner;
+    if (m) {
+      const f = fit(m, CAR_LEN, 'len');
+      inner = f.w;
+      inner.rotation.y = (f.longX ? Math.PI / 2 : 0) + (CAR_FLIP ? Math.PI : 0);
+      MODEL_INFO.cars++;
+    } else {
+      inner = fallbackBox(2, CAR_LEN, 1.2, CARS[i].hex);
+      MODEL_INFO.fallback++;
+    }
+    holder.add(inner);
+    scene.add(holder);
+    carGroups.push(holder);
+  });
+  const place = (n, x, z, rot, size, mode) => {
+    const m = pm[n];
+    let o;
+    if (m) { o = fit(m.clone(true), size, mode).w; MODEL_INFO.props++; }
+    else o = fallbackBox(size * 0.4, size, size * 0.4, 0x8888aa);
+    o.position.set(x, 0, z);
+    o.rotation.y = rot * Math.PI / 180;
+    scene.add(o);
+  };
+  PROPS.forEach(p => place(...p));
+  TREES.forEach((t, i) => place(i % 3 ? 'treeLarge' : 'treeSmall', t[0], t[1], i * 40, i % 3 ? 9 : 6, 'h'));
+  readyResolve(true);
+}
+
+/* ---------- race state ---------- */
+const puffs = [];
+const puffGeo = new THREE.SphereGeometry(0.7, 6, 5);
+for (let i = 0; i < 40; i++) {
+  const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xaaaaaa, transparent: true, opacity: 0 }));
+  m.visible = false;
+  scene.add(m);
+  puffs.push({ m, life: 0, vy: 0 });
+}
+let puffN = 0;
+const carPos = [0, 1, 2, 3].map(() => new THREE.Vector3());
+const carFwd = [0, 1, 2, 3].map(() => new THREE.Vector3());
+
+function reset(countdown) {
+  const keep = { seed: G.seed || QS.seed, auto: G.auto === undefined ? QS.auto : G.auto, dev: G.dev === undefined ? QS.dev : G.dev, mode: G.cam ? G.cam.mode : 'drag' };
+  Object.keys(G).forEach(k => delete G[k]);
+  Object.assign(G, {
+    seed: keep.seed, rng: keep.seed >>> 0, auto: keep.auto, dev: keep.dev,
+    phase: countdown ? 'countdown' : 'race', cd: 3, t: 0,
+    cars: [], spins: [], moments: [], momentId: 1, photos: [],
+    subject: null, q: 0, qSum: 0, coverage: 0, covPoints: 0, photoPoints: 0,
+    finishT: null, winner: null, flagId: 0, lastShot: -9, shotsLeft: SHOTS, shotLog: [],
+    cam: { yaw: 0, pitch: 0, zt: 0, mode: keep.mode }
+  });
+  thumbs.length = 0;
+  puffs.forEach(p => { p.life = 0; p.m.visible = false; });
+  for (let i = 0; i < 4; i++) {
+    G.cars.push({
+      i, d: -8 * (i + 1), lat: 0, latT: 0, v: 0,
+      base: 0.98 + 0.04 * rnd(), amp: 0.012 + 0.012 * rnd(), freq: 6.283 / (16 + 22 * rnd()), ph: rnd() * 6.283,
+      spin: -1, passT: -1, swapped: false, pend: 0
+    });
+  }
+  const t1 = 10 + rnd() * 22;
+  const t2 = t1 + 15 + rnd() * Math.max(0, 62 - (t1 + 15));
+  const c1 = Math.floor(rnd() * 4);
+  let c2 = Math.floor(rnd() * 3); if (c2 >= c1) c2++;
+  G.spins.push({ t: t1, car: c1, done: false }, { t: t2, car: c2, done: false });
+  document.body.dataset.phase = G.phase;
+  $('title').style.display = 'none';
+  $('results').style.display = 'none';
+  $('count').textContent = '';
+  updateCamera();
+  syncCars();
+}
+
+const spinF = c => {
+  if (c.spin < 0) return 1;
+  if (c.spin < 1.6) return 0.25;
+  return 0.25 + 0.75 * Math.min(1, (c.spin - 1.6) / 2);
+};
+const order = () => G.cars.slice().sort((a, b) => b.d - a.d || a.i - b.i);
+
+function stepCars(dt) {
+  const cars = G.cars, t = G.t;
+  G.spins.forEach(s => {
+    if (!s.done && t >= s.t) {
+      s.done = true;
+      cars[s.car].spin = 0;
+      G.moments.push({ id: G.momentId++, kind: 'SPIN', t0: t, t1: t + 1.6, cars: [s.car], pending: false });
+    }
+  });
+  cars.forEach(c => {
+    if (c.spin >= 0) { c.spin += dt; if (c.spin > 3.6) c.spin = -1; }
+  });
+  const vOld = cars.map(c => c.v);
+  cars.forEach(c => {
+    const pace = c.base + c.amp * Math.sin(c.freq * t + c.ph);
+    const k = c.d < 0 ? 0 : trackAt(c.d).k;
+    let target = VMAX * pace * kf(k) * spinF(c);
+    cars.forEach(o => {
+      if (o === c) return;
+      const gap = o.d - c.d;
+      if (gap > 0 && gap < 14 && Math.abs(c.lat - o.lat) < 2.4) {
+        const cap = gap < 5.5 ? vOld[o.i] * 0.85 : vOld[o.i] + (gap - 5.5) * 1.5;
+        if (cap < target) target = cap;
+      }
+    });
+    c.target = target;
+  });
+  cars.forEach(c => {
+    c.v += (c.target - c.v) * Math.min(1, 6 * dt);
+    c.d += c.v * dt;
+    delete c.target;
+  });
+  cars.forEach(c => {
+    if (c.passT >= 0) {
+      const o = cars[c.passT], rel = c.d - o.d;
+      if (rel > 6.5 || rel < -10) { c.passT = -1; c.latT = 0; c.swapped = false; c.pend = 0; }
+    } else {
+      let best = null;
+      cars.forEach(o => {
+        const gap = o.d - c.d;
+        if (gap > 0 && Math.abs(c.lat - o.lat) < 2.4 && gap < 9 + Math.max(0, c.v - o.v) * 0.9 && (!best || gap < best.d - c.d)) best = o;
+      });
+      if (best && c.v > best.v + 0.15 && c.d > 0) {
+        const free = s => cars.every(o => o === c || Math.abs(o.d - c.d) > 9 || Math.abs(o.lat - s * 3) > 2.4);
+        const side = free(1) ? 1 : (free(-1) ? -1 : 0);
+        if (side) { c.passT = best.i; c.latT = side * 3; c.swapped = false; c.pend = 0; }
+      }
+    }
+    const dl = c.latT - c.lat, mv = 3.5 * dt;
+    c.lat += Math.abs(dl) < mv ? dl : Math.sign(dl) * mv;
+  });
+  cars.forEach(c => {
+    cars.forEach(o => {
+      const gap = o.d - c.d;
+      if (gap > 0 && gap < 4.4 && Math.abs(c.lat - o.lat) < 2.2) { c.d = o.d - 4.4; c.v = Math.min(c.v, o.v); }
+    });
+  });
+}
+
+function moment(id) { return G.moments.find(m => m.id === id); }
+
+function stepEvents() {
+  const cars = G.cars, t = G.t;
+  cars.forEach(c => {
+    if (c.passT < 0) return;
+    const o = cars[c.passT];
+    if (!c.swapped) {
+      if (c.pend && !moment(c.pend)) c.pend = 0;
+      if (c.d > o.d) {
+        c.swapped = true;
+        let m = c.pend ? moment(c.pend) : null;
+        if (!m) { m = { id: G.momentId++, kind: 'OVERTAKE', cars: [c.i, o.i], t0: t - 0.6 }; G.moments.push(m); }
+        m.t1 = t + 0.9; m.pending = false; c.pend = 0;
+      } else {
+        const g = o.d - c.d, r = c.v - o.v;
+        if (!c.pend && r > 0.05 && g / r <= 0.6) {
+          const m = { id: G.momentId++, kind: 'OVERTAKE', cars: [c.i, o.i], t0: t, t1: t + 1.5, pending: true };
+          G.moments.push(m); c.pend = m.id;
+        } else if (c.pend) {
+          const m = moment(c.pend);
+          if (t - m.t0 > 1.8) { G.moments.splice(G.moments.indexOf(m), 1); c.pend = 0; }
+        }
+      }
+    }
+  });
+  const ord = order(), lead = ord[0], tot = LAPS * TL;
+  if (G.winner === null) {
+    const tl = (tot - lead.d) / Math.max(lead.v, 1);
+    if (!G.flagId && tl <= 0.5) {
+      const m = { id: G.momentId++, kind: 'CHEQUERED FLAG', cars: [lead.i], t0: t, t1: t + 1.3, pending: true };
+      G.moments.push(m); G.flagId = m.id;
+    }
+    const fin = cars.filter(c => c.d >= tot).sort((a, b) => ((a.d - tot) / Math.max(a.v, 0.1)) - ((b.d - tot) / Math.max(b.v, 0.1)))[0];
+    if (fin) {
+      G.winner = fin.i;
+      G.finishT = t - (fin.d - tot) / Math.max(fin.v, 0.1);
+      let m = G.flagId ? moment(G.flagId) : null;
+      if (!m) { m = { id: G.momentId++, kind: 'CHEQUERED FLAG', t0: G.finishT - 0.5 }; G.moments.push(m); G.flagId = m.id; }
+      m.cars = [fin.i]; m.t1 = G.finishT + 0.8; m.pending = false;
+    }
+  }
+}
+
+function chooseSubject() {
+  const cars = G.cars, t = G.t, ord = order(), lead = ord[0], tot = LAPS * TL;
+  let cand = null, strong = false;
+  const sp = cars.filter(c => c.spin >= 0 && c.spin <= 2.6).sort((a, b) => b.spin - a.spin)[0];
+  if (sp) { cand = { kind: 'spin', cars: [sp.i], label: 'SPIN! ' + CARS[sp.i].name + ' CAR' }; strong = true; }
+  if (!cand) {
+    const tl = (tot - lead.d) / Math.max(lead.v, 1);
+    if ((G.winner === null && tl <= 2) || (G.winner !== null && t <= G.finishT + 1)) {
+      cand = { kind: 'flag', cars: [G.winner === null ? lead.i : G.winner], label: 'HERE COMES THE FLAG' }; strong = true;
+    }
+  }
+  if (!cand) {
+    for (let r = 0; r < 3; r++) {
+      if (ord[r].d > 0 && ord[r].d - ord[r + 1].d < 7) {
+        const ids = [ord[r].i, ord[r + 1].i].sort();
+        cand = { kind: 'battle', cars: ids, label: 'BATTLE FOR ' + ['THE LEAD', '2ND', '3RD'][r] };
+        break;
+      }
+    }
+  }
+  if (!cand) cand = { kind: 'leader', cars: [lead.i], label: 'STAY ON THE LEADER' };
+  cand.key = cand.kind + ':' + cand.cars.join('-');
+  const cur = G.subject;
+  if (!cur) { G.subject = { kind: cand.kind, cars: cand.cars, label: cand.label, key: cand.key, since: t }; return; }
+  if (cand.key === cur.key) { cur.label = cand.label; return; }
+  if (!strong && (cur.kind === 'battle' || cur.kind === 'leader') && t - cur.since < 2) return;
+  G.subject = { kind: cand.kind, cars: cand.cars, label: cand.label, key: cand.key, since: t };
+}
+
+function syncCars() {
+  G.cars.forEach(c => {
+    const p = trackAt(c.d < 0 ? c.d : c.d), rx = -p.tz, rz = p.tx;
+    const x = p.x + rx * c.lat, z = p.z + rz * c.lat;
+    carPos[c.i].set(x, 0.8, z);
+    carFwd[c.i].set(p.tx, 0, p.tz);
+    const g = carGroups[c.i];
+    if (g) {
+      g.position.set(x, 0, z);
+      const yaw = Math.atan2(p.tx, p.tz) + (c.spin >= 0 ? 4 * Math.PI * Math.min(c.spin, 1.6) / 1.6 : 0);
+      g.rotation.y = yaw;
+    }
+  });
+}
+function stepPuffs(dt) {
+  G.cars.forEach(c => {
+    if (c.spin >= 0 && c.spin < 1.9 && Math.floor(c.spin * 20) !== Math.floor((c.spin - dt) * 20)) {
+      const p = puffs[puffN++ % puffs.length];
+      p.life = 1; p.vy = 1.2 + Math.random();
+      p.m.position.set(carPos[c.i].x + (Math.random() - 0.5) * 2, 0.8, carPos[c.i].z + (Math.random() - 0.5) * 2);
+      p.m.scale.setScalar(0.6 + Math.random() * 0.5);
+      p.m.visible = true;
+    }
+  });
+  puffs.forEach(p => {
+    if (p.life <= 0) return;
+    p.life -= dt * 0.9;
+    p.m.position.y += p.vy * dt;
+    p.m.scale.multiplyScalar(1 + dt * 1.4);
+    p.m.material.opacity = Math.max(0, p.life) * 0.6;
+    if (p.life <= 0) p.m.visible = false;
+  });
+}
+
+/* ---------- camera, coverage, photos ---------- */
+const fovOf = zt => 60 / Math.pow(8, zt);
+const motion = { a: 0, b: 0, g: 0 };
+const offsetQ = new THREE.Quaternion(), devQ = new THREE.Quaternion();
+const _e = new THREE.Euler(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+const _zee = new THREE.Vector3(0, 0, 1), _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3();
+const D2R = Math.PI / 180;
+function screenAngle() {
+  const a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+  return a * D2R;
+}
+function devQuat(out) {
+  _e.set(motion.b * D2R, motion.a * D2R, -motion.g * D2R, 'YXZ');
+  out.setFromEuler(_e);
+  out.multiply(_q1);
+  out.multiply(_q0.setFromAxisAngle(_zee, -screenAngle()));
+  return out;
+}
+function centerMotion() {
+  if (G.cam.mode !== 'motion') { G.cam.yaw = 0; G.cam.pitch = 0; return; }
+  devQuat(devQ);
+  _e.setFromQuaternion(devQ, 'YXZ');
+  offsetQ.setFromAxisAngle(_up, -_e.y);
+}
+function updateCamera() {
+  camera.fov = fovOf(G.cam.zt);
+  camera.aspect = vw / vh;
+  camera.updateProjectionMatrix();
+  camera.position.copy(EYE);
+  if (G.cam.mode === 'motion' && !G.auto) {
+    devQuat(devQ);
+    camera.quaternion.copy(offsetQ).multiply(devQ);
+  } else {
+    camera.rotation.set(G.cam.pitch, G.cam.yaw, 0, 'YXZ');
+  }
+  camera.updateMatrixWorld(true);
+}
+function proj(p) {
+  _v.copy(p).applyMatrix4(camera.matrixWorldInverse);
+  const behind = _v.z > -0.1;
+  _v.applyMatrix4(camera.projectionMatrix);
+  return { x: _v.x, y: _v.y, behind };
+}
+const _p = new THREE.Vector3();
+function measure(ids) {
+  _p.set(0, 0, 0);
+  ids.forEach(i => _p.add(carPos[i]));
+  _p.multiplyScalar(1 / ids.length);
+  const c = proj(_p);
+  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  const e = new THREE.Vector3();
+  ids.forEach(i => [-2, 2].forEach(s => {
+    e.copy(carPos[i]).addScaledVector(carFwd[i], s);
+    const r = proj(e), px = r.x * vw / 2, py = r.y * vh / 2;
+    minx = Math.min(minx, px); maxx = Math.max(maxx, px); miny = Math.min(miny, py); maxy = Math.max(maxy, py);
+  }));
+  const dim = Math.min(vw, vh);
+  const h = ids.length === 1 ? Math.hypot(maxx - minx, maxy - miny) / dim : Math.max(maxx - minx, maxy - miny) / dim;
+  const inf = !c.behind && Math.abs(c.x) < 0.9 && Math.abs(c.y) < 0.9;
+  let q = 0;
+  if (inf) {
+    const framing = 1 - Math.min(Math.max(Math.hypot(c.x, c.y) / 0.9, 0), 1) * 0.6;
+    q = framing * sizeF(h);
+  }
+  return { x: c.x, y: c.y, h, q, inf };
+}
+function sizeF(h) {
+  if (h >= 0.12 && h <= 0.5) return 1;
+  if (h < 0.12) return h >= 0.03 ? 0.2 + 0.8 * (h - 0.03) / 0.09 : 0.2 * h / 0.03;
+  return h <= 0.9 ? 1 - 0.8 * (h - 0.5) / 0.4 : 0.2;
+}
+const isOpen = () => G.moments.some(m => G.t >= m.t0 && G.t <= m.t1);
+
+function aimAuto() {
+  const ids = G.subject.cars;
+  _p.set(0, 0, 0);
+  ids.forEach(i => _p.add(carPos[i]));
+  _p.multiplyScalar(1 / ids.length).sub(EYE);
+  G.cam.yaw = Math.atan2(-_p.x, -_p.z);
+  G.cam.pitch = Math.atan2(_p.y, Math.hypot(_p.x, _p.z));
+  updateCamera();
+  const m = measure(ids);
+  if (m.h > 0) {
+    const nf = Math.min(60, Math.max(7.5, 2 * Math.atan(Math.tan(camera.fov * D2R / 2) * m.h / 0.3) / D2R));
+    G.cam.zt = Math.log(60 / nf) / Math.log(8);
+  }
+  updateCamera();
+}
+
+const thumbCv = document.createElement('canvas');
+function takePhoto() {
+  if (G.phase !== 'race' || G.shotsLeft <= 0 || G.t - G.lastShot < SHOT_GAP) return false;
+  updateCamera();
+  syncCars();
+  renderer.render(scene, camera);
+  let best = 0;
+  const inf = [];
+  for (let i = 0; i < 4; i++) {
+    const m = measure([i]);
+    inf[i] = m.inf;
+    if (m.inf) best = Math.max(best, m.q);
+  }
+  let label = inf.some(Boolean) ? '' : 'MISSED', score = best * 100;
+  if (label === '') {
+    const mm = G.moments.find(m => G.t >= m.t0 && G.t <= m.t1 && m.cars.every(i => inf[i]));
+    if (mm) { label = mm.kind; score *= 3; }
+  }
+  const sc = 320 / Math.max(canvas.width, canvas.height);
+  thumbCv.width = Math.max(1, Math.round(canvas.width * sc));
+  thumbCv.height = Math.max(1, Math.round(canvas.height * sc));
+  thumbCv.getContext('2d').drawImage(canvas, 0, 0, thumbCv.width, thumbCv.height);
+  thumbs.push(thumbCv.toDataURL('image/jpeg', 0.8));
+  G.photos.push({ t: G.t, score, label });
+  G.photoPoints += score;
+  G.shotsLeft--;
+  G.lastShot = G.t;
+  feedback(score, label);
+  return true;
+}
+let actx = null;
+function initAudio() {
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { actx = null; }
+}
+function feedback(score, label) {
+  const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  const t = $('toast'); t.textContent = (label === 'MISSED' ? 'MISSED' : '+' + Math.round(score) + (label ? '  ' + label : '')); t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
+  if (!actx) return;
+  try {
+    const n = Math.floor(actx.sampleRate * 0.06), b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const s = actx.createBufferSource(); s.buffer = b;
+    const g = actx.createGain(); g.gain.value = 0.4;
+    s.connect(g); g.connect(actx.destination); s.start();
+  } catch (e) { /* no audio */ }
+}
+
+/* ---------- step ---------- */
+function step(dt) {
+  if (G.phase === 'countdown') {
+    G.cd -= dt;
+    if (G.cd <= 0) { G.phase = 'race'; G.t = 0; centerMotion(); document.body.dataset.phase = 'race'; }
+    updateCamera();
+    return;
+  }
+  if (G.phase !== 'race') { updateCamera(); return; }
+  G.t += dt;
+  stepCars(dt);
+  stepEvents();
+  syncCars();
+  chooseSubject();
+  updateCamera();
+  if (G.auto) aimAuto();
+  const m = measure(G.subject.cars);
+  G.q = m.q;
+  G.qSum += m.q * dt;
+  G.covPoints += m.q * 100 * dt * (isOpen() ? 2 : 1);
+  G.coverage = G.qSum / G.t * 100;
+  if (G.auto) {
+    for (const mo of G.moments) {
+      if (mo.pending || mo.shot || G.t > mo.t1 || G.t < (mo.t0 + mo.t1) / 2) continue;
+      if (mo.kind === 'OVERTAKE' && G.shotsLeft <= 2) continue;
+      if (takePhoto()) mo.shot = true;
+    }
+  }
+  stepPuffs(dt);
+  if (G.finishT !== null && G.t >= G.finishT + 3) { G.phase = 'done'; document.body.dataset.phase = 'done'; showResults(); }
+}
+window.step = step;
+window.startRace = () => { reset(false); centerMotion(); updateCamera(); };
+
+function grade(c) { return c >= 85 ? 'S' : c >= 70 ? 'A' : c >= 55 ? 'B' : c >= 40 ? 'C' : 'D'; }
+function showResults() {
+  $('grade').textContent = grade(G.coverage);
+  $('rstats').innerHTML = 'Coverage ' + G.coverage.toFixed(1) + '%<br>Coverage points ' + Math.round(G.covPoints) +
+    '<br>Photo points ' + Math.round(G.photoPoints) + '<br><b>Total ' + Math.round(G.covPoints + G.photoPoints) + '</b>';
+  const sheet = $('sheet');
+  sheet.textContent = '';
+  const idx = G.photos.map((p, i) => i).sort((a, b) => G.photos[b].score - G.photos[a].score);
+  idx.forEach((pi, n) => {
+    const p = G.photos[pi], d = document.createElement('div');
+    d.className = 'ph' + (n === 0 ? ' big' : '');
+    const im = document.createElement('img'); im.src = thumbs[pi]; im.alt = 'photo';
+    const sp = document.createElement('span');
+    sp.textContent = Math.round(p.score) + (p.label ? '  ' + p.label : '');
+    d.append(im, sp);
+    sheet.append(d);
+  });
+  if (!idx.length) sheet.textContent = 'No photos taken.';
+  $('results').style.display = 'flex';
+  $('results').scrollTop = 0;
+}
+
+/* ---------- input ---------- */
+function setZoom(zt) { G.cam.zt = Math.min(1, Math.max(0, zt)); updateCamera(); }
+const view = $('view'), ptrs = new Map();
+let pinch = 0;
+view.addEventListener('pointerdown', e => {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { view.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+});
+view.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch > 0 && d > 0) setZoom(G.cam.zt + Math.log(d / pinch) / Math.log(8));
+    pinch = d;
+  } else if (G.cam.mode !== 'motion') {
+    const k = camera.fov * D2R / vh;
+    G.cam.yaw += dx * k;
+    G.cam.pitch = Math.min(Math.PI / 3, Math.max(-Math.PI / 3, G.cam.pitch + dy * k));
+    updateCamera();
+  }
+});
+const endPtr = e => { ptrs.delete(e.pointerId); pinch = 0; };
+view.addEventListener('pointerup', endPtr);
+view.addEventListener('pointercancel', endPtr);
+view.addEventListener('wheel', e => { e.preventDefault(); setZoom(G.cam.zt - e.deltaY * 0.0008); }, { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+const zoomEl = $('zoom');
+function zoomFromPointer(e) {
+  const r = zoomEl.getBoundingClientRect();
+  setZoom(1 - (e.clientY - r.top - 22) / (r.height - 44));
+}
+zoomEl.addEventListener('pointerdown', e => { e.preventDefault(); zoomEl.setPointerCapture(e.pointerId); zoomEl.dataset.drag = e.pointerId; zoomFromPointer(e); });
+zoomEl.addEventListener('pointermove', e => { if (zoomEl.dataset.drag == e.pointerId) zoomFromPointer(e); });
+const zEnd = e => { if (zoomEl.dataset.drag == e.pointerId) delete zoomEl.dataset.drag; };
+zoomEl.addEventListener('pointerup', zEnd);
+zoomEl.addEventListener('pointercancel', zEnd);
+
+$('shutter').addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); takePhoto(); });
+document.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); takePhoto(); } });
+$('recenter').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (G.cam.mode === 'motion') centerMotion(); else { G.cam.yaw = 0; G.cam.pitch = 0; updateCamera(); }
+});
+
+function onOrient(e) {
+  if (e.alpha === null || e.alpha === undefined) return;
+  motion.a = e.alpha; motion.b = e.beta || 0; motion.g = e.gamma || 0;
+  if (G.cam.mode !== 'motion') { G.cam.mode = 'motion'; centerMotion(); }
+}
+window.addEventListener('deviceorientation', onOrient);
+$('start').addEventListener('click', async () => {
+  try {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      await DeviceOrientationEvent.requestPermission();
+    }
+  } catch (e) { /* drag fallback */ }
+  initAudio();
+  reset(true);
+});
+$('again').addEventListener('click', () => { window.setSeed(G.seed + 1); reset(true); });
+
+/* ---------- HUD and loop ---------- */
+function fmt(t) {
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return String(m).padStart(2, '0') + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+function hud() {
+  const ph = G.phase;
+  $('clock').textContent = fmt(ph === 'race' || ph === 'done' ? G.t : 0);
+  $('count').textContent = ph === 'countdown' ? String(Math.max(1, Math.ceil(G.cd))) : (ph === 'race' && G.t < 0.7 ? 'GO' : '');
+  $('dir').textContent = ph === 'race' && G.subject ? G.subject.label : '';
+  const lead = Math.max(...G.cars.map(c => c.d));
+  $('lap').textContent = Math.min(LAPS, Math.max(0, Math.floor(lead / TL)) + 1) + '/' + LAPS;
+  const q = G.q || 0;
+  $('focus').classList.toggle('on', q >= 0.6);
+  const ty = $('tally');
+  ty.className = q >= 0.6 ? 'on' : q >= 0.2 ? 'loose' : '';
+  $('ttxt').textContent = q >= 0.6 ? 'ON AIR' : q >= 0.2 ? 'LOOSE' : 'LOST';
+  $('shots').textContent = G.shotsLeft + '/' + SHOTS;
+  const th = $('zthumb'), zh = zoomEl.clientHeight;
+  th.style.top = ((1 - G.cam.zt) * (zh - 44)) + 'px';
+  $('zlabel').textContent = Math.pow(8, G.cam.zt).toFixed(1) + 'x';
+  if (G.dev) {
+    const dv = $('dev'), mk = $('devmark');
+    dv.style.display = 'block';
+    const sub = G.subject;
+    let s = 'q ' + q.toFixed(2) + '  subject ' + (sub ? sub.kind : '-') + '  t ' + G.t.toFixed(1) + '\n';
+    G.moments.forEach(m => { s += m.kind + ' ' + m.t0.toFixed(1) + '-' + m.t1.toFixed(1) + (m.pending ? ' pend' : '') + (G.t >= m.t0 && G.t <= m.t1 ? ' OPEN' : '') + '\n'; });
+    dv.textContent = s;
+    if (sub) {
+      const m = measure(sub.cars);
+      mk.style.display = 'block';
+      mk.style.left = ((m.x + 1) / 2 * vw) + 'px';
+      mk.style.top = ((1 - m.y) / 2 * vh) + 'px';
+    }
+  }
+}
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!window.PAUSE && (G.phase === 'countdown' || G.phase === 'race')) step(dt);
+  else if (G.phase === 'title') { updateCamera(); }
+  hud();
+  renderer.render(scene, camera);
+}
+function resize() {
+  vw = window.innerWidth; vh = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(vw, vh, false);
+  updateCamera();
+}
+let rt = 0;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+window.addEventListener('orientationchange', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+
+window.PAUSE = false;
+reset(true);
+resize();
+G.phase = 'title';
+document.body.dataset.phase = 'title';
+$('title').style.display = 'flex';
+requestAnimationFrame(loop);
+buildWorld().then(() => { syncCars(); });
+</script>
+</body>
+</html>

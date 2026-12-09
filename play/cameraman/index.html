@@ -117,7 +117,7 @@ const CARS = [
   { name: 'ORANGE', file: 'raceCarOrange', hex: 0xf08a1c },
   { name: 'WHITE', file: 'raceCarWhite', hex: 0xeeeeee }
 ];
-const LAPS = 3, LAP_T = 25, CAR_LEN = 4, TRACK_W = 10, SHOTS = 12, SHOT_GAP = 0.4;
+const LAPS = 2, LAP_T = 25, CAR_LEN = 4, TRACK_W = 10, SHOTS = 12, SHOT_GAP = 0.4;
 const EYE = new THREE.Vector3(0, 6, 19);
 const CAR_FLIP = false;
 const $ = id => document.getElementById(id);
@@ -370,8 +370,8 @@ function reset(phase, kind) {
       spin: -1, passT: -1, swapped: false, pend: 0
     });
   }
-  const t1 = 10 + rnd() * 22;
-  const t2 = t1 + 15 + rnd() * Math.max(0, 62 - (t1 + 15));
+  const t1 = 8 + rnd() * 14;
+  const t2 = t1 + 15 + rnd() * Math.max(0, 42 - (t1 + 15));
   const c1 = Math.floor(rnd() * 4);
   let c2 = Math.floor(rnd() * 3); if (c2 >= c1) c2++;
   G.spins.push({ t: t1, car: c1, done: false }, { t: t2, car: c2, done: false });

@@ -63,7 +63,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none
 .ph span{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;line-height:1.2;background:rgba(0,0,0,.6);font-size:11px;letter-spacing:.1em;text-transform:uppercase;text-align:left}
 #dev{left:8px;top:92px;font:11px monospace;white-space:pre;background:rgba(0,0,0,.55);padding:4px;display:none;color:#0f0}
 #devmark{width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #f0f;border-radius:50%;display:none}
-body[data-phase=title] .gameui,body[data-phase=done] .gameui{display:none}
+body[data-phase=title] .gameui,body[data-phase=done] .gameui,body[data-phase=assign] .gameui{display:none}
+#sc{left:36px;top:52px;font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center}
+#x2{display:none;border:1px solid #fff;padding:0 4px;font-size:10px;border-radius:2px}
+#assign .card{max-width:340px;text-align:left}
+#assign .hd{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#ccc}
+#assign .job{display:flex;align-items:center;gap:10px;margin:8px 0 12px;font-size:19px;letter-spacing:.1em;text-transform:uppercase;font-weight:500}
+#sw{width:18px;height:18px;border:1.5px solid #fff;display:inline-block;flex:none}
+#assign p{font-size:13px;letter-spacing:.02em}
+#assign .btn{display:block;margin:14px auto 0}
+#rjob{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#ccc;margin-bottom:10px}
+@media (orientation:landscape){
+#assign .card{max-width:600px;padding:14px 22px}
+#assign .job{margin:4px 0 8px;font-size:17px}
+#assign p{margin:4px 0;font-size:12.5px;line-height:1.3}
+#assign .btn{margin-top:10px;height:40px}
+#rwrap{padding-top:14px}
+}
 </style>
 </head>
 <body data-phase="title">
@@ -74,6 +90,7 @@ body[data-phase=title] .gameui,body[data-phase=done] .gameui{display:none}
 <div class="br" id="b1"></div><div class="br" id="b2"></div><div class="br" id="b3"></div><div class="br" id="b4"></div>
 <div id="focus" class="fix"></div>
 <div id="tl" class="fix sm"><span id="rec"></span><span id="clock">00:00.0</span></div>
+<div id="sc" class="fix sm"><span id="score">0</span><span id="x2">x2</span></div>
 <div id="tr" class="fix sm"><span id="lap">1/3</span><span id="tally"><span id="tdot"></span><span id="ttxt">LOST</span></span></div>
 <div id="dir" class="fix sm"></div>
 <div id="count" class="fix"></div>
@@ -85,11 +102,9 @@ body[data-phase=title] .gameui,body[data-phase=done] .gameui{display:none}
 </div>
 <div id="dev" class="fix"></div><div id="devmark" class="fix"></div>
 <div id="title" class="screen"><div class="card"><h1>CAMERAMAN</h1>
-<p>Turn your phone like a camera and keep the action in the middle of the frame.</p>
-<p>Use the slider to zoom. Tap the shutter to snap photos, 12 per race.</p>
-<p>Big moments score triple. Be ready.</p>
 <button class="btn" id="start">Start</button></div></div>
-<div id="results" class="screen"><div id="rwrap"><div id="grade">-</div><div id="rstats"></div><div id="sheet"></div><button class="btn" id="again">Shoot again</button></div></div>
+<div id="assign" class="screen"><div class="card"><div class="hd" id="ahd"></div><div class="job"><span id="sw"></span><span id="ajob"></span></div><p id="avid"></p><p id="apho"></p><button class="btn" id="roll">Roll camera</button></div></div>
+<div id="results" class="screen"><div id="rwrap"><div id="rjob"></div><div id="grade">-</div><div id="rstats"></div><div id="sheet"></div><button class="btn" id="again">Shoot again</button></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -332,12 +347,15 @@ let puffN = 0;
 const carPos = [0, 1, 2, 3].map(() => new THREE.Vector3());
 const carFwd = [0, 1, 2, 3].map(() => new THREE.Vector3());
 
-function reset(countdown) {
+const JOBS = ['COVER', 'FOLLOW', 'LEADER'];
+let raceNo = 1;
+function reset(phase, kind) {
+  if (kind) raceNo = JOBS.indexOf(kind) + 1;
   const keep = { seed: G.seed || QS.seed, auto: G.auto === undefined ? QS.auto : G.auto, dev: G.dev === undefined ? QS.dev : G.dev, mode: G.cam ? G.cam.mode : 'drag' };
   Object.keys(G).forEach(k => delete G[k]);
   Object.assign(G, {
     seed: keep.seed, rng: keep.seed >>> 0, auto: keep.auto, dev: keep.dev,
-    phase: countdown ? 'countdown' : 'race', cd: 3, t: 0,
+    phase, cd: 3, t: 0, raceNo, job: null, dbl: false,
     cars: [], spins: [], moments: [], momentId: 1, photos: [],
     subject: null, q: 0, qSum: 0, coverage: 0, covPoints: 0, photoPoints: 0,
     finishT: null, winner: null, flagId: 0, lastShot: -9, shotsLeft: SHOTS, shotLog: [],
@@ -357,9 +375,13 @@ function reset(countdown) {
   const c1 = Math.floor(rnd() * 4);
   let c2 = Math.floor(rnd() * 3); if (c2 >= c1) c2++;
   G.spins.push({ t: t1, car: c1, done: false }, { t: t2, car: c2, done: false });
+  const fc = Math.floor(rnd() * 4);
+  G.job = { kind: JOBS[(raceNo - 1) % 3], car: null };
+  if (G.job.kind === 'FOLLOW') G.job.car = fc;
   document.body.dataset.phase = G.phase;
   $('title').style.display = 'none';
   $('results').style.display = 'none';
+  $('assign').style.display = 'none';
   $('count').textContent = '';
   updateCamera();
   syncCars();
@@ -378,7 +400,7 @@ function stepCars(dt) {
     if (!s.done && t >= s.t) {
       s.done = true;
       cars[s.car].spin = 0;
-      G.moments.push({ id: G.momentId++, kind: 'SPIN', t0: t, t1: t + 1.6, cars: [s.car], pending: false });
+      G.moments.push({ id: G.momentId++, kind: 'SPIN', t0: t, t1: t + 1.6, cars: [s.car], pending: false, lead: order()[0].i === s.car });
     }
   });
   cars.forEach(c => {
@@ -443,12 +465,13 @@ function stepEvents() {
       if (c.d > o.d) {
         c.swapped = true;
         let m = c.pend ? moment(c.pend) : null;
-        if (!m) { m = { id: G.momentId++, kind: 'OVERTAKE', cars: [c.i, o.i], t0: t - 0.6 }; G.moments.push(m); }
+        if (!m) { m = { id: G.momentId++, kind: 'OVERTAKE', cars: [c.i, o.i], t0: t - 0.6, lead: false }; G.moments.push(m); }
+        m.lead = m.lead || order()[0] === c;
         m.t1 = t + 0.9; m.pending = false; c.pend = 0;
       } else {
         const g = o.d - c.d, r = c.v - o.v;
         if (!c.pend && r > 0.05 && g / r <= 0.6) {
-          const m = { id: G.momentId++, kind: 'OVERTAKE', cars: [c.i, o.i], t0: t, t1: t + 1.5, pending: true };
+          const m = { id: G.momentId++, kind: 'OVERTAKE', cars: [c.i, o.i], t0: t, t1: t + 1.5, pending: true, lead: order()[0] === o };
           G.moments.push(m); c.pend = m.id;
         } else if (c.pend) {
           const m = moment(c.pend);
@@ -461,7 +484,7 @@ function stepEvents() {
   if (G.winner === null) {
     const tl = (tot - lead.d) / Math.max(lead.v, 1);
     if (!G.flagId && tl <= 0.5) {
-      const m = { id: G.momentId++, kind: 'CHEQUERED FLAG', cars: [lead.i], t0: t, t1: t + 1.3, pending: true };
+      const m = { id: G.momentId++, kind: 'CHEQUERED FLAG', cars: [lead.i], t0: t, t1: t + 1.3, pending: true, lead: true };
       G.moments.push(m); G.flagId = m.id;
     }
     const fin = cars.filter(c => c.d >= tot).sort((a, b) => ((a.d - tot) / Math.max(a.v, 0.1)) - ((b.d - tot) / Math.max(b.v, 0.1)))[0];
@@ -469,7 +492,7 @@ function stepEvents() {
       G.winner = fin.i;
       G.finishT = t - (fin.d - tot) / Math.max(fin.v, 0.1);
       let m = G.flagId ? moment(G.flagId) : null;
-      if (!m) { m = { id: G.momentId++, kind: 'CHEQUERED FLAG', t0: G.finishT - 0.5 }; G.moments.push(m); G.flagId = m.id; }
+      if (!m) { m = { id: G.momentId++, kind: 'CHEQUERED FLAG', t0: G.finishT - 0.5, lead: true }; G.moments.push(m); G.flagId = m.id; }
       m.cars = [fin.i]; m.t1 = G.finishT + 0.8; m.pending = false;
     }
   }
@@ -496,6 +519,14 @@ function chooseSubject() {
     }
   }
   if (!cand) cand = { kind: 'leader', cars: [lead.i], label: 'STAY ON THE LEADER' };
+  if (G.job.kind === 'FOLLOW') {
+    const fc = cars[G.job.car], nm = CARS[fc.i].name;
+    cand = { kind: 'follow', cars: [fc.i], label: (fc.spin >= 0 && fc.spin <= 2.6 ? 'SPIN! ' + nm + ' CAR' : 'ON THE ' + nm + ' CAR') };
+    strong = true;
+  } else if (G.job.kind === 'LEADER') {
+    cand = { kind: 'leader', cars: [lead.i], label: 'ON THE LEADER' };
+    strong = false;
+  }
   cand.key = cand.kind + ':' + cand.cars.join('-');
   const cur = G.subject;
   if (!cur) { G.subject = { kind: cand.kind, cars: cand.cars, label: cand.label, key: cand.key, since: t }; return; }
@@ -609,7 +640,12 @@ function sizeF(h) {
   if (h < 0.12) return h >= 0.03 ? 0.2 + 0.8 * (h - 0.03) / 0.09 : 0.2 * h / 0.03;
   return h <= 0.9 ? 1 - 0.8 * (h - 0.5) / 0.4 : 0.2;
 }
-const isOpen = () => G.moments.some(m => G.t >= m.t0 && G.t <= m.t1);
+function counts(m) {
+  if (G.job.kind === 'FOLLOW') return m.cars.includes(G.job.car);
+  if (G.job.kind === 'LEADER') return m.kind === 'CHEQUERED FLAG' || !!m.lead;
+  return true;
+}
+const isOpen = () => G.moments.some(m => G.t >= m.t0 && G.t <= m.t1 && counts(m));
 
 function aimAuto() {
   const ids = G.subject.cars;
@@ -642,7 +678,7 @@ function takePhoto() {
   }
   let label = inf.some(Boolean) ? '' : 'MISSED', score = best * 100;
   if (label === '') {
-    const mm = G.moments.find(m => G.t >= m.t0 && G.t <= m.t1 && m.cars.every(i => inf[i]));
+    const mm = G.moments.find(m => G.t >= m.t0 && G.t <= m.t1 && counts(m) && m.cars.every(i => inf[i]));
     if (mm) { label = mm.kind; score *= 3; }
   }
   const sc = 320 / Math.max(canvas.width, canvas.height);
@@ -650,7 +686,7 @@ function takePhoto() {
   thumbCv.height = Math.max(1, Math.round(canvas.height * sc));
   thumbCv.getContext('2d').drawImage(canvas, 0, 0, thumbCv.width, thumbCv.height);
   thumbs.push(thumbCv.toDataURL('image/jpeg', 0.8));
-  G.photos.push({ t: G.t, score, label });
+  G.photos.push({ t: G.t, score, label, cars: label && label !== 'MISSED' ? G.moments.find(m => m.kind === label && G.t >= m.t0 && G.t <= m.t1 && counts(m) && m.cars.every(i => inf[i])).cars.slice() : [] });
   G.photoPoints += score;
   G.shotsLeft--;
   G.lastShot = G.t;
@@ -693,11 +729,12 @@ function step(dt) {
   const m = measure(G.subject.cars);
   G.q = m.q;
   G.qSum += m.q * dt;
-  G.covPoints += m.q * 100 * dt * (isOpen() ? 2 : 1);
+  G.dbl = isOpen();
+  G.covPoints += m.q * 100 * dt * (G.dbl ? 2 : 1);
   G.coverage = G.qSum / G.t * 100;
   if (G.auto) {
     for (const mo of G.moments) {
-      if (mo.pending || mo.shot || G.t > mo.t1 || G.t < (mo.t0 + mo.t1) / 2) continue;
+      if (mo.pending || mo.shot || !counts(mo) || G.t > mo.t1 || G.t < (mo.t0 + mo.t1) / 2) continue;
       if (mo.kind === 'OVERTAKE' && G.shotsLeft <= 2) continue;
       if (takePhoto()) mo.shot = true;
     }
@@ -706,10 +743,29 @@ function step(dt) {
   if (G.finishT !== null && G.t >= G.finishT + 3) { G.phase = 'done'; document.body.dataset.phase = 'done'; showResults(); }
 }
 window.step = step;
-window.startRace = () => { reset(false); centerMotion(); updateCamera(); };
+window.startRace = kind => { reset('race', kind); centerMotion(); updateCamera(); };
+function jobText(j) {
+  return j.kind === 'FOLLOW' ? 'FOLLOW THE ' + CARS[j.car].name + ' CAR' : j.kind === 'LEADER' ? 'COVER THE LEADER' : 'COVER THE ACTION';
+}
+function showAssign() {
+  const j = G.job, nm = j.kind === 'FOLLOW' ? CARS[j.car].name.toLowerCase() : '';
+  $('ahd').textContent = 'RACE ' + G.raceNo + ' \u00B7 YOUR ASSIGNMENT';
+  $('ajob').textContent = jobText(j);
+  const sw = $('sw');
+  sw.style.display = j.kind === 'FOLLOW' ? 'inline-block' : 'none';
+  if (j.kind === 'FOLLOW') sw.style.background = '#' + CARS[j.car].hex.toString(16).padStart(6, '0');
+  const tail = " More when it's near the centre and fills about a third of the screen. Too small or cut off scores less.";
+  const v = j.kind === 'FOLLOW' ? 'scores every second the ' + nm + ' car is in your frame.' : j.kind === 'LEADER' ? 'scores every second the leader is in your frame.' : "scores every second you're on the action the director calls: a spin, a close battle, or the leader.";
+  const p = j.kind === 'FOLLOW' ? 'Catch the ' + nm + ' car overtaking, spinning or winning at the flag for triple points.' : j.kind === 'LEADER' ? 'Catch a pass for the lead, a spin by the leader or the chequered flag for triple points.' : 'Catch any overtake, spin or the chequered flag for triple points.';
+  $('avid').textContent = 'VIDEO \u2014 ' + v + tail;
+  $('apho').textContent = 'PHOTOS \u2014 12 shots. ' + p;
+  $('assign').style.display = 'flex';
+}
+window.beginAssign = kind => { reset('assign', kind); showAssign(); };
 
 function grade(c) { return c >= 85 ? 'S' : c >= 70 ? 'A' : c >= 55 ? 'B' : c >= 40 ? 'C' : 'D'; }
 function showResults() {
+  $('rjob').textContent = 'ASSIGNMENT: ' + jobText(G.job);
   $('grade').textContent = grade(G.coverage);
   $('rstats').innerHTML = 'Coverage ' + G.coverage.toFixed(1) + '%<br>Coverage points ' + Math.round(G.covPoints) +
     '<br>Photo points ' + Math.round(G.photoPoints) + '<br><b>Total ' + Math.round(G.covPoints + G.photoPoints) + '</b>';
@@ -789,13 +845,26 @@ window.addEventListener('deviceorientation', onOrient);
 $('start').addEventListener('click', async () => {
   try {
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      permDone = (await DeviceOrientationEvent.requestPermission()) === 'granted';
+    }
+  } catch (e) { /* drag fallback */ }
+  initAudio();
+  reset('assign');
+  showAssign();
+});
+let permDone = false;
+$('roll').addEventListener('click', async () => {
+  try {
+    if (!permDone && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
       await DeviceOrientationEvent.requestPermission();
     }
   } catch (e) { /* drag fallback */ }
   initAudio();
-  reset(true);
+  G.phase = 'countdown';
+  document.body.dataset.phase = 'countdown';
+  $('assign').style.display = 'none';
 });
-$('again').addEventListener('click', () => { window.setSeed(G.seed + 1); reset(true); });
+$('again').addEventListener('click', () => { window.setSeed(G.seed + 1); raceNo++; reset('assign'); showAssign(); });
 
 /* ---------- HUD and loop ---------- */
 function fmt(t) {
@@ -815,6 +884,8 @@ function hud() {
   ty.className = q >= 0.6 ? 'on' : q >= 0.2 ? 'loose' : '';
   $('ttxt').textContent = q >= 0.6 ? 'ON AIR' : q >= 0.2 ? 'LOOSE' : 'LOST';
   $('shots').textContent = G.shotsLeft + '/' + SHOTS;
+  $('score').textContent = Math.round(G.covPoints + G.photoPoints);
+  $('x2').style.display = ph === 'race' && G.dbl && G.q > 0 ? 'inline-block' : 'none';
   const th = $('zthumb'), zh = zoomEl.clientHeight;
   th.style.top = ((1 - G.cam.zt) * (zh - 44)) + 'px';
   $('zlabel').textContent = Math.pow(8, G.cam.zt).toFixed(1) + 'x';
@@ -839,7 +910,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!window.PAUSE && (G.phase === 'countdown' || G.phase === 'race')) step(dt);
-  else if (G.phase === 'title') { updateCamera(); }
+  else if (G.phase === 'title' || G.phase === 'assign') { updateCamera(); }
   hud();
   renderer.render(scene, camera);
 }
@@ -854,7 +925,7 @@ window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resi
 window.addEventListener('orientationchange', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 
 window.PAUSE = false;
-reset(true);
+reset('assign');
 resize();
 G.phase = 'title';
 document.body.dataset.phase = 'title';

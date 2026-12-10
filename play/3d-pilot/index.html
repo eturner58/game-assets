@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>3D pilot</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f0;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block}
+  #hud{position:fixed;top:10px;left:10px;right:10px;color:#13314a;font-size:14px;pointer-events:none;text-shadow:0 1px 0 #fff8}
+  #hud b{font-size:16px}
+  .btn{font-family:inherit;position:fixed;bottom:28px;width:78px;height:78px;border-radius:50%;border:none;background:#ffffffcc;color:#13314a;font-weight:700;font-size:15px;box-shadow:0 3px 10px #0003}
+  .btn:active{background:#fff}
+  #jump{right:24px}
+  #swap{right:112px;bottom:60px;width:64px;height:64px;font-size:13px}
+  #stick{position:fixed;width:110px;height:110px;border-radius:50%;background:#ffffff40;border:2px solid #ffffff90;display:none;pointer-events:none}
+  #knob{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#fffd}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#13314a;background:#9fd3f0}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="load">Loading…</div>
+<div id="hud"><b id="who"></b><div id="info"></div></div>
+<div id="stick"><div id="knob"></div></div>
+<button class="btn" id="swap">Swap</button>
+<button class="btn" id="jump">Jump</button>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const params = new URLSearchParams(location.search);
+const DEV = params.get('dev') === '1';
+const KENNEY = params.get('k') || '../../kenney/3D assets/';
+const ROAD = KENNEY + 'Road Block Kit/Models/GLB format/';
+const CHAR = KENNEY + 'Animated Characters Bundle/';
+const TILE = 4;              // world units per road tile
+const T0 = performance.now();
+
+const G = window.G = { active: 0, chars: [], timings: {}, fixes: [] };
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd3f0);
+scene.fog = new THREE.Fog(0x9fd3f0, 30, 70);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(8, 14, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+scene.add(sun, sun.target);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- loading ----------
+const loader = new GLTFLoader();
+const cache = new Map();
+function load(url) {
+  if (!cache.has(url)) cache.set(url, loader.loadAsync(encodeURI(url)));
+  return cache.get(url);
+}
+async function piece(name) {
+  const g = await load(ROAD + name + '.glb');
+  const o = g.scene.clone(true);
+  o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return o;
+}
+
+// seeded PRNG for scenery placement
+let seed = 7;
+const rand = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+async function buildStreet() {
+  const t = performance.now();
+  // Measure one tile so the kit's own units map onto TILE.
+  const probe = await piece('grass-road');
+  const size = new THREE.Box3().setFromObject(probe).getSize(new THREE.Vector3());
+  const k = TILE / Math.max(size.x, size.z);
+  G.timings.tileNative = +Math.max(size.x, size.z).toFixed(3);
+  const top = new THREE.Box3().setFromObject(probe).max.y * k;   // ground surface height
+  G.groundY = top;
+
+  const N = 9, H = (N - 1) / 2;
+  const jobs = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = (i - H) * TILE, z = (j - H) * TILE;
+    let name = 'terrain-grass', rotY = 0;
+    if (j === H && i === H) name = 'grass-road-crossing';
+    else if (j === H) { name = 'grass-road'; rotY = ROAD_ROT; }
+    else if (i === H) name = 'grass-road';
+    jobs.push(piece(name).then(o => {
+      o.scale.setScalar(k); o.position.set(x, 0, z); o.rotation.y = rotY; scene.add(o);
+    }));
+    if (name === 'terrain-grass' && rand() < 0.35 && Math.abs(i - H) + Math.abs(j - H) > 1) {
+      jobs.push(piece(rand() < 0.5 ? 'tree' : 'tree-pine').then(o => {
+        o.scale.setScalar(k * (0.9 + rand() * 0.4));
+        o.position.set(x + (rand() - .5) * TILE * .5, top, z + (rand() - .5) * TILE * .5);
+        o.rotation.y = rand() * 6.28; scene.add(o);
+      }));
+    }
+  }
+  await Promise.all(jobs);
+  G.timings.street = Math.round(performance.now() - t);
+}
+const ROAD_ROT = Math.PI / 2;
+
+// Strip horizontal root motion so clips play in place (the controller moves the body).
+function inPlace(clip, flatY = false) {
+  for (const tr of clip.tracks) {
+    if (/hips\.position$/i.test(tr.name)) {
+      const v = tr.values, x0 = v[0], y0 = v[1], z0 = v[2];
+      let drift = 0;
+      for (let i = 0; i < v.length; i += 3) { drift = Math.max(drift, Math.hypot(v[i] - x0, v[i + 2] - z0)); v[i] = x0; v[i + 2] = z0; if (flatY) v[i + 1] = Math.min(v[i + 1], y0); }
+      clip.userData = { rootDrift: +drift.toFixed(3) };
+    }
+  }
+  return clip;
+}
+
+function fitHeight(obj, h) {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const s = h / (box.max.y - box.min.y);
+  obj.scale.multiplyScalar(s);
+  obj.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  return { scale: s, footOffset: -b2.min.y };
+}
+
+function makeChar(name, root, clips, height, faceOffset) {
+  const holder = new THREE.Group();
+  root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
+  const fit = fitHeight(root, height);
+  root.position.y = fit.footOffset;
+  holder.add(root);
+  root.rotation.y = faceOffset;
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = {};
+  for (const [k, clip] of Object.entries(clips)) {
+    const a = mixer.clipAction(clip);
+    if (k === 'jump') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+    actions[k] = a;
+  }
+  actions.idle.play();
+  scene.add(holder);
+  const c = { name, holder, mixer, actions, current: 'idle', vy: 0, air: false, heading: 0, fit, height };
+  G.chars.push(c);
+  return c;
+}
+
+function pickClip(gltf, want) {
+  const real = gltf.animations.filter(a => !/targeting pose/i.test(a.name));
+  return (want ? real.find(a => a.name === want) : real[0]) || real[0];
+}
+
+async function buildKenney() {
+  const t = performance.now();
+  const [model, skin, ...anims] = await Promise.all([
+    load(CHAR + 'Models/GLB format/character-medium.glb'),
+    new THREE.TextureLoader().loadAsync(encodeURI(CHAR + 'Skins/survivorMaleB.png')),
+    ...['idle', 'walk', 'run', 'jump'].map(n => load(CHAR + 'Animations/GLB format/' + n + '.glb')),
+  ]);
+  skin.flipY = false; skin.colorSpace = THREE.SRGBColorSpace;
+  model.scene.traverse(m => { if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ map: skin, roughness: .8 }); });
+  const [idle, walk, run, jump] = anims.map(g => inPlace(pickClip(g).clone()));
+  const c = makeChar('Kenney survivor (stock clips)', model.scene, { idle, walk, run, jump }, 1.7, 0);
+  c.holder.position.set(-1.2, G.groundY, 2);
+  G.timings.kenney = Math.round(performance.now() - t);
+}
+
+async function buildGoblin() {
+  const t = performance.now();
+  const [base, walkG, runG] = await Promise.all([
+    load('goblin/idle-jump.glb'), load('goblin/goblin-walk.glb'), load('goblin/goblin-run.glb'),
+  ]);
+  const idle = inPlace(pickClip(base, 'Idle').clone());
+  // Meshy's jump lifts the hips itself; cap it at the start height so the controller owns the airtime.
+  const jump = inPlace(pickClip(base, 'Regular_Jump').clone(), true);
+  const walk = inPlace(pickClip(walkG).clone());
+  const run = inPlace(pickClip(runG).clone());
+  const c = makeChar('Meshy goblin (generated)', base.scene, { idle, walk, run, jump }, 1.1, 0);
+  c.holder.position.set(1.2, G.groundY, 2);
+  G.timings.goblin = Math.round(performance.now() - t);
+}
+
+// ---------- input ----------
+const input = { x: 0, y: 0, mag: 0, jump: false };
+const keys = new Set();
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space') input.jump = true; if (e.code === 'Tab') { e.preventDefault(); swap(); } });
+addEventListener('keyup', e => keys.delete(e.code));
+const stick = document.getElementById('stick'), knob = document.getElementById('knob');
+let stickId = null, sx = 0, sy = 0;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (stickId !== null) return;
+  stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
+  stick.style.display = 'block'; stick.style.left = (sx - 55) + 'px'; stick.style.top = (sy - 55) + 'px';
+});
+addEventListener('pointermove', e => {
+  if (e.pointerId !== stickId) return;
+  let dx = e.clientX - sx, dy = e.clientY - sy; const d = Math.hypot(dx, dy), m = 45;
+  if (d > m) { dx *= m / d; dy *= m / d; }
+  knob.style.left = (35 + dx) + 'px'; knob.style.top = (35 + dy) + 'px';
+  input.x = dx / m; input.y = dy / m; input.mag = Math.min(1, d / m);
+});
+const endStick = e => { if (e.pointerId !== stickId) return; stickId = null; stick.style.display = 'none'; knob.style.left = knob.style.top = '35px'; input.x = input.y = input.mag = 0; };
+addEventListener('pointerup', endStick); addEventListener('pointercancel', endStick);
+document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); input.jump = true; });
+document.getElementById('swap').addEventListener('pointerdown', e => { e.stopPropagation(); swap(); });
+function swap() { if (G.chars.length) { G.active = (G.active + 1) % G.chars.length; hud(); } }
+
+function readInput() {
+  let x = input.x, y = input.y, mag = input.mag;
+  const kx = (keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft'));
+  const ky = (keys.has('KeyS') || keys.has('ArrowDown')) - (keys.has('KeyW') || keys.has('ArrowUp'));
+  if (kx || ky) { const d = Math.hypot(kx, ky); x = kx / d; y = ky / d; mag = keys.has('ShiftLeft') ? 0.5 : 1; }
+  return { x, y, mag };
+}
+
+// ---------- simulation ----------
+const WALK = 1.6, RUN = 4.2, GRAV = 18, JUMPV = 6.5, LIMIT = TILE * 4.3;
+function play(c, name, fade = 0.18) {
+  if (c.current === name) return;
+  const next = c.actions[name], prev = c.actions[c.current];
+  next.reset().play(); prev.crossFadeTo(next, fade, false);
+  c.current = name;
+}
+function step(dt) {
+  const c = G.chars[G.active];
+  if (c) {
+    const { x, y, mag } = readInput();
+    // camera looks down -Z, so screen up = -Z
+    const speed = mag < 0.08 ? 0 : (mag < 0.7 ? WALK : RUN) * scaleFor(c);
+    if (speed > 0) {
+      const target = Math.atan2(x, y);
+      let d = target - c.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
+      c.heading += d * Math.min(1, dt * 12);
+      c.holder.rotation.y = c.heading;
+      c.holder.position.x = THREE.MathUtils.clamp(c.holder.position.x + Math.sin(target) * speed * dt, -LIMIT, LIMIT);
+      c.holder.position.z = THREE.MathUtils.clamp(c.holder.position.z + Math.cos(target) * speed * dt, -LIMIT, LIMIT);
+    }
+    if (input.jump && !c.air) { c.vy = JUMPV; c.air = true; play(c, 'jump', 0.08); }
+    input.jump = false;
+    if (c.air) {
+      c.vy -= GRAV * dt; c.holder.position.y += c.vy * dt;
+      if (c.holder.position.y <= G.groundY) { c.holder.position.y = G.groundY; c.air = false; c.vy = 0; }
+    }
+    if (!c.air) play(c, speed === 0 ? 'idle' : (mag < 0.7 ? 'walk' : 'run'));
+    G.speed = speed;
+  }
+  for (const ch of G.chars) {
+    if (ch !== c && ch.current !== 'idle' && !ch.air) play(ch, 'idle');
+    ch.mixer.update(dt);
+  }
+}
+// Smaller characters take shorter strides: scale ground speed by height so feet don't skate.
+const scaleFor = c => c.height / 1.7;
+
+const camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  const c = G.chars[G.active]; if (!c) return;
+  camTarget.lerp(c.holder.position, Math.min(1, dt * 5));
+  camera.position.set(camTarget.x, camTarget.y + 7.5, camTarget.z + 9.5);
+  camera.lookAt(camTarget.x, camTarget.y + 0.8, camTarget.z);
+  sun.position.set(camTarget.x + 8, 14, camTarget.z + 6); sun.target.position.copy(camTarget);
+}
+
+function hud() {
+  const c = G.chars[G.active]; if (!c) return;
+  document.getElementById('who').textContent = c.name;
+  document.getElementById('info').textContent = 'Drag anywhere to move (far = run) · Jump · Swap' +
+    (DEV ? ` · loaded in ${G.timings.total} ms · street ${G.timings.street} · kenney ${G.timings.kenney} · goblin ${G.timings.goblin}` : '');
+}
+
+// ---------- boot ----------
+const clock = new THREE.Clock();
+try {
+  await buildStreet();
+  await Promise.all([buildKenney(), buildGoblin()]);
+  G.timings.total = Math.round(performance.now() - T0);
+  G.clipDrift = G.chars.map(c => Object.fromEntries(Object.entries(c.actions).map(([k, a]) => [k, a.getClip().userData?.rootDrift ?? 0])));
+  camTarget.copy(G.chars[0].holder.position);
+  document.getElementById('load').remove();
+  hud();
+  G.ready = true;
+} catch (err) {
+  document.getElementById('load').textContent = 'Load failed: ' + err.message;
+  G.error = String(err);
+}
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  step(dt); updateCamera(dt);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

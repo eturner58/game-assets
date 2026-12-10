@@ -700,30 +700,6 @@
   "usefulness": 1
  },
  {
-  "id": "3D assets/Mini Market",
-  "seen": true,
-  "description": "Low-poly 3D grocery store interior - shelves, freezer, register, cart, character - stylized flat colors.",
-  "best_for": "3D shop or market simulation, or cozy sim scene.",
-  "perspective": "isometric",
-  "style": "3d-render",
-  "color": "muted gray green orange",
-  "genres": [
-   "simulation",
-   "sandbox"
-  ],
-  "subjects": [
-   "furniture",
-   "food",
-   "props",
-   "items",
-   "characters"
-  ],
-  "tags": [
-   "low-poly"
-  ],
-  "usefulness": 1
- },
- {
   "id": "3D assets/Modular Space Kit",
   "seen": true,
   "description": "Low-poly 3D sci-fi corridor and room modular pieces in purple and orange.",
@@ -840,7 +816,7 @@
   "usefulness": 1
  },
  {
-  "id": "Archive/Roguelike Pack (15\u00d7)",
+  "id": "Archive/Roguelike Pack (15×)",
   "seen": false,
   "description": "Archived zip labeled as a 15-pack roguelike bundle; contents not extracted, no preview available.",
   "best_for": "Unknown until extracted - likely a dungeon/roguelike tile bundle.",

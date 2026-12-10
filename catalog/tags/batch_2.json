@@ -7,9 +7,20 @@
   "perspective": "side-view",
   "style": "pixel-art",
   "color": "monochrome black and white",
-  "genres": ["platformer"],
-  "subjects": ["tiles", "terrain", "enemies", "ui", "icons"],
-  "tags": ["1-bit", "tileset"],
+  "genres": [
+   "platformer"
+  ],
+  "subjects": [
+   "tiles",
+   "terrain",
+   "enemies",
+   "ui",
+   "icons"
+  ],
+  "tags": [
+   "1-bit",
+   "tileset"
+  ],
   "usefulness": 4
  },
  {
@@ -20,9 +31,20 @@
   "perspective": "side-view",
   "style": "vector-flat",
   "color": "pastel blues whites greens",
-  "genres": ["platformer", "arcade"],
-  "subjects": ["backgrounds", "nature", "buildings", "terrain"],
-  "tags": ["parallax", "silhouette"],
+  "genres": [
+   "platformer",
+   "arcade"
+  ],
+  "subjects": [
+   "backgrounds",
+   "nature",
+   "buildings",
+   "terrain"
+  ],
+  "tags": [
+   "parallax",
+   "silhouette"
+  ],
   "usefulness": 5
  },
  {
@@ -33,9 +55,23 @@
   "perspective": "top-down",
   "style": "line-art",
   "color": "black line art on parchment tan",
-  "genres": ["rpg", "strategy", "board-game"],
-  "subjects": ["icons", "terrain", "buildings", "nature", "props"],
-  "tags": ["map", "parchment", "fantasy-map"],
+  "genres": [
+   "rpg",
+   "strategy",
+   "board-game"
+  ],
+  "subjects": [
+   "icons",
+   "terrain",
+   "buildings",
+   "nature",
+   "props"
+  ],
+  "tags": [
+   "map",
+   "parchment",
+   "fantasy-map"
+  ],
   "usefulness": 4
  },
  {
@@ -46,9 +82,18 @@
   "perspective": "top-down",
   "style": "vector-flat",
   "color": "white black red pink variety",
-  "genres": ["board-game", "puzzle"],
-  "subjects": ["items", "props"],
-  "tags": ["domino", "tabletop"],
+  "genres": [
+   "board-game",
+   "puzzle"
+  ],
+  "subjects": [
+   "items",
+   "props"
+  ],
+  "tags": [
+   "domino",
+   "tabletop"
+  ],
   "usefulness": 3
  },
  {
@@ -59,9 +104,20 @@
   "perspective": "side-view",
   "style": "vector-flat",
   "color": "green orange white seasonal",
-  "genres": ["sandbox", "city-builder", "strategy"],
-  "subjects": ["nature", "foliage", "terrain"],
-  "tags": ["seasonal", "hedge"],
+  "genres": [
+   "sandbox",
+   "city-builder",
+   "strategy"
+  ],
+  "subjects": [
+   "nature",
+   "foliage",
+   "terrain"
+  ],
+  "tags": [
+   "seasonal",
+   "hedge"
+  ],
   "usefulness": 5
  },
  {
@@ -72,9 +128,22 @@
   "perspective": "hexagonal",
   "style": "3d-render",
   "color": "green brown gray earthy",
-  "genres": ["strategy", "board-game", "city-builder"],
-  "subjects": ["terrain", "buildings", "nature", "tiles"],
-  "tags": ["hex-grid", "isometric", "settlers"],
+  "genres": [
+   "strategy",
+   "board-game",
+   "city-builder"
+  ],
+  "subjects": [
+   "terrain",
+   "buildings",
+   "nature",
+   "tiles"
+  ],
+  "tags": [
+   "hex-grid",
+   "isometric",
+   "settlers"
+  ],
   "usefulness": 5
  },
  {
@@ -85,9 +154,22 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "tan wood beige monochrome",
-  "genres": ["simulation", "city-builder", "sandbox"],
-  "subjects": ["buildings", "props", "terrain"],
-  "tags": ["farm", "isometric", "wood", "zipped"],
+  "genres": [
+   "simulation",
+   "city-builder",
+   "sandbox"
+  ],
+  "subjects": [
+   "buildings",
+   "props",
+   "terrain"
+  ],
+  "tags": [
+   "farm",
+   "isometric",
+   "wood",
+   "zipped"
+  ],
   "usefulness": 3
  },
  {
@@ -98,9 +180,21 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "gray green tan neutral",
-  "genres": ["city-builder", "racing", "simulation"],
-  "subjects": ["roads", "tiles", "terrain"],
-  "tags": ["isometric", "modular", "road-pieces"],
+  "genres": [
+   "city-builder",
+   "racing",
+   "simulation"
+  ],
+  "subjects": [
+   "roads",
+   "tiles",
+   "terrain"
+  ],
+  "tags": [
+   "isometric",
+   "modular",
+   "road-pieces"
+  ],
   "usefulness": 4
  },
  {
@@ -111,9 +205,19 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "yellow green white varied",
-  "genres": ["simulation", "city-builder", "racing"],
-  "subjects": ["vehicles"],
-  "tags": ["isometric", "delivery", "8-direction"],
+  "genres": [
+   "simulation",
+   "city-builder",
+   "racing"
+  ],
+  "subjects": [
+   "vehicles"
+  ],
+  "tags": [
+   "isometric",
+   "delivery",
+   "8-direction"
+  ],
   "usefulness": 4
  },
  {
@@ -124,9 +228,20 @@
   "perspective": "side-view",
   "style": "vector-flat",
   "color": "bright pastel multicolor",
-  "genres": ["platformer"],
-  "subjects": ["characters", "animals", "terrain", "items", "nature"],
-  "tags": ["cute", "bunny"],
+  "genres": [
+   "platformer"
+  ],
+  "subjects": [
+   "characters",
+   "animals",
+   "terrain",
+   "items",
+   "nature"
+  ],
+  "tags": [
+   "cute",
+   "bunny"
+  ],
   "usefulness": 5
  },
  {
@@ -137,9 +252,21 @@
   "perspective": "top-down",
   "style": "pixel-art",
   "color": "black white plus color variant",
-  "genres": ["roguelike", "rpg"],
-  "subjects": ["tiles", "monsters", "items", "terrain"],
-  "tags": ["8x8", "dungeon", "micro"],
+  "genres": [
+   "roguelike",
+   "rpg"
+  ],
+  "subjects": [
+   "tiles",
+   "monsters",
+   "items",
+   "terrain"
+  ],
+  "tags": [
+   "8x8",
+   "dungeon",
+   "micro"
+  ],
   "usefulness": 4
  },
  {
@@ -150,9 +277,17 @@
   "perspective": "none",
   "style": "monochrome",
   "color": "white on black grayscale",
-  "genres": ["any"],
-  "subjects": ["effects", "particles"],
-  "tags": ["vfx", "particles"],
+  "genres": [
+   "any"
+  ],
+  "subjects": [
+   "effects",
+   "particles"
+  ],
+  "tags": [
+   "vfx",
+   "particles"
+  ],
   "usefulness": 5
  },
  {
@@ -163,9 +298,23 @@
   "perspective": "top-down",
   "style": "pixel-art",
   "color": "pastel pink blue gray",
-  "genres": ["city-builder", "racing", "arcade"],
-  "subjects": ["tiles", "buildings", "vehicles", "roads", "characters"],
-  "tags": ["pico-8", "retro", "8x8"],
+  "genres": [
+   "city-builder",
+   "racing",
+   "arcade"
+  ],
+  "subjects": [
+   "tiles",
+   "buildings",
+   "vehicles",
+   "roads",
+   "characters"
+  ],
+  "tags": [
+   "pico-8",
+   "retro",
+   "8x8"
+  ],
   "usefulness": 4
  },
  {
@@ -176,9 +325,22 @@
   "perspective": "side-view",
   "style": "pixel-art",
   "color": "orange brown green earthy",
-  "genres": ["simulation", "platformer", "sandbox"],
-  "subjects": ["terrain", "foliage", "food", "buildings", "items"],
-  "tags": ["farming", "crops"],
+  "genres": [
+   "simulation",
+   "platformer",
+   "sandbox"
+  ],
+  "subjects": [
+   "terrain",
+   "foliage",
+   "food",
+   "buildings",
+   "items"
+  ],
+  "tags": [
+   "farming",
+   "crops"
+  ],
   "usefulness": 4
  },
  {
@@ -189,9 +351,21 @@
   "perspective": "side-view",
   "style": "vector-flat",
   "color": "bright multicolor biome-themed",
-  "genres": ["platformer"],
-  "subjects": ["tiles", "terrain", "enemies", "items", "characters", "ui"],
-  "tags": ["multi-biome", "starter-kit"],
+  "genres": [
+   "platformer"
+  ],
+  "subjects": [
+   "tiles",
+   "terrain",
+   "enemies",
+   "items",
+   "characters",
+   "ui"
+  ],
+  "tags": [
+   "multi-biome",
+   "starter-kit"
+  ],
   "usefulness": 5
  },
  {
@@ -202,9 +376,19 @@
   "perspective": "side-view",
   "style": "vector-flat",
   "color": "orange tan green pastel",
-  "genres": ["platformer"],
-  "subjects": ["terrain", "nature", "backgrounds", "foliage"],
-  "tags": ["mushroom", "forest"],
+  "genres": [
+   "platformer"
+  ],
+  "subjects": [
+   "terrain",
+   "nature",
+   "backgrounds",
+   "foliage"
+  ],
+  "tags": [
+   "mushroom",
+   "forest"
+  ],
   "usefulness": 3
  },
  {
@@ -215,9 +399,20 @@
   "perspective": "side-view",
   "style": "vector-flat",
   "color": "gray orange yellow industrial",
-  "genres": ["platformer"],
-  "subjects": ["tiles", "terrain", "props", "items", "ui"],
-  "tags": ["industrial", "hazard"],
+  "genres": [
+   "platformer"
+  ],
+  "subjects": [
+   "tiles",
+   "terrain",
+   "props",
+   "items",
+   "ui"
+  ],
+  "tags": [
+   "industrial",
+   "hazard"
+  ],
   "usefulness": 4
  },
  {
@@ -228,9 +423,18 @@
   "perspective": "top-down",
   "style": "vector-flat",
   "color": "purple red yellow multicolor gems",
-  "genres": ["puzzle"],
-  "subjects": ["items", "ui", "icons"],
-  "tags": ["match-3", "gems"],
+  "genres": [
+   "puzzle"
+  ],
+  "subjects": [
+   "items",
+   "ui",
+   "icons"
+  ],
+  "tags": [
+   "match-3",
+   "gems"
+  ],
   "usefulness": 5
  },
  {
@@ -241,9 +445,22 @@
   "perspective": "top-down",
   "style": "vector-flat",
   "color": "orange purple gray sci-fi",
-  "genres": ["strategy", "space"],
-  "subjects": ["terrain", "buildings", "vehicles", "items", "tiles"],
-  "tags": ["rts", "alien", "sci-fi"],
+  "genres": [
+   "strategy",
+   "space"
+  ],
+  "subjects": [
+   "terrain",
+   "buildings",
+   "vehicles",
+   "items",
+   "tiles"
+  ],
+  "tags": [
+   "rts",
+   "alien",
+   "sci-fi"
+  ],
   "usefulness": 4
  },
  {
@@ -254,9 +471,19 @@
   "perspective": "side-view",
   "style": "vector-flat",
   "color": "yellow teal gray orange",
-  "genres": ["platformer", "puzzle", "arcade"],
-  "subjects": ["characters", "enemies"],
-  "tags": ["robot", "modular"],
+  "genres": [
+   "platformer",
+   "puzzle",
+   "arcade"
+  ],
+  "subjects": [
+   "characters",
+   "enemies"
+  ],
+  "tags": [
+   "robot",
+   "modular"
+  ],
   "usefulness": 3
  },
  {
@@ -267,9 +494,19 @@
   "perspective": "none",
   "style": "3d-render",
   "color": "white gray minimal",
-  "genres": ["arcade", "puzzle"],
-  "subjects": ["props", "items"],
-  "tags": ["marble", "obstacle", "minimal"],
+  "genres": [
+   "arcade",
+   "puzzle"
+  ],
+  "subjects": [
+   "props",
+   "items"
+  ],
+  "tags": [
+   "marble",
+   "obstacle",
+   "minimal"
+  ],
   "usefulness": 3
  },
  {
@@ -280,9 +517,20 @@
   "perspective": "top-down",
   "style": "3d-render",
   "color": "white gray monochrome",
-  "genres": ["shooter", "space", "arcade"],
-  "subjects": ["ships", "space", "props"],
-  "tags": ["low-poly", "asteroids"],
+  "genres": [
+   "shooter",
+   "space",
+   "arcade"
+  ],
+  "subjects": [
+   "ships",
+   "space",
+   "props"
+  ],
+  "tags": [
+   "low-poly",
+   "asteroids"
+  ],
   "usefulness": 4
  },
  {
@@ -293,9 +541,17 @@
   "perspective": "ui",
   "style": "vector-flat",
   "color": "yellow flat emoji",
-  "genres": ["any"],
-  "subjects": ["icons", "ui"],
-  "tags": ["emoji", "smiley"],
+  "genres": [
+   "any"
+  ],
+  "subjects": [
+   "icons",
+   "ui"
+  ],
+  "tags": [
+   "emoji",
+   "smiley"
+  ],
   "usefulness": 3
  },
  {
@@ -306,9 +562,20 @@
   "perspective": "top-down",
   "style": "vector-flat",
   "color": "green orange multicolor",
-  "genres": ["sports"],
-  "subjects": ["items", "characters", "tiles", "icons", "terrain"],
-  "tags": ["court", "avatar"],
+  "genres": [
+   "sports"
+  ],
+  "subjects": [
+   "items",
+   "characters",
+   "tiles",
+   "icons",
+   "terrain"
+  ],
+  "tags": [
+   "court",
+   "avatar"
+  ],
   "usefulness": 4
  },
  {
@@ -319,9 +586,22 @@
   "perspective": "top-down",
   "style": "pixel-art",
   "color": "white blue red icy",
-  "genres": ["racing", "arcade", "sports"],
-  "subjects": ["tiles", "terrain", "characters", "nature", "fonts"],
-  "tags": ["skiing", "winter"],
+  "genres": [
+   "racing",
+   "arcade",
+   "sports"
+  ],
+  "subjects": [
+   "tiles",
+   "terrain",
+   "characters",
+   "nature",
+   "fonts"
+  ],
+  "tags": [
+   "skiing",
+   "winter"
+  ],
   "usefulness": 3
  },
  {
@@ -332,23 +612,21 @@
   "perspective": "top-down",
   "style": "vector-flat",
   "color": "green tan gray multicolor",
-  "genres": ["shooter", "arcade"],
-  "subjects": ["vehicles", "effects", "terrain", "tiles"],
-  "tags": ["tanks", "top-down-shooter"],
+  "genres": [
+   "shooter",
+   "arcade"
+  ],
+  "subjects": [
+   "vehicles",
+   "effects",
+   "terrain",
+   "tiles"
+  ],
+  "tags": [
+   "tanks",
+   "top-down-shooter"
+  ],
   "usefulness": 5
- },
- {
-  "id": "3D assets/Animated Characters Protagonists",
-  "seen": true,
-  "description": "4 rigged 3D humanoid characters (cyborg, skater, ninja kid, boxer) with animations.",
-  "best_for": "3D action or brawler game needing animated player characters",
-  "perspective": "none",
-  "style": "3d-render",
-  "color": "varied costume colors dark bg",
-  "genres": ["rpg", "roguelike", "arcade"],
-  "subjects": ["characters"],
-  "tags": ["rigged", "animated", "3d-model"],
-  "usefulness": 2
  },
  {
   "id": "3D assets/Building Kit",
@@ -358,9 +636,19 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "lavender white orange pastel",
-  "genres": ["simulation", "city-builder", "rpg"],
-  "subjects": ["buildings", "props"],
-  "tags": ["modular", "architecture"],
+  "genres": [
+   "simulation",
+   "city-builder",
+   "rpg"
+  ],
+  "subjects": [
+   "buildings",
+   "props"
+  ],
+  "tags": [
+   "modular",
+   "architecture"
+  ],
   "usefulness": 2
  },
  {
@@ -371,9 +659,19 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "white green gray pastel",
-  "genres": ["city-builder", "simulation"],
-  "subjects": ["buildings", "nature", "terrain"],
-  "tags": ["suburban", "modular"],
+  "genres": [
+   "city-builder",
+   "simulation"
+  ],
+  "subjects": [
+   "buildings",
+   "nature",
+   "terrain"
+  ],
+  "tags": [
+   "suburban",
+   "modular"
+  ],
   "usefulness": 2
  },
  {
@@ -384,9 +682,19 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "red beige white wood tones",
-  "genres": ["simulation", "city-builder"],
-  "subjects": ["furniture", "buildings", "props"],
-  "tags": ["interior", "modular"],
+  "genres": [
+   "simulation",
+   "city-builder"
+  ],
+  "subjects": [
+   "furniture",
+   "buildings",
+   "props"
+  ],
+  "tags": [
+   "interior",
+   "modular"
+  ],
   "usefulness": 2
  },
  {
@@ -397,9 +705,21 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "tan blue lavender fantasy",
-  "genres": ["rpg", "strategy", "board-game"],
-  "subjects": ["props", "buildings", "characters", "nature"],
-  "tags": ["fantasy", "diorama"],
+  "genres": [
+   "rpg",
+   "strategy",
+   "board-game"
+  ],
+  "subjects": [
+   "props",
+   "buildings",
+   "characters",
+   "nature"
+  ],
+  "tags": [
+   "fantasy",
+   "diorama"
+  ],
   "usefulness": 2
  },
  {
@@ -410,9 +730,19 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "green tan orange bright",
-  "genres": ["sports", "puzzle"],
-  "subjects": ["terrain", "props", "buildings"],
-  "tags": ["minigolf", "modular"],
+  "genres": [
+   "sports",
+   "puzzle"
+  ],
+  "subjects": [
+   "terrain",
+   "props",
+   "buildings"
+  ],
+  "tags": [
+   "minigolf",
+   "modular"
+  ],
   "usefulness": 3
  },
  {
@@ -423,9 +753,21 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "teal tan white pastel",
-  "genres": ["platformer", "survival", "sandbox"],
-  "subjects": ["terrain", "nature", "foliage", "props"],
-  "tags": ["cliffs", "modular-terrain"],
+  "genres": [
+   "platformer",
+   "survival",
+   "sandbox"
+  ],
+  "subjects": [
+   "terrain",
+   "nature",
+   "foliage",
+   "props"
+  ],
+  "tags": [
+   "cliffs",
+   "modular-terrain"
+  ],
   "usefulness": 2
  },
  {
@@ -436,9 +778,22 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "muted gray green brown",
-  "genres": ["survival", "horror", "sandbox"],
-  "subjects": ["buildings", "vehicles", "terrain", "props", "nature"],
-  "tags": ["urban", "rundown"],
+  "genres": [
+   "survival",
+   "horror",
+   "sandbox"
+  ],
+  "subjects": [
+   "buildings",
+   "vehicles",
+   "terrain",
+   "props",
+   "nature"
+  ],
+  "tags": [
+   "urban",
+   "rundown"
+  ],
   "usefulness": 2
  },
  {
@@ -449,9 +804,21 @@
   "perspective": "isometric",
   "style": "3d-render",
   "color": "purple green white icy",
-  "genres": ["tower-defense", "strategy"],
-  "subjects": ["buildings", "terrain", "tiles", "nature", "props"],
-  "tags": ["tower-defense", "modular"],
+  "genres": [
+   "tower-defense",
+   "strategy"
+  ],
+  "subjects": [
+   "buildings",
+   "terrain",
+   "tiles",
+   "nature",
+   "props"
+  ],
+  "tags": [
+   "tower-defense",
+   "modular"
+  ],
   "usefulness": 3
  },
  {
@@ -463,8 +830,18 @@
   "style": "3d-render",
   "color": "unknown not previewed",
   "genres": [],
-  "subjects": ["buildings", "vehicles", "weapons", "food", "props"],
-  "tags": ["archive", "zipped", "renders"],
+  "subjects": [
+   "buildings",
+   "vehicles",
+   "weapons",
+   "food",
+   "props"
+  ],
+  "tags": [
+   "archive",
+   "zipped",
+   "renders"
+  ],
   "usefulness": 1
  },
  {
@@ -475,9 +852,18 @@
   "perspective": "ui",
   "style": "vector-flat",
   "color": "dark gray monochrome",
-  "genres": ["any"],
-  "subjects": ["ui", "icons"],
-  "tags": ["mobile", "touch-controls", "joystick"],
+  "genres": [
+   "any"
+  ],
+  "subjects": [
+   "ui",
+   "icons"
+  ],
+  "tags": [
+   "mobile",
+   "touch-controls",
+   "joystick"
+  ],
   "usefulness": 4
  },
  {
@@ -488,9 +874,20 @@
   "perspective": "top-down",
   "style": "vector-flat",
   "color": "unknown not previewed",
-  "genres": ["shooter", "space", "arcade"],
-  "subjects": ["ships", "space", "effects"],
-  "tags": ["zipped", "archive"],
+  "genres": [
+   "shooter",
+   "space",
+   "arcade"
+  ],
+  "subjects": [
+   "ships",
+   "space",
+   "effects"
+  ],
+  "tags": [
+   "zipped",
+   "archive"
+  ],
   "usefulness": 1
  },
  {
@@ -501,9 +898,17 @@
   "perspective": "none",
   "style": "vector-flat",
   "color": "teal green flat icon",
-  "genres": ["any"],
-  "subjects": ["sound"],
-  "tags": ["sfx", "impact", "audio"],
+  "genres": [
+   "any"
+  ],
+  "subjects": [
+   "sound"
+  ],
+  "tags": [
+   "sfx",
+   "impact",
+   "audio"
+  ],
   "usefulness": 3
  },
  {
@@ -514,9 +919,17 @@
   "perspective": "none",
   "style": "vector-flat",
   "color": "teal green flat icon",
-  "genres": ["arcade"],
-  "subjects": ["sound"],
-  "tags": ["sfx", "retro", "8-bit"],
+  "genres": [
+   "arcade"
+  ],
+  "subjects": [
+   "sound"
+  ],
+  "tags": [
+   "sfx",
+   "retro",
+   "8-bit"
+  ],
   "usefulness": 3
  },
  {
@@ -527,9 +940,17 @@
   "perspective": "none",
   "style": "vector-flat",
   "color": "teal green flat icon",
-  "genres": ["any"],
-  "subjects": ["sound"],
-  "tags": ["voiceover", "fighter", "dialogue"],
+  "genres": [
+   "any"
+  ],
+  "subjects": [
+   "sound"
+  ],
+  "tags": [
+   "voiceover",
+   "fighter",
+   "dialogue"
+  ],
   "usefulness": 2
  },
  {
@@ -540,9 +961,20 @@
   "perspective": "ui",
   "style": "line-art",
   "color": "white on red",
-  "genres": ["board-game", "card-game", "strategy"],
-  "subjects": ["icons", "items"],
-  "tags": ["meeple", "dice", "tabletop"],
+  "genres": [
+   "board-game",
+   "card-game",
+   "strategy"
+  ],
+  "subjects": [
+   "icons",
+   "items"
+  ],
+  "tags": [
+   "meeple",
+   "dice",
+   "tabletop"
+  ],
   "usefulness": 4
  },
  {
@@ -553,9 +985,18 @@
   "perspective": "ui",
   "style": "pixel-art",
   "color": "blue gray yellow orange",
-  "genres": ["any"],
-  "subjects": ["ui", "icons"],
-  "tags": ["keybind", "gamepad", "prompts"],
+  "genres": [
+   "any"
+  ],
+  "subjects": [
+   "ui",
+   "icons"
+  ],
+  "tags": [
+   "keybind",
+   "gamepad",
+   "prompts"
+  ],
   "usefulness": 5
  },
  {
@@ -566,9 +1007,17 @@
   "perspective": "ui",
   "style": "line-art",
   "color": "black and white",
-  "genres": ["any"],
-  "subjects": ["ui", "icons"],
-  "tags": ["cursor", "pointer"],
+  "genres": [
+   "any"
+  ],
+  "subjects": [
+   "ui",
+   "icons"
+  ],
+  "tags": [
+   "cursor",
+   "pointer"
+  ],
   "usefulness": 4
  },
  {
@@ -579,9 +1028,19 @@
   "perspective": "ui",
   "style": "vector-flat",
   "color": "brown blue tan wood-tone",
-  "genres": ["rpg", "strategy"],
-  "subjects": ["ui", "icons"],
-  "tags": ["9-patch", "fantasy-ui", "minimap"],
+  "genres": [
+   "rpg",
+   "strategy"
+  ],
+  "subjects": [
+   "ui",
+   "icons"
+  ],
+  "tags": [
+   "9-patch",
+   "fantasy-ui",
+   "minimap"
+  ],
   "usefulness": 5
  }
 ]

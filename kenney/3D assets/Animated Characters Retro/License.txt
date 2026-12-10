@@ -1,9 +1,10 @@
 	
 
-	Animated Characters Retro (1.1)
+	Animated Characters Retro (1.2)
 
 	Created/distributed by Kenney (www.kenney.nl)
-
+	Creation date: 23-11-2026
+	
 			------------------------------
 
 	License: (Creative Commons Zero, CC0)
@@ -23,5 +24,5 @@
 	Follow on social media for updates:
 
 	• Twitter:	 twitter.com/KenneyNL
-	• Instagram: instagram.com/kenney_nl
-	• Mastodon:	 mastodon.gamedev.place/@kenney
+	• BlueSky:	 bsky.app/profile/kenney.nl
+	• Instagram:	 instagram.com/kenney_nl

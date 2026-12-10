@@ -826,29 +826,6 @@
   "usefulness": 1
  },
  {
-  "id": "Archive/Road Pack",
-  "seen": false,
-  "description": "Archived zip-only pack, no preview or extracted files; likely a road tile set based on the name.",
-  "best_for": "Unknown until extracted; possibly road/racing tiles",
-  "perspective": "top-down",
-  "style": "vector-flat",
-  "color": "unknown likely grey asphalt",
-  "genres": [
-   "racing",
-   "city-builder"
-  ],
-  "subjects": [
-   "roads",
-   "tiles"
-  ],
-  "tags": [
-   "archived",
-   "zip",
-   "unverified"
-  ],
-  "usefulness": 2
- },
- {
   "id": "Audio/Casino Audio",
   "seen": true,
   "description": "Generic Kenney audio-pack icon shown (speaker plus playing cards); actual content is casino sound effects, no visuals.",

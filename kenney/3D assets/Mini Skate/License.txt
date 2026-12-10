@@ -1,9 +1,9 @@
 	
 
-	Mini Skate (1.2)
+	Mini Skate (2.0)
 
 	Created/distributed by Kenney (www.kenney.nl)
-	Creation date: 29-02-2024 16:27
+	Creation date: 12-10-2026 11:49
 	
 			------------------------------
 
@@ -23,6 +23,6 @@
 	
 	Follow on social media for updates:
 
-	• Twitter:   twitter.com/KenneyNL
+	• Twitter:	 twitter.com/KenneyNL
+	• BlueSky:	 kenney.bsky.social
 	• Instagram: instagram.com/kenney_nl
-	• Mastodon:  mastodon.gamedev.place/@kenney

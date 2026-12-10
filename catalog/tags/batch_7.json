@@ -1,0 +1,286 @@
+[
+ {
+  "id": "2D assets/Tiny City",
+  "seen": true,
+  "description": "16px pixel-art top-down city tileset: brick and concrete building walls/roofs, roads with crosswalks, street lamps, signs, trees, fences, two cars and a few townspeople.",
+  "best_for": "Top-down pixel city or town maps, small urban RPG or sim scenes.",
+  "perspective": "top-down",
+  "style": "pixel-art",
+  "color": "muted red brick, slate grey, warm wood",
+  "genres": [
+   "rpg",
+   "city-builder",
+   "simulation"
+  ],
+  "subjects": [
+   "tiles",
+   "buildings",
+   "roads",
+   "vehicles",
+   "characters",
+   "props",
+   "modern"
+  ],
+  "tags": [
+   "16px",
+   "tilemap",
+   "tiny-series"
+  ],
+  "usefulness": 4
+ },
+ {
+  "id": "2D assets/Tiny Factory",
+  "seen": true,
+  "description": "16px pixel-art top-down factory tileset: conveyor belts in every direction, pipes, machines, crates, hazard stripes, tools, gears and a worker.",
+  "best_for": "Top-down factory, automation or logistics games built on conveyor belts.",
+  "perspective": "top-down",
+  "style": "pixel-art",
+  "color": "steel grey with orange hazard accents",
+  "genres": [
+   "simulation",
+   "puzzle",
+   "strategy"
+  ],
+  "subjects": [
+   "tiles",
+   "buildings",
+   "props",
+   "items",
+   "characters",
+   "modern"
+  ],
+  "tags": [
+   "16px",
+   "tilemap",
+   "tiny-series",
+   "conveyor",
+   "factory"
+  ],
+  "usefulness": 4
+ },
+ {
+  "id": "2D assets/Scribble Planes",
+  "seen": true,
+  "description": "Hand-drawn black-outline white sketch-style top-down planes, helicopters, blimps and boats, plus island and runway tiles, trees, buildings, bullets, pickups and explosion effects.",
+  "best_for": "Top-down vertical shooters or flight games with a doodle look.",
+  "perspective": "top-down",
+  "style": "hand-drawn",
+  "color": "white with black outlines, orange accents",
+  "genres": [
+   "shooter",
+   "arcade"
+  ],
+  "subjects": [
+   "aircraft",
+   "ships",
+   "vehicles",
+   "terrain",
+   "tiles",
+   "effects",
+   "items",
+   "nature"
+  ],
+  "tags": [
+   "scribble",
+   "doodle",
+   "shmup"
+  ],
+  "usefulness": 5
+ },
+ {
+  "id": "2D assets/Scribble Platformer Expansion",
+  "seen": true,
+  "description": "Hand-drawn sketch-style side-view platformer pieces in the Scribble Platformer look: domes, towers, arches, columns, vases, banners, desert props, and coloured face blocks.",
+  "best_for": "Extending Scribble Platformer levels with desert and palace scenery.",
+  "perspective": "side-view",
+  "style": "hand-drawn",
+  "color": "white with black outlines, a few bright face blocks",
+  "genres": [
+   "platformer",
+   "puzzle"
+  ],
+  "subjects": [
+   "tiles",
+   "buildings",
+   "props",
+   "items",
+   "fantasy"
+  ],
+  "tags": [
+   "scribble",
+   "doodle",
+   "expansion"
+  ],
+  "usefulness": 4
+ },
+ {
+  "id": "2D assets/Retro Textures Liminal",
+  "seen": true,
+  "description": "Low-res retro wall, floor and ceiling textures for liminal spaces: yellowed wallpaper, office ceiling tiles and lights, pool tiles, doors including boarded and taped ones.",
+  "best_for": "Backrooms-style or retro first-person horror levels, raycaster walls.",
+  "perspective": "first-person",
+  "style": "pixel-art",
+  "color": "sickly yellow, pale blue, grey",
+  "genres": [
+   "horror",
+   "survival"
+  ],
+  "subjects": [
+   "tiles",
+   "backgrounds",
+   "props",
+   "modern"
+  ],
+  "tags": [
+   "textures",
+   "liminal",
+   "backrooms",
+   "raycaster"
+  ],
+  "usefulness": 3
+ },
+ {
+  "id": "2D assets/Skyboxes Space",
+  "seen": true,
+  "description": "Five painterly space skyboxes in purple and navy: nebula clouds, a spiral galaxy, a light band, dark starfield.",
+  "best_for": "Space backgrounds and 3D skyboxes.",
+  "perspective": "none",
+  "style": "hand-drawn",
+  "color": "purple and deep navy",
+  "genres": [
+   "space",
+   "shooter"
+  ],
+  "subjects": [
+   "backgrounds",
+   "space"
+  ],
+  "tags": [
+   "skybox",
+   "nebula",
+   "galaxy"
+  ],
+  "usefulness": 3
+ },
+ {
+  "id": "3D assets/Animated Characters Protanogists",
+  "seen": true,
+  "description": "4 rigged 3D humanoid characters (cyborg, skater, ninja kid, boxer) with animations.",
+  "best_for": "3D action or brawler game needing animated player characters",
+  "perspective": "none",
+  "style": "3d-render",
+  "color": "varied costume colors dark bg",
+  "genres": [
+   "rpg",
+   "roguelike",
+   "arcade"
+  ],
+  "subjects": [
+   "characters"
+  ],
+  "tags": [
+   "rigged",
+   "animated",
+   "3d-model"
+  ],
+  "usefulness": 2
+ },
+ {
+  "id": "Archive/Road Pack A",
+  "seen": false,
+  "description": "Archived zip-only pack, no preview or extracted files; likely a road tile set based on the name.",
+  "best_for": "Unknown until extracted; possibly road/racing tiles",
+  "perspective": "top-down",
+  "style": "vector-flat",
+  "color": "unknown likely grey asphalt",
+  "genres": [
+   "racing",
+   "city-builder"
+  ],
+  "subjects": [
+   "roads",
+   "tiles"
+  ],
+  "tags": [
+   "archived",
+   "zip",
+   "unverified"
+  ],
+  "usefulness": 2
+ },
+ {
+  "id": "3D assets/Mini Shop",
+  "seen": true,
+  "description": "Low-poly 3D grocery store interior - shelves, freezer, register, cart, character - stylized flat colors.",
+  "best_for": "3D shop or market simulation, or cozy sim scene.",
+  "perspective": "isometric",
+  "style": "3d-render",
+  "color": "muted gray green orange",
+  "genres": [
+   "simulation",
+   "sandbox"
+  ],
+  "subjects": [
+   "furniture",
+   "food",
+   "props",
+   "items",
+   "characters"
+  ],
+  "tags": [
+   "low-poly"
+  ],
+  "usefulness": 1
+ },
+ {
+  "id": "Archive/Road Pack B",
+  "seen": true,
+  "description": "Archived older 3D road tile set (the former 3D Road Pack): Low-poly 3D modular road segments, intersections and curves in gray with green edges.",
+  "best_for": "3D racing or city-builder road network construction.",
+  "perspective": "isometric",
+  "style": "3d-render",
+  "color": "muted gray green blue accents",
+  "genres": [
+   "racing",
+   "city-builder",
+   "simulation"
+  ],
+  "subjects": [
+   "roads",
+   "terrain",
+   "props"
+  ],
+  "tags": [
+   "3d-model",
+   "modular"
+  ],
+  "usefulness": 1
+ },
+ {
+  "id": "3D assets/Road Block Kit",
+  "seen": true,
+  "description": "Low-poly modular 3D road blocks: straights, curves, junctions, roundabouts, ramps, raised bridges and slopes, with orange and pale-blue variants, plus rocks and trees.",
+  "best_for": "Three.js racing or traffic games built from snap-together road tiles.",
+  "perspective": "isometric",
+  "style": "3d-render",
+  "color": "cream, slate road, orange and pale-blue accents",
+  "genres": [
+   "racing",
+   "city-builder",
+   "arcade"
+  ],
+  "subjects": [
+   "roads",
+   "tiles",
+   "terrain",
+   "props"
+  ],
+  "tags": [
+   "3d",
+   "glb",
+   "modular",
+   "road-kit"
+  ],
+  "usefulness": 1
+ }
+]

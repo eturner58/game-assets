@@ -779,30 +779,6 @@
   "usefulness": 1
  },
  {
-  "id": "3D assets/Road Pack",
-  "seen": true,
-  "description": "Low-poly 3D modular road segments, intersections and curves in gray with green edges.",
-  "best_for": "3D racing or city-builder road network construction.",
-  "perspective": "isometric",
-  "style": "3d-render",
-  "color": "muted gray green blue accents",
-  "genres": [
-   "racing",
-   "city-builder",
-   "simulation"
-  ],
-  "subjects": [
-   "roads",
-   "terrain",
-   "props"
-  ],
-  "tags": [
-   "3d-model",
-   "modular"
-  ],
-  "usefulness": 1
- },
- {
   "id": "3D assets/Toy Car Kit",
   "seen": true,
   "description": "Low-poly 3D toy vehicles, cones, dice, arches and fences in bright toy colors.",

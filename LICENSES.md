@@ -6,7 +6,7 @@ your machine.
 
 ---
 
-## 1. Kenney Game Assets All-in-1 (v3.7.0) — CC0
+## 1. Kenney Game Assets All-in-1 (v3.9.0) — CC0
 
 **Source:** https://kenney.nl · **Licence:** Creative Commons Zero (CC0 1.0)
 

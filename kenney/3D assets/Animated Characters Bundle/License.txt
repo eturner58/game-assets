@@ -1,6 +1,6 @@
 	
 
-	Animated Characters Bundle (4.0)
+	Animated Characters Bundle (4.1)
 	Formerly known as 'Kenney Character Assets'
 
 	Created/distributed by Kenney (www.kenney.nl)
@@ -26,4 +26,3 @@
 
 	• Twitter:	 twitter.com/KenneyNL
 	• Instagram: 	 instagram.com/kenney_nl
-	• Mastodon:	 mastodon.gamedev.place/@kenney

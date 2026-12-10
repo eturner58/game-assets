@@ -6385,7 +6385,7 @@
   "section": "2D assets",
   "library": "kenney",
   "path": "kenney/2D assets/Playing Cards Pack",
-  "preview": "kenney/2D assets/Playing Cards Pack/Preview.png",
+  "preview": "kenney/2D assets/Playing Cards Pack/Preview A.png",
   "files": 286,
   "bytes": 142151,
   "kinds": {
@@ -7163,6 +7163,41 @@
   "preview_local": "catalog/previews/2d-assets/retro-textures-fantasy.png"
  },
  {
+  "id": "2D assets/Retro Textures Liminal",
+  "pack": "Retro Textures Liminal",
+  "section": "2D assets",
+  "library": "kenney",
+  "path": "kenney/2D assets/Retro Textures Liminal",
+  "preview": "kenney/2D assets/Retro Textures Liminal/Preview.png",
+  "files": 105,
+  "bytes": 965696,
+  "kinds": {
+   "data": 1,
+   "preview": 2,
+   "sprite": 102
+  },
+  "formats": [
+   "png",
+   "txt"
+  ],
+  "subfolders": [
+   "PNG"
+  ],
+  "sheets": [],
+  "license": "\t\n\n\tRetro Textures Liminal (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 22-11-2026\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t bsky.app/profile/kenney.nl\n\t\u2022 Instagram:\t instagram.com/kenney_nl",
+  "sprite_sizes": [
+   [
+    "64x64",
+    55
+   ],
+   [
+    "64x128",
+    47
+   ]
+  ],
+  "preview_local": "catalog/previews/2d-assets/retro-textures-liminal.png"
+ },
+ {
   "id": "2D assets/Road Textures",
   "pack": "Road Textures",
   "section": "2D assets",
@@ -7798,6 +7833,71 @@
   "preview_local": "catalog/previews/2d-assets/scribble-dungeons.png"
  },
  {
+  "id": "2D assets/Scribble Planes",
+  "pack": "Scribble Planes",
+  "section": "2D assets",
+  "library": "kenney",
+  "path": "kenney/2D assets/Scribble Planes",
+  "preview": "kenney/2D assets/Scribble Planes/Preview.png",
+  "files": 340,
+  "bytes": 1280639,
+  "kinds": {
+   "data": 1,
+   "preview": 2,
+   "sprite": 222,
+   "sheet": 4,
+   "vector": 111
+  },
+  "formats": [
+   "png",
+   "svg",
+   "txt"
+  ],
+  "subfolders": [
+   "PNG",
+   "Tilesheet",
+   "Vector"
+  ],
+  "sheets": [
+   {
+    "path": "kenney/2D assets/Scribble Planes/Tilesheet/tiles-double.png",
+    "width": 1408,
+    "height": 1152
+   },
+   {
+    "path": "kenney/2D assets/Scribble Planes/Tilesheet/tiles.png",
+    "width": 704,
+    "height": 576
+   },
+   {
+    "path": "kenney/2D assets/Scribble Planes/Tilesheet/units-double.png",
+    "width": 1536,
+    "height": 1280
+   },
+   {
+    "path": "kenney/2D assets/Scribble Planes/Tilesheet/units.png",
+    "width": 768,
+    "height": 640
+   }
+  ],
+  "license": "\t\n\n\tScribble Planes (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 14-11-2026\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tThis content is free to use in personal, educational and commercial projects.\n\tSupport us by crediting Kenney or www.kenney.nl (this is not mandatory)\n\n\t\t\t------------------------------\n\n\tDonate:   http://support.kenney.nl\n\tPatreon:  http://patreon.com/kenney/\n\n\tFollow on Twitter for updates:\n\thttp://twitter.com/KenneyNL",
+  "sprite_sizes": [
+   [
+    "128x128",
+    111
+   ],
+   [
+    "64x64",
+    84
+   ],
+   [
+    "256x256",
+    27
+   ]
+  ],
+  "preview_local": "catalog/previews/2d-assets/scribble-planes.png"
+ },
+ {
   "id": "2D assets/Scribble Platformer",
   "pack": "Scribble Platformer",
   "section": "2D assets",
@@ -7867,6 +7967,57 @@
    ]
   ],
   "preview_local": "catalog/previews/2d-assets/scribble-platformer.png"
+ },
+ {
+  "id": "2D assets/Scribble Platformer Expansion",
+  "pack": "Scribble Platformer Expansion",
+  "section": "2D assets",
+  "library": "kenney",
+  "path": "kenney/2D assets/Scribble Platformer Expansion",
+  "preview": "kenney/2D assets/Scribble Platformer Expansion/Preview.png",
+  "files": 209,
+  "bytes": 642950,
+  "kinds": {
+   "data": 1,
+   "preview": 2,
+   "sprite": 136,
+   "sheet": 2,
+   "vector": 68
+  },
+  "formats": [
+   "png",
+   "svg",
+   "txt"
+  ],
+  "subfolders": [
+   "PNG",
+   "Tilesheet",
+   "Vector"
+  ],
+  "sheets": [
+   {
+    "path": "kenney/2D assets/Scribble Platformer Expansion/Tilesheet/tilesheet-double.png",
+    "width": 1536,
+    "height": 768
+   },
+   {
+    "path": "kenney/2D assets/Scribble Platformer Expansion/Tilesheet/tilesheet.png",
+    "width": 768,
+    "height": 384
+   }
+  ],
+  "license": "\t\n\n\tScribble Platformer Expansion (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 24-08-2026\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tThis content is free to use in personal, educational and commercial projects.\n\tSupport us by crediting Kenney or www.kenney.nl (this is not mandatory)\n\n\t\t\t------------------------------\n\n\tDonate:   http://support.kenney.nl\n\tPatreon:  http://patreon.com/kenney/\n\n\tFollow on Twitter for updates:\n\thttp://twitter.com/KenneyNL",
+  "sprite_sizes": [
+   [
+    "128x128",
+    68
+   ],
+   [
+    "64x64",
+    68
+   ]
+  ],
+  "preview_local": "catalog/previews/2d-assets/scribble-platformer-expansion.png"
  },
  {
   "id": "2D assets/Shape Characters",
@@ -8276,6 +8427,41 @@
    ]
   ],
   "preview_local": "catalog/previews/2d-assets/skyboxes.png"
+ },
+ {
+  "id": "2D assets/Skyboxes Space",
+  "pack": "Skyboxes Space",
+  "section": "2D assets",
+  "library": "kenney",
+  "path": "kenney/2D assets/Skyboxes Space",
+  "preview": "kenney/2D assets/Skyboxes Space/Preview.png",
+  "files": 9,
+  "bytes": 8165271,
+  "kinds": {
+   "data": 1,
+   "preview": 1,
+   "sprite": 7
+  },
+  "formats": [
+   "png",
+   "txt"
+  ],
+  "subfolders": [
+   "Skyboxes"
+  ],
+  "sheets": [],
+  "license": "\t\n\n\tSkyboxes Space (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 01-10-2026\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tThis content is free to use in personal, educational and commercial projects.\n\tSupport us by crediting Kenney or www.kenney.nl (this is not mandatory)\n\n\t\t\t------------------------------\n\n\tDonate:   http://support.kenney.nl\n\tPatreon:  http://patreon.com/kenney/\n\n\tFollow on Twitter for updates:\n\thttp://twitter.com/KenneyNL",
+  "sprite_sizes": [
+   [
+    "4096x2048",
+    5
+   ],
+   [
+    "918x515",
+    2
+   ]
+  ],
+  "preview_local": "catalog/previews/2d-assets/skyboxes-space.png"
  },
  {
   "id": "2D assets/Smilies",
@@ -8929,6 +9115,50 @@
   "preview_local": "catalog/previews/2d-assets/tiny-battle.png"
  },
  {
+  "id": "2D assets/Tiny City",
+  "pack": "Tiny City",
+  "section": "2D assets",
+  "library": "kenney",
+  "path": "kenney/2D assets/Tiny City",
+  "preview": "kenney/2D assets/Tiny City/Preview.png",
+  "files": 138,
+  "bytes": 70902,
+  "kinds": {
+   "data": 2,
+   "preview": 2,
+   "sheet": 2,
+   "sprite": 132
+  },
+  "formats": [
+   "png",
+   "txt"
+  ],
+  "subfolders": [
+   "Tilemap",
+   "Tiles"
+  ],
+  "sheets": [
+   {
+    "path": "kenney/2D assets/Tiny City/Tilemap/tilemap.png",
+    "width": 203,
+    "height": 186
+   },
+   {
+    "path": "kenney/2D assets/Tiny City/Tilemap/tilemap_packed.png",
+    "width": 192,
+    "height": 176
+   }
+  ],
+  "license": "\t\n\n\tTiny City (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 11-10-2026\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tThis content is free to use in personal, educational and commercial projects.\n\tSupport us by crediting Kenney or www.kenney.nl (this is not mandatory)\n\n\t\t\t------------------------------\n\n\tDonate:   http://support.kenney.nl\n\tPatreon:  http://patreon.com/kenney/\n\n\tFollow on Twitter for updates:\n\thttp://twitter.com/KenneyNL",
+  "sprite_sizes": [
+   [
+    "16x16",
+    132
+   ]
+  ],
+  "preview_local": "catalog/previews/2d-assets/tiny-city.png"
+ },
+ {
   "id": "2D assets/Tiny Dungeon",
   "pack": "Tiny Dungeon",
   "section": "2D assets",
@@ -8974,6 +9204,50 @@
    ]
   ],
   "preview_local": "catalog/previews/2d-assets/tiny-dungeon.png"
+ },
+ {
+  "id": "2D assets/Tiny Factory",
+  "pack": "Tiny Factory",
+  "section": "2D assets",
+  "library": "kenney",
+  "path": "kenney/2D assets/Tiny Factory",
+  "preview": "kenney/2D assets/Tiny Factory/Preview.png",
+  "files": 138,
+  "bytes": 71863,
+  "kinds": {
+   "data": 2,
+   "preview": 2,
+   "sheet": 2,
+   "sprite": 132
+  },
+  "formats": [
+   "png",
+   "txt"
+  ],
+  "subfolders": [
+   "Tilemap",
+   "Tiles"
+  ],
+  "sheets": [
+   {
+    "path": "kenney/2D assets/Tiny Factory/Tilemap/tilemap.png",
+    "width": 203,
+    "height": 186
+   },
+   {
+    "path": "kenney/2D assets/Tiny Factory/Tilemap/tilemap_packed.png",
+    "width": 192,
+    "height": 176
+   }
+  ],
+  "license": "\t\n\n\tTiny Factory (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 08-09-2026\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tThis content is free to use in personal, educational and commercial projects.\n\tSupport us by crediting Kenney or www.kenney.nl (this is not mandatory)\n\n\t\t\t------------------------------\n\n\tDonate:   http://support.kenney.nl\n\tPatreon:  http://patreon.com/kenney/\n\n\tFollow on Twitter for updates:\n\thttp://twitter.com/KenneyNL",
+  "sprite_sizes": [
+   [
+    "16x16",
+    132
+   ]
+  ],
+  "preview_local": "catalog/previews/2d-assets/tiny-factory.png"
  },
  {
   "id": "2D assets/Tiny Farm",
@@ -9757,13 +10031,13 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Animated Characters Bundle",
-  "preview": "kenney/3D assets/Animated Characters Bundle/Preview.png",
-  "files": 237,
-  "bytes": 48031923,
+  "preview": "kenney/3D assets/Animated Characters Bundle/Preview (Types).png",
+  "files": 300,
+  "bytes": 51892023,
   "kinds": {
    "data": 1,
-   "preview": 5,
-   "model": 85,
+   "preview": 6,
+   "model": 147,
    "sprite": 72,
    "vector": 74
   },
@@ -9771,6 +10045,7 @@
    "ai",
    "blend",
    "fbx",
+   "glb",
    "png",
    "svg",
    "txt"
@@ -9783,7 +10058,7 @@
    "Skins"
   ],
   "sheets": [],
-  "license": "\t\n\n\tAnimated Characters Bundle (4.0)\n\tFormerly known as 'Kenney Character Assets'\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: (%date)\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 Instagram: \t instagram.com/kenney_nl\n\t\u2022 Mastodon:\t mastodon.gamedev.place/@kenney",
+  "license": "\t\n\n\tAnimated Characters Bundle (4.1)\n\tFormerly known as 'Kenney Character Assets'\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: (%date)\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 Instagram: \t instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "1024x1024",
@@ -9793,44 +10068,42 @@
   "preview_local": "catalog/previews/3d-assets/animated-characters-bundle.png"
  },
  {
-  "id": "3D assets/Animated Characters Protagonists",
-  "pack": "Animated Characters Protagonists",
+  "id": "3D assets/Animated Characters Protanogists",
+  "pack": "Animated Characters Protanogists",
   "section": "3D assets",
   "library": "kenney",
-  "path": "kenney/3D assets/Animated Characters Protagonists",
-  "preview": "kenney/3D assets/Animated Characters Protagonists/Preview.png",
-  "files": 15,
-  "bytes": 2810604,
+  "path": "kenney/3D assets/Animated Characters Protanogists",
+  "preview": "kenney/3D assets/Animated Characters Protanogists/Preview (Types).png",
+  "files": 41,
+  "bytes": 9097163,
   "kinds": {
    "data": 1,
-   "preview": 1,
-   "model": 4,
-   "sprite": 4,
-   "vector": 4,
-   "other": 1
+   "preview": 2,
+   "model": 28,
+   "sprite": 5,
+   "vector": 5
   },
   "formats": [
    "fbx",
+   "glb",
    "png",
    "svg",
-   "txt",
-   "unitypackage"
+   "txt"
   ],
   "subfolders": [
    "Animations",
-   "Model",
-   "Skins",
-   "Unity package"
+   "Models",
+   "Skins"
   ],
   "sheets": [],
-  "license": "\t\n\n\tAnimated Characters Protagonists (1.1)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 Instagram: instagram.com/kenney_nl\n\t\u2022 Mastodon:\t mastodon.gamedev.place/@kenney",
+  "license": "\t\n\n\tAnimated Characters Protagonists (1.2)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 23-11-2026\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t bsky.app/profile/kenney.nl\n\t\u2022 Instagram:\t instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "1024x1024",
-    4
+    5
    ]
   ],
-  "preview_local": "catalog/previews/3d-assets/animated-characters-protagonists.png"
+  "preview_local": "catalog/previews/3d-assets/animated-characters-protanogists.png"
  },
  {
   "id": "3D assets/Animated Characters Retro",
@@ -9838,34 +10111,32 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Animated Characters Retro",
-  "preview": "kenney/3D assets/Animated Characters Retro/Preview.png",
-  "files": 11,
-  "bytes": 3119615,
+  "preview": "kenney/3D assets/Animated Characters Retro/Preview (Types).png",
+  "files": 36,
+  "bytes": 8999934,
   "kinds": {
    "data": 1,
-   "preview": 1,
-   "model": 4,
-   "sprite": 4,
-   "other": 1
+   "preview": 2,
+   "model": 28,
+   "sprite": 5
   },
   "formats": [
    "fbx",
+   "glb",
    "png",
-   "txt",
-   "unitypackage"
+   "txt"
   ],
   "subfolders": [
    "Animations",
-   "Model",
-   "Skins",
-   "Unity package"
+   "Models",
+   "Skins"
   ],
   "sheets": [],
-  "license": "\t\n\n\tAnimated Characters Retro (1.1)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 Instagram: instagram.com/kenney_nl\n\t\u2022 Mastodon:\t mastodon.gamedev.place/@kenney",
+  "license": "\t\n\n\tAnimated Characters Retro (1.2)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 23-11-2026\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t bsky.app/profile/kenney.nl\n\t\u2022 Instagram:\t instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "256x256",
-    4
+    5
    ]
   ],
   "preview_local": "catalog/previews/3d-assets/animated-characters-retro.png"
@@ -9876,36 +10147,34 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Animated Characters Survivors",
-  "preview": "kenney/3D assets/Animated Characters Survivors/Preview.png",
-  "files": 16,
-  "bytes": 3044871,
+  "preview": "kenney/3D assets/Animated Characters Survivors/Preview (Types).png",
+  "files": 41,
+  "bytes": 9288623,
   "kinds": {
    "data": 1,
    "preview": 2,
-   "model": 4,
-   "sprite": 4,
-   "vector": 4,
-   "other": 1
+   "model": 28,
+   "sprite": 5,
+   "vector": 5
   },
   "formats": [
    "fbx",
+   "glb",
    "png",
    "svg",
-   "txt",
-   "unitypackage"
+   "txt"
   ],
   "subfolders": [
    "Animations",
-   "Model",
-   "Skins",
-   "Unity package"
+   "Models",
+   "Skins"
   ],
   "sheets": [],
-  "license": "\t\n\n\tAnimated Characters Survivors (1.1)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 Instagram: instagram.com/kenney_nl\n\t\u2022 Mastodon:\t mastodon.gamedev.place/@kenney",
+  "license": "\t\n\n\tAnimated Characters Survivors (1.2)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 23-11-2026\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t bsky.app/profile/kenney.nl\n\t\u2022 Instagram:\t instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "1024x1024",
-    4
+    5
    ]
   ],
   "preview_local": "catalog/previews/3d-assets/animated-characters-survivors.png"
@@ -9916,7 +10185,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Blaster Kit",
-  "preview": "kenney/3D assets/Blaster Kit/Preview.png",
+  "preview": "kenney/3D assets/Blaster Kit/Preview (Variation A).png",
   "files": 208,
   "bytes": 4547111,
   "kinds": {
@@ -10030,7 +10299,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Building Kit",
-  "preview": "kenney/3D assets/Building Kit/Preview.png",
+  "preview": "kenney/3D assets/Building Kit/Preview (Variation A).png",
   "files": 404,
   "bytes": 4526772,
   "kinds": {
@@ -10144,7 +10413,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/City Kit - Commercial",
-  "preview": "kenney/3D assets/City Kit - Commercial/Preview.png",
+  "preview": "kenney/3D assets/City Kit - Commercial/Preview (Variation A).png",
   "files": 216,
   "bytes": 11190312,
   "kinds": {
@@ -10182,13 +10451,13 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/City Kit - Industrial",
-  "preview": "kenney/3D assets/City Kit - Industrial/Preview.png",
-  "files": 138,
-  "bytes": 8512580,
+  "preview": "kenney/3D assets/City Kit - Industrial/Preview (Variation A).png",
+  "files": 198,
+  "bytes": 11056469,
   "kinds": {
    "data": 2,
-   "preview": 30,
-   "model": 100,
+   "preview": 42,
+   "model": 148,
    "sprite": 6
   },
   "formats": [
@@ -10205,7 +10474,7 @@
    "Previews"
   ],
   "sheets": [],
-  "license": "\t\n\n\tCity Kit Industrial (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 25-06-2025 09:56\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
+  "license": "\t\n\n\tCity Kit Industrial (2.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 31-08-2026 12:22\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "512x512",
@@ -10220,9 +10489,9 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/City Kit - Roads",
-  "preview": "kenney/3D assets/City Kit - Roads/Preview.png",
+  "preview": "kenney/3D assets/City Kit - Roads/Preview (Variation A).png",
   "files": 484,
-  "bytes": 7012219,
+  "bytes": 7014212,
   "kinds": {
    "data": 2,
    "preview": 98,
@@ -10243,7 +10512,7 @@
    "Previews"
   ],
   "sheets": [],
-  "license": "\t\n\n\tCity Kit Roads (2.1)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 18-08-2026 10:43\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
+  "license": "\t\n\n\tCity Kit Roads (2.2)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 10-10-2026 12:35\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "512x512",
@@ -10258,7 +10527,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/City Kit - Suburban",
-  "preview": "kenney/3D assets/City Kit - Suburban/Preview.png",
+  "preview": "kenney/3D assets/City Kit - Suburban/Preview (Variation A).png",
   "files": 213,
   "bytes": 8069258,
   "kinds": {
@@ -10296,7 +10565,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Coaster Kit",
-  "preview": "kenney/3D assets/Coaster Kit/Preview.png",
+  "preview": "kenney/3D assets/Coaster Kit/Preview (Coaster Flume).png",
   "files": 927,
   "bytes": 20891781,
   "kinds": {
@@ -10372,7 +10641,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Factory Kit",
-  "preview": "kenney/3D assets/Factory Kit/Preview.png",
+  "preview": "kenney/3D assets/Factory Kit/Preview (Variation A).png",
   "files": 724,
   "bytes": 12180079,
   "kinds": {
@@ -10410,7 +10679,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Fantasy Town Kit",
-  "preview": "kenney/3D assets/Fantasy Town Kit/Preview.png",
+  "preview": "kenney/3D assets/Fantasy Town Kit/Preview (Variation A).png",
   "files": 844,
   "bytes": 10647346,
   "kinds": {
@@ -10584,7 +10853,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Hexagon Kit",
-  "preview": "kenney/3D assets/Hexagon Kit/Preview.png",
+  "preview": "kenney/3D assets/Hexagon Kit/Preview (Variation A).png",
   "files": 371,
   "bytes": 6370692,
   "kinds": {
@@ -10660,7 +10929,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Marble Kit",
-  "preview": "kenney/3D assets/Marble Kit/Preview.png",
+  "preview": "kenney/3D assets/Marble Kit/Preview (Variation A).png",
   "files": 823,
   "bytes": 12961647,
   "kinds": {
@@ -10698,7 +10967,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Mini Arcade",
-  "preview": "kenney/3D assets/Mini Arcade/Preview.png",
+  "preview": "kenney/3D assets/Mini Arcade/Preview (Variation A).png",
   "files": 111,
   "bytes": 4316058,
   "kinds": {
@@ -10775,12 +11044,12 @@
   "library": "kenney",
   "path": "kenney/3D assets/Mini Characters",
   "preview": "kenney/3D assets/Mini Characters/Preview.png",
-  "files": 136,
-  "bytes": 13857170,
+  "files": 221,
+  "bytes": 23051926,
   "kinds": {
    "data": 2,
-   "preview": 27,
-   "model": 104,
+   "preview": 44,
+   "model": 172,
    "sprite": 3
   },
   "formats": [
@@ -10797,7 +11066,7 @@
    "Previews"
   ],
   "sheets": [],
-  "license": "\t\n\n\tMini Characters (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 17-07-2024 11:31\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:   twitter.com/KenneyNL\n\t\u2022 Instagram: instagram.com/kenney_nl\n\t\u2022 Mastodon:  mastodon.gamedev.place/@kenney",
+  "license": "\t\n\n\tMini Characters (2.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 07-11-2026 11:14\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "512x512",
@@ -10812,7 +11081,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Mini Dungeon",
-  "preview": "kenney/3D assets/Mini Dungeon/Preview.png",
+  "preview": "kenney/3D assets/Mini Dungeon/Preview (Variation A).png",
   "files": 159,
   "bytes": 4706551,
   "kinds": {
@@ -10883,19 +11152,19 @@
   "preview_local": "catalog/previews/3d-assets/mini-forest.png"
  },
  {
-  "id": "3D assets/Mini Market",
-  "pack": "Mini Market",
+  "id": "3D assets/Mini Shop",
+  "pack": "Mini Shop",
   "section": "3D assets",
   "library": "kenney",
-  "path": "kenney/3D assets/Mini Market",
-  "preview": "kenney/3D assets/Mini Market/Preview.png",
-  "files": 111,
-  "bytes": 3337445,
+  "path": "kenney/3D assets/Mini Shop",
+  "preview": "kenney/3D assets/Mini Shop/Preview (Variation A).png",
+  "files": 163,
+  "bytes": 7370122,
   "kinds": {
    "data": 2,
-   "preview": 24,
-   "model": 80,
-   "sprite": 5
+   "preview": 35,
+   "model": 120,
+   "sprite": 6
   },
   "formats": [
    "fbx",
@@ -10911,14 +11180,14 @@
    "Previews"
   ],
   "sheets": [],
-  "license": "\t\n\n\tMini Market (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 25-10-2024 15:22\n\tAdditional credit(s): Fleur Keijsers, Guus Vermeulen\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:   twitter.com/KenneyNL\n\t\u2022 Instagram: instagram.com/kenney_nl\n\t\u2022 Mastodon:  mastodon.gamedev.place/@kenney",
+  "license": "\t\n\n\tMini Shop (2.1)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 03-11-2026 11:05\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "512x512",
-    5
+    6
    ]
   ],
-  "preview_local": "catalog/previews/3d-assets/mini-market.png"
+  "preview_local": "catalog/previews/3d-assets/mini-shop.png"
  },
  {
   "id": "3D assets/Mini Skate",
@@ -10926,13 +11195,13 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Mini Skate",
-  "preview": "kenney/3D assets/Mini Skate/Preview.png",
-  "files": 108,
-  "bytes": 2710392,
+  "preview": "kenney/3D assets/Mini Skate/Preview (Variation A).png",
+  "files": 219,
+  "bytes": 5884107,
   "kinds": {
    "data": 2,
-   "preview": 22,
-   "model": 80,
+   "preview": 45,
+   "model": 168,
    "sprite": 4
   },
   "formats": [
@@ -10949,7 +11218,7 @@
    "Previews"
   ],
   "sheets": [],
-  "license": "\t\n\n\tMini Skate (1.2)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 29-02-2024 16:27\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:   twitter.com/KenneyNL\n\t\u2022 Instagram: instagram.com/kenney_nl\n\t\u2022 Mastodon:  mastodon.gamedev.place/@kenney",
+  "license": "\t\n\n\tMini Skate (2.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 12-10-2026 11:49\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
   "sprite_sizes": [
    [
     "512x512",
@@ -10964,7 +11233,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Minigolf Kit",
-  "preview": "kenney/3D assets/Minigolf Kit/Preview.png",
+  "preview": "kenney/3D assets/Minigolf Kit/Preview (Spline Concave).png",
   "files": 643,
   "bytes": 8398813,
   "kinds": {
@@ -11002,7 +11271,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Modular Buildings",
-  "preview": "kenney/3D assets/Modular Buildings/Preview.png",
+  "preview": "kenney/3D assets/Modular Buildings/Preview (Variation A).png",
   "files": 551,
   "bytes": 4924224,
   "kinds": {
@@ -11040,7 +11309,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Modular Cave Kit",
-  "preview": "kenney/3D assets/Modular Cave Kit/Preview.png",
+  "preview": "kenney/3D assets/Modular Cave Kit/Preview (Variation A).png",
   "files": 211,
   "bytes": 17468442,
   "kinds": {
@@ -11078,7 +11347,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Modular Dungeon Kit",
-  "preview": "kenney/3D assets/Modular Dungeon Kit/Preview.png",
+  "preview": "kenney/3D assets/Modular Dungeon Kit/Preview (Variation A).png",
   "files": 206,
   "bytes": 19656721,
   "kinds": {
@@ -11116,7 +11385,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Modular Space Kit",
-  "preview": "kenney/3D assets/Modular Space Kit/Preview.png",
+  "preview": "kenney/3D assets/Modular Space Kit/Preview (Variation A).png",
   "files": 211,
   "bytes": 21050190,
   "kinds": {
@@ -11261,7 +11530,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Platformer Kit",
-  "preview": "kenney/3D assets/Platformer Kit/Preview.png",
+  "preview": "kenney/3D assets/Platformer Kit/Preview (Variation A).png",
   "files": 774,
   "bytes": 13596498,
   "kinds": {
@@ -11299,7 +11568,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Prototype Kit",
-  "preview": "kenney/3D assets/Prototype Kit/Preview.png",
+  "preview": "kenney/3D assets/Prototype Kit/Preview (Variation A).png",
   "files": 737,
   "bytes": 10401029,
   "kinds": {
@@ -11457,37 +11726,42 @@
   "preview_local": "catalog/previews/3d-assets/retro-urban-kit.png"
  },
  {
-  "id": "3D assets/Road Pack",
-  "pack": "Road Pack",
+  "id": "3D assets/Road Block Kit",
+  "pack": "Road Block Kit",
   "section": "3D assets",
   "library": "kenney",
-  "path": "kenney/3D assets/Road Pack",
-  "preview": "kenney/3D assets/Road Pack/Preview.png",
-  "files": 1769,
-  "bytes": 20594969,
+  "path": "kenney/3D assets/Road Block Kit",
+  "preview": "kenney/3D assets/Road Block Kit/Preview (Variation A).png",
+  "files": 1596,
+  "bytes": 23763184,
   "kinds": {
-   "data": 3,
-   "preview": 2,
-   "model": 1764
+   "data": 2,
+   "preview": 321,
+   "model": 1268,
+   "sprite": 5
   },
   "formats": [
-   "dae",
    "fbx",
    "glb",
+   "html",
    "mtl",
    "obj",
    "png",
-   "stl",
-   "txt",
-   "zip"
+   "txt"
   ],
   "subfolders": [
-   "Models"
+   "Models",
+   "Previews"
   ],
   "sheets": [],
-  "license": "\t\n\n\tRoad Pack (1.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tThis content is free to use in personal, educational and commercial projects.\n\n\tSupport us by crediting Kenney or www.kenney.nl (this is not mandatory)\n\n\t\t\t------------------------------\n\n\tDonate:   http://support.kenney.nl\n\tRequest:  http://request.kenney.nl\n\tPatreon:  http://patreon.com/kenney/\n\n\tFollow on Twitter for updates:\n\thttp://twitter.com/KenneyNL",
-  "sprite_sizes": [],
-  "preview_local": "catalog/previews/3d-assets/road-pack.png"
+  "license": "\t\n\n\tRoad Block Kit (2.0)\n\n\tCreated/distributed by Kenney (www.kenney.nl)\n\tCreation date: 07-12-2026 12:55\n\t\n\t\t\t------------------------------\n\n\tLicense: (Creative Commons Zero, CC0)\n\thttp://creativecommons.org/publicdomain/zero/1.0/\n\n\tYou can use this content for personal, educational, and commercial purposes.\n\n\tSupport by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)\n\n\t\t\t------------------------------\n\n\t\u2022 Website : www.kenney.nl\n\t\u2022 Donate  : www.kenney.nl/donate\n\n\t\u2022 Patreon : patreon.com/kenney\n\t\n\tFollow on social media for updates:\n\n\t\u2022 Twitter:\t twitter.com/KenneyNL\n\t\u2022 BlueSky:\t kenney.bsky.social\n\t\u2022 Instagram: instagram.com/kenney_nl",
+  "sprite_sizes": [
+   [
+    "512x512",
+    5
+   ]
+  ],
+  "preview_local": "catalog/previews/3d-assets/road-block-kit.png"
  },
  {
   "id": "3D assets/Space Kit",
@@ -11528,7 +11802,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Space Station Kit",
-  "preview": "kenney/3D assets/Space Station Kit/Preview.png",
+  "preview": "kenney/3D assets/Space Station Kit/Preview (Variation A).png",
   "files": 735,
   "bytes": 7445208,
   "kinds": {
@@ -11571,7 +11845,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Survival Kit",
-  "preview": "kenney/3D assets/Survival Kit/Preview.png",
+  "preview": "kenney/3D assets/Survival Kit/Preview (Variation A).png",
   "files": 409,
   "bytes": 5287573,
   "kinds": {
@@ -11682,7 +11956,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Toy Car Kit",
-  "preview": "kenney/3D assets/Toy Car Kit/Preview.png",
+  "preview": "kenney/3D assets/Toy Car Kit/Preview (Track Narrow).png",
   "files": 801,
   "bytes": 14333853,
   "kinds": {
@@ -11720,7 +11994,7 @@
   "section": "3D assets",
   "library": "kenney",
   "path": "kenney/3D assets/Train Kit",
-  "preview": "kenney/3D assets/Train Kit/Preview.png",
+  "preview": "kenney/3D assets/Train Kit/Preview (Railroad Damaged).png",
   "files": 524,
   "bytes": 18522029,
   "kinds": {
@@ -12158,11 +12432,11 @@
   "sprite_sizes": []
  },
  {
-  "id": "Archive/Road Pack",
-  "pack": "Road Pack",
+  "id": "Archive/Road Pack A",
+  "pack": "Road Pack A",
   "section": "Archive",
   "library": "kenney",
-  "path": "kenney/Archive/Road Pack",
+  "path": "kenney/Archive/Road Pack A",
   "preview": null,
   "files": 1,
   "bytes": 2842979,
@@ -12173,6 +12447,33 @@
    "zip"
   ],
   "subfolders": [],
+  "sheets": [],
+  "license": null,
+  "sprite_sizes": []
+ },
+ {
+  "id": "Archive/Road Pack B",
+  "pack": "Road Pack B",
+  "section": "Archive",
+  "library": "kenney",
+  "path": "kenney/Archive/Road Pack B",
+  "preview": null,
+  "files": 1177,
+  "bytes": 12782227,
+  "kinds": {
+   "data": 1,
+   "model": 1176
+  },
+  "formats": [
+   "glb",
+   "mtl",
+   "obj",
+   "stl",
+   "zip"
+  ],
+  "subfolders": [
+   "Models"
+  ],
   "sheets": [],
   "license": null,
   "sprite_sizes": []

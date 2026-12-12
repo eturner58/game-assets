@@ -110,8 +110,6 @@ LF.findMatches = function (grid) {
   }
   return order.map(function (root) {
     var g = groups[root];
-    var n = g.cells.length;
-    g.tier = n >= 5 ? 3 : (n === 4 ? 2 : 1);
     return g;
   });
 };
@@ -149,7 +147,7 @@ LF.legalMoves = function (state) {
 };
 
 LF.makeUnit = function (P, D, S, B, bonus) {
-  var hp = 2 * P + 4 * D + bonus;
+  var hp = 3 * P + 4 * D + bonus;
   return {
     side: 'player', P: P, D: D, S: S, B: B, bonus: bonus,
     hp: hp, maxHp: hp,
@@ -173,14 +171,32 @@ LF.buildUnit = function (parts, waiting) {
 };
 
 LF.collapse = function (g, rng) {
-  var c, r, i;
+  var moves = [];
+  var c, r, i, j, k, e;
   for (c = 0; c < LF.COLS; c++) {
     var vals = [];
-    for (r = LF.ROWS - 1; r >= 0; r--) if (g[r][c] !== null) vals.push(g[r][c]);
-    for (r = LF.ROWS - 1, i = 0; r >= 0; r--, i++) {
-      g[r][c] = i < vals.length ? vals[i] : LF.randomKind(rng);
+    for (r = LF.ROWS - 1; r >= 0; r--) if (g[r][c] !== null) vals.push({ kind: g[r][c], from: r });
+    vals.reverse();
+    k = LF.ROWS - vals.length;
+    var fresh = [];
+    for (i = 0; i < k; i++) fresh.push(LF.randomKind(rng));
+    for (j = 0; j < LF.ROWS; j++) {
+      if (j < k) {
+        g[j][c] = fresh[j];
+        moves.push({ c: c, from: j - k, to: j, kind: fresh[j] });
+      } else {
+        e = vals[j - k];
+        g[j][c] = e.kind;
+        moves.push({ c: c, from: e.from, to: j, kind: e.kind });
+      }
     }
   }
+  return moves;
+};
+
+LF.tag = function (events, from, phase) {
+  var i;
+  for (i = from; i < events.length; i++) events[i].phase = phase;
 };
 
 LF.scheduleCount = function (T) {
@@ -261,6 +277,7 @@ LF.resolveLanes = function (state, events) {
   var R = LF.ROWS, C = LF.COLS;
   var L = state.lanes;
   var c, r, u, e1, e2, n, e;
+  var mark = events.length;
 
   for (c = 0; c < C; c++) {
     for (r = 0; r < R; r++) {
@@ -283,6 +300,9 @@ LF.resolveLanes = function (state, events) {
     }
   }
 
+  LF.tag(events, mark, 1);
+  mark = events.length;
+
   for (c = 0; c < C; c++) {
     var ent = state.entrance[c];
     if (ent.body && !L[c][R - 1]) {
@@ -291,6 +311,9 @@ LF.resolveLanes = function (state, events) {
       events.push({ type: 'enter', col: c, row: R - 1 });
     }
   }
+
+  LF.tag(events, mark, 2);
+  mark = events.length;
 
   for (c = 0; c < C; c++) {
     for (r = R - 1; r >= 0; r--) {
@@ -314,6 +337,9 @@ LF.resolveLanes = function (state, events) {
     }
   }
 
+  LF.tag(events, mark, 3);
+  mark = events.length;
+
   var keep = [];
   state.telegraphs.forEach(function (t) {
     if (!L[t.col][0]) {
@@ -325,6 +351,7 @@ LF.resolveLanes = function (state, events) {
   });
   state.telegraphs = keep;
 
+  LF.tag(events, mark, 4);
   LF.chooseTelegraphs(state);
   return events;
 };
@@ -338,40 +365,44 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
   g[r2][c2] = tmp;
   events.push({ type: 'swap', r1: r1, c1: c1, r2: r2, c2: c2 });
 
-  var totals = { person: 0, dragon: 0, sword: 0, bow: 0 };
-  var lane = null;
+  var KEY = { person: 'P', dragon: 'D', sword: 'S', bow: 'B' };
+  var pts = [];
+  var c;
+  for (c = 0; c < LF.COLS; c++) pts.push({ P: 0, D: 0, S: 0, B: 0 });
   var groups = LF.findMatches(g);
-  lane = groups.some(function (gr) {
-    return gr.cells.some(function (x) { return x.r === r2 && x.c === c2; });
-  }) ? c2 : c1;
 
   while (groups.length > 0) {
+    var cells = [];
     groups.forEach(function (gr) {
-      totals[gr.kind] += gr.tier;
-      events.push({ type: 'part', kind: gr.kind, tier: gr.tier, cells: gr.cells });
-      gr.cells.forEach(function (x) { g[x.r][x.c] = null; });
+      gr.cells.forEach(function (x) {
+        pts[x.c][KEY[gr.kind]] += 1;
+        cells.push({ r: x.r, c: x.c, kind: gr.kind });
+        g[x.r][x.c] = null;
+      });
     });
-    LF.collapse(g, state.rng);
-    events.push({ type: 'fall' });
+    events.push({ type: 'clear', cells: cells });
+    var moves = LF.collapse(g, state.rng);
+    events.push({ type: 'fall', moves: moves, grid: LF.copyGrid(g) });
     groups = LF.findMatches(g);
   }
 
-  var ent = state.entrance[lane];
-  var built = LF.buildUnit(
-    { P: totals.person, D: totals.dragon, S: totals.sword, B: totals.bow },
-    { S: ent.S, B: ent.B }
-  );
-  ent.S = built.waiting.S;
-  ent.B = built.waiting.B;
-  if (built.unit) {
-    var u = built.unit;
-    if (ent.body) {
-      var b = ent.body;
-      ent.body = LF.makeUnit(b.P + u.P, b.D + u.D, b.S + u.S, b.B + u.B, Math.max(b.bonus, u.bonus));
-    } else {
-      ent.body = u;
+  for (c = 0; c < LF.COLS; c++) {
+    var t = pts[c];
+    if (t.P + t.D + t.S + t.B === 0) continue;
+    var ent = state.entrance[c];
+    var built = LF.buildUnit(t, { S: ent.S, B: ent.B });
+    ent.S = built.waiting.S;
+    ent.B = built.waiting.B;
+    if (built.unit) {
+      var u = built.unit;
+      if (ent.body) {
+        var b = ent.body;
+        ent.body = LF.makeUnit(b.P + u.P, b.D + u.D, b.S + u.S, b.B + u.B, Math.max(b.bonus, u.bonus));
+      } else {
+        ent.body = u;
+      }
+      events.push({ type: 'unit', col: c, P: u.P, D: u.D, S: u.S, B: u.B, bonus: u.bonus });
     }
-    events.push({ type: 'unit', col: lane, P: u.P, D: u.D, S: u.S, B: u.B, bonus: u.bonus });
   }
 
   state.turn += 1;
@@ -393,7 +424,6 @@ if (typeof module !== 'undefined') module.exports = LF;
   var ENT_Y = 264, ENT_H = 28, GRID_Y = 292, CW = 60, CH = 58;
   var BG = '#f4ecd8', INK = '#3b2f22';
   var TINT = { person: '#bfe3b0', sword: '#b7cde6', bow: '#e6cf9c', dragon: '#cbb7e6' };
-  var LANE_EVENTS = { step: 1, leave: 1, hit: 1, kill: 1, enter: 1, breach: 1, enemyStep: 1, spawn: 1 };
   var canvas = document.getElementById('view');
   var ctx = canvas.getContext('2d');
   var panel = document.getElementById('panel');
@@ -458,6 +488,10 @@ if (typeof module !== 'undefined') module.exports = LF;
     }
   }
 
+  function cloneSnap(s) {
+    return { lanes: cloneLanes(s.lanes), entrance: cloneEnt(s.entrance), telegraphs: cloneTel(s.telegraphs) };
+  }
+
   function startMove(r1, c1, r2, c2) {
     var pre = {
       grid: LF.copyGrid(G.grid), lanes: cloneLanes(G.lanes),
@@ -465,41 +499,98 @@ if (typeof module !== 'undefined') module.exports = LF;
     };
     var events = LF.applyMove(G, r1, c1, r2, c2);
     window.G = G;
-    var swapGrid = LF.copyGrid(pre.grid);
-    var tmp = swapGrid[r1][c1];
-    swapGrid[r1][c1] = swapGrid[r2][c2];
-    swapGrid[r2][c2] = tmp;
-    var fadeSet = {};
+    var cur = LF.copyGrid(pre.grid);
+    var tmp = cur[r1][c1];
+    cur[r1][c1] = cur[r2][c2];
+    cur[r2][c2] = tmp;
+    var list = [{ dur: 120, view: function (t) {
+      return { grid: pre.grid, swap: { r1: r1, c1: c1, r2: r2, c2: c2, k: t },
+        lanes: pre.lanes, entrance: pre.entrance, telegraphs: pre.telegraphs };
+    } }];
+    var snap = cloneSnap(pre);
+    var chain = 0;
     events.forEach(function (ev) {
-      if (ev.type === 'part') ev.cells.forEach(function (x) { fadeSet[x.r + ',' + x.c] = true; });
-    });
-    var base = { lanes: pre.lanes, entrance: pre.entrance, telegraphs: pre.telegraphs };
-    var list = [
-      { dur: 120, view: function (t) {
-        return { grid: pre.grid, swap: { r1: r1, c1: c1, r2: r2, c2: c2, k: t },
-          lanes: base.lanes, entrance: base.entrance, telegraphs: base.telegraphs };
-      } },
-      { dur: 120, view: function (t) {
-        return { grid: swapGrid, fade: fadeSet, k: t,
-          lanes: base.lanes, entrance: base.entrance, telegraphs: base.telegraphs };
-      } },
-      { dur: 150, view: function (t) {
-        return { grid: G.grid, fadeIn: t, lanes: base.lanes, entrance: base.entrance, telegraphs: base.telegraphs };
-      } }
-    ];
-    var snap = { lanes: cloneLanes(pre.lanes), entrance: cloneEnt(pre.entrance), telegraphs: cloneTel(pre.telegraphs) };
-    var laneCount = events.filter(function (ev) { return LANE_EVENTS[ev.type]; }).length;
-    var laneDur = Math.max(30, Math.min(150, 600 / Math.max(1, laneCount)));
-    events.forEach(function (ev) {
-      if (ev.type === 'unit') replayLane(snap, ev);
-      else if (LANE_EVENTS[ev.type]) {
-        replayLane(snap, ev);
-        list.push({ dur: laneDur, ev: ev, view: {
-          grid: G.grid, lanes: cloneLanes(snap.lanes),
-          entrance: cloneEnt(snap.entrance), telegraphs: cloneTel(snap.telegraphs)
+      if (ev.type === 'clear') {
+        var before = LF.copyGrid(cur);
+        var skip = {};
+        ev.cells.forEach(function (x) { skip[x.r + ',' + x.c] = true; });
+        list.push({ dur: chain === 0 ? 160 : 100, view: function (t) {
+          return { grid: before, skip: skip, clearing: ev.cells, k: t,
+            lanes: pre.lanes, entrance: pre.entrance, telegraphs: pre.telegraphs };
         } });
+      } else if (ev.type === 'fall') {
+        var moves = ev.moves;
+        chain++;
+        list.push({ dur: chain === 1 ? 180 : 120, view: function (t) {
+          return { fallMoves: moves, k: 1 - (1 - t) * (1 - t),
+            lanes: pre.lanes, entrance: pre.entrance, telegraphs: pre.telegraphs };
+        } });
+        cur = LF.copyGrid(ev.grid);
+      } else if (ev.type === 'unit') {
+        replayLane(snap, ev);
       }
     });
+
+    list.push({ dur: 120, view: {
+      grid: G.grid, lanes: pre.lanes, telegraphs: pre.telegraphs,
+      entrance: G.entrance.map(function (e, c) {
+        return { S: e.S, B: e.B, body: snap.entrance[c].body ? Object.assign({}, snap.entrance[c].body) : null };
+      })
+    } });
+
+    [1, 2, 3, 4].forEach(function (phase) {
+      var pe = events.filter(function (ev) { return ev.phase === phase; });
+      if (pe.length === 0) return;
+      var beforeLanes = cloneLanes(snap.lanes);
+      var beforeEnt = cloneEnt(snap.entrance);
+      var beforeTel = cloneTel(snap.telegraphs);
+      var moving = [], flash = [], hits = [];
+      var fromCells = {}, spawnCols = {}, enterCols = {};
+      pe.forEach(function (ev) {
+        var tel;
+        if (ev.type === 'step' || ev.type === 'enemyStep') {
+          moving.push({ obj: beforeLanes[ev.col][ev.from], col: ev.col, from: ev.from, to: ev.to });
+          fromCells[ev.col + ',' + ev.from] = true;
+        } else if (ev.type === 'enter') {
+          moving.push({ obj: beforeEnt[ev.col].body, col: ev.col, from: LF.ROWS, to: LF.ROWS - 1 });
+          enterCols[ev.col] = true;
+        } else if (ev.type === 'spawn') {
+          tel = beforeTel.filter(function (x) { return x.col === ev.col; })[0];
+          moving.push({ obj: { side: 'enemy', hp: tel.hp, maxHp: tel.hp, atk: tel.atk },
+            col: ev.col, from: -1, to: 0 });
+          spawnCols[ev.col] = true;
+        } else if (ev.type === 'leave' || ev.type === 'breach' || ev.type === 'kill') {
+          moving.push({ obj: beforeLanes[ev.col][ev.row], col: ev.col, from: ev.row,
+            to: ev.type === 'leave' ? -1 : (ev.type === 'breach' ? LF.ROWS : ev.row),
+            still: ev.type === 'kill' });
+          fromCells[ev.col + ',' + ev.row] = true;
+        } else if (ev.type === 'hit') {
+          flash.push({ col: ev.col, row: ev.row });
+          hits.push(ev);
+        }
+        replayLane(snap, ev);
+      });
+
+      var staticLanes = cloneLanes(beforeLanes);
+      Object.keys(fromCells).forEach(function (key) {
+        var p = key.split(',');
+        staticLanes[+p[0]][+p[1]] = null;
+      });
+      var staticEnt = cloneEnt(beforeEnt);
+      Object.keys(enterCols).forEach(function (c) { staticEnt[c].body = null; });
+      var staticTel = beforeTel.filter(function (x) { return !spawnCols[x.col]; });
+
+      list.push({ dur: 160, hits: hits, view: function (t) {
+        return {
+          grid: G.grid, lanes: staticLanes, entrance: staticEnt, telegraphs: staticTel,
+          moving: moving.map(function (m) {
+            return { obj: m.obj, col: m.col, row: m.still ? m.from : lerp(m.from, m.to, t), alpha: 1 };
+          }),
+          flash: flash.map(function (f) { return { col: f.col, row: f.row, alpha: 0.5 * (1 - t) }; })
+        };
+      } });
+    });
+
     steps = list;
     stepIdx = 0;
     stepT0 = performance.now();
@@ -543,7 +634,7 @@ if (typeof module !== 'undefined') module.exports = LF;
         }
         break;
       }
-      if (steps[stepIdx].ev) addFloat(steps[stepIdx].ev, stepT0);
+      if (steps[stepIdx].hits) steps[stepIdx].hits.forEach(function (h) { addFloat(h, stepT0); });
     }
   }
 
@@ -559,9 +650,22 @@ if (typeof module !== 'undefined') module.exports = LF;
     ctx.globalAlpha = 1;
   }
 
-  function drawGrid(v, now) {
-    var g = v.grid, r, c, key, alpha;
+  function drawGrid(v) {
+    var g = v.grid, r, c, key, k;
+    if (v.fallMoves) {
+      k = v.k;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, GRID_Y, W, H - GRID_Y);
+      ctx.clip();
+      v.fallMoves.forEach(function (m) {
+        drawTile(m.kind, m.c * CW, GRID_Y + lerp(m.from, m.to, k) * CH, 1);
+      });
+      ctx.restore();
+      return;
+    }
     var moving = {};
+    var skip = v.skip || {};
     if (v.swap) {
       moving[v.swap.r1 + ',' + v.swap.c1] = true;
       moving[v.swap.r2 + ',' + v.swap.c2] = true;
@@ -569,17 +673,28 @@ if (typeof module !== 'undefined') module.exports = LF;
     for (r = 0; r < LF.ROWS; r++) {
       for (c = 0; c < LF.COLS; c++) {
         key = r + ',' + c;
-        if (moving[key]) continue;
-        alpha = 1;
-        if (v.fade && v.fade[key]) alpha = 1 - v.k;
-        if (v.fadeIn !== undefined) alpha = v.fadeIn;
-        drawTile(g[r][c], c * CW, GRID_Y + r * CH, alpha);
+        if (moving[key] || skip[key]) continue;
+        drawTile(g[r][c], c * CW, GRID_Y + r * CH, 1);
       }
     }
+    if (v.clearing) {
+      k = v.k;
+      v.clearing.forEach(function (x) {
+        var s = 1 - 0.6 * k;
+        var cx = x.c * CW + CW / 2;
+        var cy = GRID_Y + x.r * CH + CH / 2 + (ENT_Y + ENT_H / 2 - (GRID_Y + x.r * CH + CH / 2)) * k;
+        var w = (CW - 4) * s, h = (CH - 4) * s;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = TINT[x.kind];
+        ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+        drawSprite(x.kind, cx - 20 * s, cy - 20 * s, 40 * s);
+        ctx.globalAlpha = 1;
+      });
+    }
     if (v.swap) {
-      var s = v.swap;
-      drawTile(g[s.r1][s.c1], lerp(s.c1 * CW, s.c2 * CW, s.k), lerp(GRID_Y + s.r1 * CH, GRID_Y + s.r2 * CH, s.k), 1);
-      drawTile(g[s.r2][s.c2], lerp(s.c2 * CW, s.c1 * CW, s.k), lerp(GRID_Y + s.r2 * CH, GRID_Y + s.r1 * CH, s.k), 1);
+      var sw = v.swap;
+      drawTile(g[sw.r1][sw.c1], lerp(sw.c1 * CW, sw.c2 * CW, sw.k), lerp(GRID_Y + sw.r1 * CH, GRID_Y + sw.r2 * CH, sw.k), 1);
+      drawTile(g[sw.r2][sw.c2], lerp(sw.c2 * CW, sw.c1 * CW, sw.k), lerp(GRID_Y + sw.r2 * CH, GRID_Y + sw.r1 * CH, sw.k), 1);
     }
     if (sel && !busy) {
       ctx.strokeStyle = INK;
@@ -616,6 +731,17 @@ if (typeof module !== 'undefined') module.exports = LF;
     drawStats(x, y, u.hp, u.melee, u.ranged);
   }
 
+  function drawLaneObj(u, x, y) {
+    if (u.side === 'enemy') {
+      ctx.fillStyle = 'rgba(200,60,60,0.35)';
+      ctx.fillRect(x + 1, y + 1, CW - 2, LANE_H - 2);
+      drawSprite('enemy', x + 3, y + (LANE_H - 26) / 2, 26);
+      drawStats(x, y, u.hp, u.atk, null);
+    } else {
+      drawUnit(u, x, y);
+    }
+  }
+
   function drawLanes(v) {
     var c, r, x, y, u;
     for (c = 0; c < LF.COLS; c++) {
@@ -625,17 +751,18 @@ if (typeof module !== 'undefined') module.exports = LF;
         ctx.fillStyle = 'rgba(59,47,34,0.06)';
         ctx.fillRect(x + 1, y + 1, CW - 2, LANE_H - 2);
         u = v.lanes[c][r];
-        if (!u) continue;
-        if (u.side === 'enemy') {
-          ctx.fillStyle = 'rgba(200,60,60,0.35)';
-          ctx.fillRect(x + 1, y + 1, CW - 2, LANE_H - 2);
-          drawSprite('enemy', x + 3, y + (LANE_H - 26) / 2, 26);
-          drawStats(x, y, u.hp, u.atk, null);
-        } else {
-          drawUnit(u, x, y);
-        }
+        if (u) drawLaneObj(u, x, y);
       }
     }
+    (v.moving || []).forEach(function (m) {
+      ctx.globalAlpha = m.alpha;
+      drawLaneObj(m.obj, m.col * CW, LANE_TOP + m.row * LANE_H);
+      ctx.globalAlpha = 1;
+    });
+    (v.flash || []).forEach(function (f) {
+      ctx.fillStyle = 'rgba(255,230,140,' + f.alpha + ')';
+      ctx.fillRect(f.col * CW + 1, LANE_TOP + f.row * LANE_H + 1, CW - 2, LANE_H - 2);
+    });
     v.telegraphs.forEach(function (t) {
       ctx.fillStyle = 'rgba(200,60,60,0.18)';
       ctx.fillRect(t.col * CW + 1, LANE_TOP - 23, CW - 2, 22);
@@ -660,7 +787,7 @@ if (typeof module !== 'undefined') module.exports = LF;
       ctx.fillRect(x + 1, y + 1, CW - 2, ENT_H - 2);
       body = v.entrance[c].body;
       if (body) drawSprite(body.D > 0 ? 'dragon' : 'person', x + 2, y + 2, 22);
-      var e = G.entrance[c];
+      var e = v.entrance[c];
       ctx.fillStyle = INK;
       ctx.font = '10px Georgia';
       ctx.textAlign = 'left';

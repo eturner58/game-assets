@@ -146,42 +146,47 @@ LF.legalMoves = function (state) {
   return moves;
 };
 
-LF.makeUnit = function (P, D, S, B, bonus) {
-  return LF.refreshUnit({ side: 'player', P: P, D: D, S: S, B: B, bonus: bonus, hp: 0, melee: 0, ranged: null });
+LF.makeUnit = function (n, B) {
+  return { side: 'player', n: n, B: B };
 };
 
-LF.refreshUnit = function (u) {
-  u.hp = u.P + u.D;
-  u.melee = 1 + u.D + u.S + u.bonus;
-  u.ranged = (u.P > 0 && u.B > 0) ? u.B + u.bonus : null;
-  return u;
-};
-
-LF.damageUnit = function (u, n) {
-  var i;
-  for (i = 0; i < n && u.P + u.D > 0; i++) {
-    if (u.P > 0) u.P -= 1;
-    else u.D -= 1;
-    if (u.P === 0) {
-      u.S = 0;
-      u.B = 0;
-    }
-  }
-  return LF.refreshUnit(u);
-};
-
-LF.buildUnit = function (parts, waiting) {
-  var P = parts.P || 0, D = parts.D || 0, S = parts.S || 0, B = parts.B || 0;
+LF.resolveLanePoints = function (pts, waiting) {
+  var P = pts.P || 0, D = pts.D || 0, S = pts.S || 0, B = pts.B || 0;
   var wS = waiting.S || 0, wB = waiting.B || 0;
-  if (P === 0 && D === 0) {
-    return { unit: null, waiting: { S: wS + S, B: wB + B } };
+  var bonus, n;
+  if (D > 0) {
+    if (P > 0) {
+      bonus = 1 + (S > 0 ? 1 : 0);
+      n = D + P + 2 * (S + wS) + bonus;
+      return { squad: null, charge: { n: n, rider: true }, waiting: { S: 0, B: wB + B } };
+    }
+    return { squad: null, charge: { n: D, rider: false }, waiting: { S: wS + S, B: wB + B } };
   }
   if (P > 0) {
-    var kinds = (P > 0 ? 1 : 0) + (D > 0 ? 1 : 0) + (S > 0 ? 1 : 0) + (B > 0 ? 1 : 0);
-    var bonus = kinds - 1;
-    return { unit: LF.makeUnit(P, D, S + wS, B + wB, bonus), waiting: { S: 0, B: 0 } };
+    bonus = (S > 0 ? 1 : 0) + (B > 0 ? 1 : 0);
+    n = P + 2 * (S + wS) + bonus;
+    return { squad: { n: n, B: B + wB }, charge: null, waiting: { S: 0, B: 0 } };
   }
-  return { unit: LF.makeUnit(0, D, 0, 0, 0), waiting: { S: wS + S, B: wB + B } };
+  return { squad: null, charge: null, waiting: { S: wS + S, B: wB + B } };
+};
+
+LF.runCharge = function (state, col, charge, events) {
+  var L = state.lanes[col];
+  var N = charge.n;
+  var hits = [];
+  var r, e, dmg, killed;
+  for (r = LF.ROWS - 1; r >= 0 && N > 0; r--) {
+    e = L[r];
+    if (!e || e.side !== 'enemy') continue;
+    dmg = charge.rider ? N : 0;
+    e.n -= dmg;
+    killed = e.n <= 0;
+    if (killed) L[r] = null;
+    else e.stun = true;
+    N -= 1;
+    hits.push({ row: r, dmg: dmg, killed: killed, stunned: !killed, nAfter: N });
+  }
+  events.push({ type: 'charge', phase: 0, col: col, rider: charge.rider, start: charge.n, hits: hits, end: N });
 };
 
 LF.collapse = function (g, rng) {
@@ -232,10 +237,9 @@ LF.chooseTelegraphs = function (state) {
     j = Math.floor(state.rng() * (i + 1));
     tmp = free[i]; free[i] = free[j]; free[j] = tmp;
   }
-  var hp = 3 + Math.floor(T / 8);
-  var atk = 1 + Math.floor(T / 15);
+  var strength = 3 + Math.floor(T / 6);
   for (i = 0; i < n && i < free.length; i++) {
-    state.telegraphs.push({ col: free[i], hp: hp, atk: atk });
+    state.telegraphs.push({ col: free[i], n: strength });
   }
 };
 
@@ -276,16 +280,28 @@ LF.newGame = function (seed) {
   return state;
 };
 
-LF.hitCell = function (state, col, row, dmg, fromRow, events) {
+LF.hitEnemy = function (state, col, row, dmg, fromRow, events) {
   var L = state.lanes;
-  var target = L[col][row];
-  if (target.side === 'player') LF.damageUnit(target, dmg);
-  else target.hp -= dmg;
-  events.push({ type: 'hit', side: target.side, col: col, fromRow: fromRow, row: row, dmg: dmg });
-  if (target.hp <= 0) {
+  var e = L[col][row];
+  e.n -= dmg;
+  events.push({ type: 'hit', side: 'enemy', col: col, fromRow: fromRow, row: row, dmg: dmg });
+  if (e.n <= 0) {
     L[col][row] = null;
-    events.push({ type: 'kill', side: target.side, col: col, row: row });
+    events.push({ type: 'kill', side: 'enemy', col: col, row: row });
   }
+};
+
+LF.clash = function (state, col, rowA, rowB, events, phase) {
+  var L = state.lanes;
+  var a = L[col][rowA], b = L[col][rowB];
+  var m = Math.min(a.n, b.n);
+  a.n -= m;
+  b.n -= m;
+  var killedA = a.n <= 0, killedB = b.n <= 0;
+  if (killedA) L[col][rowA] = null;
+  if (killedB) L[col][rowB] = null;
+  events.push({ type: 'clash', phase: phase, col: col, rowA: rowA, rowB: rowB,
+    amount: m, killedA: killedA, killedB: killedB });
 };
 
 LF.resolveLanes = function (state, events) {
@@ -300,10 +316,10 @@ LF.resolveLanes = function (state, events) {
       if (!u || u.side !== 'player') continue;
       e1 = r - 1 >= 0 ? L[c][r - 1] : null;
       e2 = r - 2 >= 0 ? L[c][r - 2] : null;
-      if (u.ranged !== null && e2 && e2.side === 'enemy' && !e1) {
-        LF.hitCell(state, c, r - 2, u.ranged, r, events);
-      } else if (e1 && e1.side === 'enemy') {
-        LF.hitCell(state, c, r - 1, u.melee, r, events);
+      if (e1 && e1.side === 'enemy') {
+        LF.clash(state, c, r, r - 1, events, 1);
+      } else if (u.B > 0 && e2 && e2.side === 'enemy' && !e1) {
+        LF.hitEnemy(state, c, r - 2, u.B, r, events);
       } else if (r === 0) {
         L[c][0] = null;
         events.push({ type: 'leave', col: c, row: 0 });
@@ -314,7 +330,6 @@ LF.resolveLanes = function (state, events) {
       }
     }
   }
-
   LF.tag(events, mark, 1);
   mark = events.length;
 
@@ -326,7 +341,6 @@ LF.resolveLanes = function (state, events) {
       events.push({ type: 'enter', col: c, row: R - 1 });
     }
   }
-
   LF.tag(events, mark, 2);
   mark = events.length;
 
@@ -334,6 +348,11 @@ LF.resolveLanes = function (state, events) {
     for (r = R - 1; r >= 0; r--) {
       e = L[c][r];
       if (!e || e.side !== 'enemy') continue;
+      if (e.stun) {
+        e.stun = false;
+        events.push({ type: 'unstun', col: c, row: r });
+        continue;
+      }
       if (r + 1 >= R) {
         L[c][r] = null;
         state.lives = Math.max(0, state.lives - 1);
@@ -343,7 +362,7 @@ LF.resolveLanes = function (state, events) {
       }
       n = L[c][r + 1];
       if (n && n.side === 'player') {
-        LF.hitCell(state, c, r + 1, e.atk, r, events);
+        LF.clash(state, c, r + 1, r, events, 3);
       } else if (!n) {
         L[c][r + 1] = e;
         L[c][r] = null;
@@ -351,14 +370,13 @@ LF.resolveLanes = function (state, events) {
       }
     }
   }
-
   LF.tag(events, mark, 3);
   mark = events.length;
 
   var keep = [];
   state.telegraphs.forEach(function (t) {
     if (!L[t.col][0]) {
-      L[t.col][0] = { side: 'enemy', hp: t.hp, atk: t.atk };
+      L[t.col][0] = { side: 'enemy', n: t.n, stun: false };
       events.push({ type: 'spawn', col: t.col });
     } else {
       keep.push(t);
@@ -381,13 +399,13 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
   events.push({ type: 'swap', r1: r1, c1: c1, r2: r2, c2: c2 });
 
   var KEY = { person: 'P', dragon: 'D', sword: 'S', bow: 'B' };
-  var pts = [];
-  var c;
+  var pts = [], charges = [];
+  var c, t, ent, res, u, b, cells, moves;
   for (c = 0; c < LF.COLS; c++) pts.push({ P: 0, D: 0, S: 0, B: 0 });
   var groups = LF.findMatches(g);
 
   while (groups.length > 0) {
-    var cells = [];
+    cells = [];
     groups.forEach(function (gr) {
       gr.cells.forEach(function (x) {
         pts[x.c][KEY[gr.kind]] += 1;
@@ -396,29 +414,31 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
       });
     });
     events.push({ type: 'clear', cells: cells });
-    var moves = LF.collapse(g, state.rng);
+    moves = LF.collapse(g, state.rng);
     events.push({ type: 'fall', moves: moves, grid: LF.copyGrid(g) });
     groups = LF.findMatches(g);
   }
 
   for (c = 0; c < LF.COLS; c++) {
-    var t = pts[c];
+    t = pts[c];
     if (t.P + t.D + t.S + t.B === 0) continue;
-    var ent = state.entrance[c];
-    var built = LF.buildUnit(t, { S: ent.S, B: ent.B });
-    ent.S = built.waiting.S;
-    ent.B = built.waiting.B;
-    if (built.unit) {
-      var u = built.unit;
+    ent = state.entrance[c];
+    res = LF.resolveLanePoints(t, { S: ent.S, B: ent.B });
+    ent.S = res.waiting.S;
+    ent.B = res.waiting.B;
+    if (res.squad) {
+      u = LF.makeUnit(res.squad.n, res.squad.B);
       if (ent.body) {
-        var b = ent.body;
-        ent.body = LF.makeUnit(b.P + u.P, b.D + u.D, b.S + u.S, b.B + u.B, Math.max(b.bonus, u.bonus));
+        b = ent.body;
+        ent.body = LF.makeUnit(b.n + u.n, b.B + u.B);
       } else {
         ent.body = u;
       }
-      events.push({ type: 'unit', col: c, P: u.P, D: u.D, S: u.S, B: u.B, bonus: u.bonus });
+      events.push({ type: 'unit', col: c, n: u.n, B: u.B });
     }
+    if (res.charge) charges.push({ col: c, charge: res.charge });
   }
+  charges.forEach(function (x) { LF.runCharge(state, x.col, x.charge, events); });
 
   state.turn += 1;
   LF.resolveLanes(state, events);
@@ -475,13 +495,11 @@ if (typeof module !== 'undefined') module.exports = LF;
 
   function replayLane(snap, ev) {
     var L = snap.lanes, E = snap.entrance;
-    var u, m, t;
+    var u, m, t, e, i;
     if (ev.type === 'unit') {
-      u = LF.makeUnit(ev.P, ev.D, ev.S, ev.B, ev.bonus);
+      u = LF.makeUnit(ev.n, ev.B);
       m = E[ev.col].body;
-      E[ev.col].body = m
-        ? LF.makeUnit(m.P + u.P, m.D + u.D, m.S + u.S, m.B + u.B, Math.max(m.bonus, u.bonus))
-        : u;
+      E[ev.col].body = m ? LF.makeUnit(m.n + u.n, m.B + u.B) : u;
     } else if (ev.type === 'enter') {
       L[ev.col][LF.ROWS - 1] = E[ev.col].body;
       E[ev.col].body = null;
@@ -492,12 +510,33 @@ if (typeof module !== 'undefined') module.exports = LF;
       L[ev.col][ev.row] = null;
     } else if (ev.type === 'hit') {
       t = L[ev.col][ev.row];
-      if (t) t.hp -= ev.dmg;
+      if (t) t.n -= ev.dmg;
+    } else if (ev.type === 'clash') {
+      t = L[ev.col][ev.rowA];
+      e = L[ev.col][ev.rowB];
+      if (t) t.n -= ev.amount;
+      if (e) e.n -= ev.amount;
+      if (ev.killedA) L[ev.col][ev.rowA] = null;
+      if (ev.killedB) L[ev.col][ev.rowB] = null;
+    } else if (ev.type === 'charge') {
+      ev.hits.forEach(function (h) {
+        e = L[ev.col][h.row];
+        if (!e) return;
+        if (h.killed) {
+          L[ev.col][h.row] = null;
+        } else {
+          e.n -= h.dmg;
+          e.stun = true;
+        }
+      });
+    } else if (ev.type === 'unstun') {
+      e = L[ev.col][ev.row];
+      if (e) e.stun = false;
     } else if (ev.type === 'spawn') {
-      for (var i = 0; i < snap.telegraphs.length; i++) {
+      for (i = 0; i < snap.telegraphs.length; i++) {
         if (snap.telegraphs[i].col === ev.col) {
           t = snap.telegraphs.splice(i, 1)[0];
-          L[ev.col][0] = { side: 'enemy', hp: t.hp, atk: t.atk };
+          L[ev.col][0] = { side: 'enemy', n: t.n, stun: false };
           break;
         }
       }
@@ -506,6 +545,32 @@ if (typeof module !== 'undefined') module.exports = LF;
 
   function cloneSnap(s) {
     return { lanes: cloneLanes(s.lanes), entrance: cloneEnt(s.entrance), telegraphs: cloneTel(s.telegraphs) };
+  }
+
+  function chargeStep(ev, before) {
+    return { dur: 420, view: function (t) {
+      var p = LF.ROWS - (LF.ROWS + 0.5) * t;
+      var lanesV = cloneLanes(before.lanes);
+      var N = ev.start, texts = [], flash = [];
+      ev.hits.forEach(function (h) {
+        if (p > h.row) return;
+        N = h.nAfter;
+        flash.push({ col: ev.col, row: h.row, alpha: 0.5 });
+        if (ev.rider && h.dmg > 0) {
+          texts.push({ x: ev.col * CW + CW / 2, y: LANE_TOP + h.row * LANE_H + 6, text: '-' + h.dmg });
+        }
+        if (h.killed) {
+          lanesV[ev.col][h.row] = null;
+        } else if (lanesV[ev.col][h.row]) {
+          lanesV[ev.col][h.row].n -= h.dmg;
+          lanesV[ev.col][h.row].stun = true;
+        }
+      });
+      return {
+        grid: G.grid, lanes: lanesV, entrance: before.entrance, telegraphs: before.telegraphs,
+        charge: { col: ev.col, row: p, rider: ev.rider, n: N }, flash: flash, texts: texts
+      };
+    } };
   }
 
   function startMove(r1, c1, r2, c2) {
@@ -546,13 +611,21 @@ if (typeof module !== 'undefined') module.exports = LF;
         replayLane(snap, ev);
       }
     });
+    snap.entrance.forEach(function (e, c) {
+      e.S = G.entrance[c].S;
+      e.B = G.entrance[c].B;
+    });
 
     list.push({ dur: 120, view: {
       grid: G.grid, lanes: pre.lanes, telegraphs: pre.telegraphs,
-      entrance: G.entrance.map(function (e, c) {
-        return { S: e.S, B: e.B, body: snap.entrance[c].body ? Object.assign({}, snap.entrance[c].body) : null };
-      })
+      entrance: cloneEnt(snap.entrance)
     } });
+
+    events.forEach(function (ev) {
+      if (ev.type !== 'charge') return;
+      list.push(chargeStep(ev, cloneSnap(snap)));
+      replayLane(snap, ev);
+    });
 
     [1, 2, 3, 4].forEach(function (phase) {
       var pe = events.filter(function (ev) { return ev.phase === phase; });
@@ -572,8 +645,7 @@ if (typeof module !== 'undefined') module.exports = LF;
           enterCols[ev.col] = true;
         } else if (ev.type === 'spawn') {
           tel = beforeTel.filter(function (x) { return x.col === ev.col; })[0];
-          moving.push({ obj: { side: 'enemy', hp: tel.hp, atk: tel.atk },
-            col: ev.col, from: -1, to: 0 });
+          moving.push({ obj: { side: 'enemy', n: tel.n, stun: false }, col: ev.col, from: -1, to: 0 });
           spawnCols[ev.col] = true;
         } else if (ev.type === 'leave' || ev.type === 'breach' || ev.type === 'kill') {
           moving.push({ obj: beforeLanes[ev.col][ev.row], col: ev.col, from: ev.row,
@@ -582,6 +654,10 @@ if (typeof module !== 'undefined') module.exports = LF;
           fromCells[ev.col + ',' + ev.row] = true;
         } else if (ev.type === 'hit') {
           flash.push({ col: ev.col, row: ev.row });
+          hits.push(ev);
+        } else if (ev.type === 'clash') {
+          flash.push({ col: ev.col, row: ev.rowA });
+          flash.push({ col: ev.col, row: ev.rowB });
           hits.push(ev);
         }
         replayLane(snap, ev);
@@ -607,6 +683,8 @@ if (typeof module !== 'undefined') module.exports = LF;
       } });
     });
 
+    var total = list.reduce(function (sum, st) { return sum + st.dur; }, 0);
+    if (total > 1500) list.forEach(function (st) { st.dur = Math.max(60, st.dur * 1500 / total); });
     steps = list;
     stepIdx = 0;
     stepT0 = performance.now();
@@ -634,6 +712,10 @@ if (typeof module !== 'undefined') module.exports = LF;
   function addFloat(ev, now) {
     if (ev.type === 'hit') {
       floats.push({ x: ev.col * CW + CW / 2, y: LANE_TOP + ev.row * LANE_H + 6, text: '-' + ev.dmg, born: now });
+    } else if (ev.type === 'clash') {
+      [ev.rowA, ev.rowB].forEach(function (row) {
+        floats.push({ x: ev.col * CW + CW / 2, y: LANE_TOP + row * LANE_H + 6, text: '-' + ev.amount, born: now });
+      });
     }
   }
 
@@ -731,57 +813,28 @@ if (typeof module !== 'undefined') module.exports = LF;
     return cv;
   }
 
-  function drawCounted(items, x, y) {
-    var total = 0, k = 0, i, j, it, px;
-    for (i = 0; i < items.length; i++) total += items[i].n;
-    if (total === 0) return;
-    if (total <= 4) {
-      for (i = 0; i < items.length; i++) {
-        it = items[i];
-        for (j = 0; j < it.n; j++) {
-          drawSprite(it.kind, x + 3 + k * 14, y + 2, 13);
-          k++;
-        }
-      }
-      return;
-    }
-    ctx.font = 'bold 11px Verdana, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = INK;
-    px = x + 2;
-    for (i = 0; i < items.length; i++) {
-      it = items[i];
-      if (it.n === 0) continue;
-      drawSprite(it.kind, px, y + 2, 13);
-      ctx.fillText(String(it.n), px + 14, y + 14);
-      px += 30;
-    }
-  }
-
   function drawLaneObj(u, x, y) {
     var warband = u.side === 'enemy';
-    var hit, row;
+    var base = ctx.globalAlpha;
+    ctx.globalAlpha = base * (warband && u.stun ? 0.55 : 1);
     ctx.fillStyle = warband ? 'rgba(200,60,60,0.35)' : 'rgba(70,150,90,0.22)';
     ctx.fillRect(x + 1, y + 1, CW - 2, LANE_H - 2);
-    if (warband) {
-      drawCounted([{ kind: 'enemy', n: u.hp }], x, y);
-      hit = u.atk;
-    } else {
-      drawCounted([{ kind: 'person', n: u.P }, { kind: 'dragon', n: u.D }], x, y);
-      row = y + 17;
-      ctx.font = 'bold 10px Verdana, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = INK;
-      if (u.S > 0) drawSprite('sword', x + 2, row + 4, 12);
-      if (u.B > 0) drawSprite('bow', x + 16, row + 4, 12);
-      hit = u.melee;
-    }
-    if (hit > 1) {
-      ctx.font = 'bold 11px Verdana, sans-serif';
+    drawSprite(warband ? 'enemy' : 'person', x + 3, y + (LANE_H - 20) / 2, 20);
+    ctx.font = 'bold 18px Verdana, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = INK;
+    ctx.fillText(String(u.n), x + (24 + CW) / 2, y + 20);
+    if (warband && u.stun) {
+      ctx.font = 'bold 9px Verdana, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#b03030';
-      ctx.fillText('-' + hit, x + CW - 3, y + LANE_H - 3);
+      ctx.fillText('stun', x + CW - 3, y + LANE_H - 3);
+    } else if (!warband && u.B > 0) {
+      ctx.font = 'bold 9px Verdana, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(u.B), x + CW - 3, y + LANE_H - 3);
+      drawSprite('bow', x + CW - 16 - ctx.measureText(String(u.B)).width, y + LANE_H - 12, 11);
     }
+    ctx.globalAlpha = base;
   }
 
   function drawLanes(v) {
@@ -805,6 +858,22 @@ if (typeof module !== 'undefined') module.exports = LF;
       ctx.fillStyle = 'rgba(255,230,140,' + f.alpha + ')';
       ctx.fillRect(f.col * CW + 1, LANE_TOP + f.row * LANE_H + 1, CW - 2, LANE_H - 2);
     });
+    if (v.charge) {
+      var ch = v.charge;
+      var cx = ch.col * CW, cy = LANE_TOP + ch.row * LANE_H;
+      drawSprite('dragon', cx + 4, cy + (LANE_H - 24) / 2, 24);
+      if (ch.rider) drawSprite('person', cx + 2, cy - 4, 13);
+      ctx.font = 'bold 16px Verdana, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = INK;
+      ctx.fillText(String(ch.n), cx + 32, cy + LANE_H / 2 + 6);
+    }
+    (v.texts || []).forEach(function (tx) {
+      ctx.font = 'bold 11px Verdana, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#b03030';
+      ctx.fillText(tx.text, tx.x, tx.y);
+    });
     v.telegraphs.forEach(function (t) {
       ctx.fillStyle = 'rgba(200,60,60,0.18)';
       ctx.fillRect(t.col * CW + 1, LANE_TOP - 23, CW - 2, 22);
@@ -814,7 +883,7 @@ if (typeof module !== 'undefined') module.exports = LF;
       ctx.font = 'bold 11px Verdana, sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = INK;
-      ctx.fillText(String(t.hp), t.col * CW + 27, LANE_TOP - 8);
+      ctx.fillText(String(t.n), t.col * CW + 27, LANE_TOP - 8);
     });
   }
 
@@ -827,11 +896,11 @@ if (typeof module !== 'undefined') module.exports = LF;
       ctx.fillRect(x + 1, y + 1, CW - 2, ENT_H - 2);
       body = v.entrance[c].body;
       if (body) {
-        drawSprite(body.P > 0 ? 'person' : 'dragon', x + 2, y + 5, 16);
+        drawSprite('person', x + 2, y + 5, 16);
         ctx.font = 'bold 10px Verdana, sans-serif';
         ctx.textAlign = 'left';
         ctx.fillStyle = INK;
-        ctx.fillText(String(body.P + body.D), x + 19, y + 17);
+        ctx.fillText(String(body.n), x + 19, y + 17);
       }
       e = v.entrance[c];
       ctx.font = '10px Georgia';
@@ -849,7 +918,7 @@ if (typeof module !== 'undefined') module.exports = LF;
   }
 
   function drawLegend() {
-    var items = [['person', 'Soldier'], ['sword', 'Sword'], ['bow', 'Bow'], ['dragon', 'Horse'], ['enemy', 'Enemy']];
+    var items = [['person', 'Soldier'], ['sword', 'Sword +2'], ['bow', 'Bow'], ['dragon', 'Horse'], ['enemy', 'Enemy']];
     ctx.font = '10px Georgia';
     ctx.textAlign = 'left';
     ctx.fillStyle = INK;

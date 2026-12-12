@@ -147,13 +147,27 @@ LF.legalMoves = function (state) {
 };
 
 LF.makeUnit = function (P, D, S, B, bonus) {
-  var hp = 3 * P + 4 * D + bonus;
-  return {
-    side: 'player', P: P, D: D, S: S, B: B, bonus: bonus,
-    hp: hp, maxHp: hp,
-    melee: P + 2 * D + 2 * S + bonus,
-    ranged: B > 0 ? 2 * B + bonus : null
-  };
+  return LF.refreshUnit({ side: 'player', P: P, D: D, S: S, B: B, bonus: bonus, hp: 0, melee: 0, ranged: null });
+};
+
+LF.refreshUnit = function (u) {
+  u.hp = u.P + u.D;
+  u.melee = 1 + u.D + u.S + u.bonus;
+  u.ranged = (u.P > 0 && u.B > 0) ? u.B + u.bonus : null;
+  return u;
+};
+
+LF.damageUnit = function (u, n) {
+  var i;
+  for (i = 0; i < n && u.P + u.D > 0; i++) {
+    if (u.P > 0) u.P -= 1;
+    else u.D -= 1;
+    if (u.P === 0) {
+      u.S = 0;
+      u.B = 0;
+    }
+  }
+  return LF.refreshUnit(u);
 };
 
 LF.buildUnit = function (parts, waiting) {
@@ -164,7 +178,7 @@ LF.buildUnit = function (parts, waiting) {
   }
   if (P > 0) {
     var kinds = (P > 0 ? 1 : 0) + (D > 0 ? 1 : 0) + (S > 0 ? 1 : 0) + (B > 0 ? 1 : 0);
-    var bonus = 2 * (kinds - 1);
+    var bonus = kinds - 1;
     return { unit: LF.makeUnit(P, D, S + wS, B + wB, bonus), waiting: { S: 0, B: 0 } };
   }
   return { unit: LF.makeUnit(0, D, 0, 0, 0), waiting: { S: wS + S, B: wB + B } };
@@ -265,7 +279,8 @@ LF.newGame = function (seed) {
 LF.hitCell = function (state, col, row, dmg, fromRow, events) {
   var L = state.lanes;
   var target = L[col][row];
-  target.hp -= dmg;
+  if (target.side === 'player') LF.damageUnit(target, dmg);
+  else target.hp -= dmg;
   events.push({ type: 'hit', side: target.side, col: col, fromRow: fromRow, row: row, dmg: dmg });
   if (target.hp <= 0) {
     L[col][row] = null;
@@ -343,7 +358,7 @@ LF.resolveLanes = function (state, events) {
   var keep = [];
   state.telegraphs.forEach(function (t) {
     if (!L[t.col][0]) {
-      L[t.col][0] = { side: 'enemy', hp: t.hp, maxHp: t.hp, atk: t.atk };
+      L[t.col][0] = { side: 'enemy', hp: t.hp, atk: t.atk };
       events.push({ type: 'spawn', col: t.col });
     } else {
       keep.push(t);
@@ -420,7 +435,7 @@ if (typeof module !== 'undefined') module.exports = LF;
 
 <script>
 (function () {
-  var W = 360, H = 640, LANE_TOP = 50, LANE_BOTTOM = 264, LANE_H = (LANE_BOTTOM - LANE_TOP) / 6;
+  var W = 360, H = 664, LANE_TOP = 50, LANE_BOTTOM = 264, LANE_H = (LANE_BOTTOM - LANE_TOP) / 6;
   var ENT_Y = 264, ENT_H = 28, GRID_Y = 292, CW = 60, CH = 58;
   var BG = '#f4ecd8', INK = '#3b2f22';
   var TINT = { person: '#bfe3b0', sword: '#b7cde6', bow: '#e6cf9c', dragon: '#cbb7e6' };
@@ -428,10 +443,11 @@ if (typeof module !== 'undefined') module.exports = LF;
   var ctx = canvas.getContext('2d');
   var panel = document.getElementById('panel');
   var panelText = document.getElementById('panel-text');
+  var COLOURS = { person: '#2e9e5b', sword: '#3f6fb0', bow: '#a8691e', dragon: '#7a4fc0', enemy: '#c23b3b' };
   var sprites = {};
   ['person', 'enemy', 'sword', 'bow', 'dragon'].forEach(function (name) {
     var img = new Image();
-    img.onload = function () { sprites[name] = img; };
+    img.onload = function () { sprites[name] = tintCopy(img, COLOURS[name]); };
     img.src = 'assets/' + name + '.png';
   });
 
@@ -481,7 +497,7 @@ if (typeof module !== 'undefined') module.exports = LF;
       for (var i = 0; i < snap.telegraphs.length; i++) {
         if (snap.telegraphs[i].col === ev.col) {
           t = snap.telegraphs.splice(i, 1)[0];
-          L[ev.col][0] = { side: 'enemy', hp: t.hp, maxHp: t.hp, atk: t.atk };
+          L[ev.col][0] = { side: 'enemy', hp: t.hp, atk: t.atk };
           break;
         }
       }
@@ -556,7 +572,7 @@ if (typeof module !== 'undefined') module.exports = LF;
           enterCols[ev.col] = true;
         } else if (ev.type === 'spawn') {
           tel = beforeTel.filter(function (x) { return x.col === ev.col; })[0];
-          moving.push({ obj: { side: 'enemy', hp: tel.hp, maxHp: tel.hp, atk: tel.atk },
+          moving.push({ obj: { side: 'enemy', hp: tel.hp, atk: tel.atk },
             col: ev.col, from: -1, to: 0 });
           spawnCols[ev.col] = true;
         } else if (ev.type === 'leave' || ev.type === 'breach' || ev.type === 'kill') {
@@ -703,42 +719,68 @@ if (typeof module !== 'undefined') module.exports = LF;
     }
   }
 
-  function drawStats(x, y, hp, melee, ranged) {
-    ctx.font = 'bold 10px Verdana, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#b03030';
-    ctx.fillText('♥', x + 33, y + 11);
-    ctx.fillStyle = INK;
-    ctx.fillText(String(hp), x + 44, y + 11);
-    drawSprite('sword', x + 32, y + 13, 11);
-    ctx.fillText(String(melee), x + 44, y + 22);
-    if (ranged !== null) {
-      drawSprite('bow', x + 32, y + 24, 11);
-      ctx.fillText(String(ranged), x + 44, y + 33);
-    }
+  function tintCopy(img, colour) {
+    var cv = document.createElement('canvas');
+    cv.width = img.naturalWidth;
+    cv.height = img.naturalHeight;
+    var cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    cx.globalCompositeOperation = 'source-in';
+    cx.fillStyle = colour;
+    cx.fillRect(0, 0, cv.width, cv.height);
+    return cv;
   }
 
-  function drawUnit(u, x, y) {
-    var cy = y + LANE_H / 2;
-    ctx.fillStyle = 'rgba(70,150,90,0.22)';
-    ctx.fillRect(x + 1, y + 1, CW - 2, LANE_H - 2);
-    if (u.D > 0) {
-      drawSprite('dragon', x + 1, cy - 12, 30);
-      if (u.P > 0) drawSprite('person', x + 9, y + 1, 14);
-    } else {
-      drawSprite('person', x + 3, cy - 13, 26);
+  function drawCounted(items, x, y) {
+    var total = 0, k = 0, i, j, it, px;
+    for (i = 0; i < items.length; i++) total += items[i].n;
+    if (total === 0) return;
+    if (total <= 4) {
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        for (j = 0; j < it.n; j++) {
+          drawSprite(it.kind, x + 3 + k * 14, y + 2, 13);
+          k++;
+        }
+      }
+      return;
     }
-    drawStats(x, y, u.hp, u.melee, u.ranged);
+    ctx.font = 'bold 11px Verdana, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK;
+    px = x + 2;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (it.n === 0) continue;
+      drawSprite(it.kind, px, y + 2, 13);
+      ctx.fillText(String(it.n), px + 14, y + 14);
+      px += 30;
+    }
   }
 
   function drawLaneObj(u, x, y) {
-    if (u.side === 'enemy') {
-      ctx.fillStyle = 'rgba(200,60,60,0.35)';
-      ctx.fillRect(x + 1, y + 1, CW - 2, LANE_H - 2);
-      drawSprite('enemy', x + 3, y + (LANE_H - 26) / 2, 26);
-      drawStats(x, y, u.hp, u.atk, null);
+    var warband = u.side === 'enemy';
+    var hit, row;
+    ctx.fillStyle = warband ? 'rgba(200,60,60,0.35)' : 'rgba(70,150,90,0.22)';
+    ctx.fillRect(x + 1, y + 1, CW - 2, LANE_H - 2);
+    if (warband) {
+      drawCounted([{ kind: 'enemy', n: u.hp }], x, y);
+      hit = u.atk;
     } else {
-      drawUnit(u, x, y);
+      drawCounted([{ kind: 'person', n: u.P }, { kind: 'dragon', n: u.D }], x, y);
+      row = y + 17;
+      ctx.font = 'bold 10px Verdana, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = INK;
+      if (u.S > 0) drawSprite('sword', x + 2, row + 4, 12);
+      if (u.B > 0) drawSprite('bow', x + 16, row + 4, 12);
+      hit = u.melee;
+    }
+    if (hit > 1) {
+      ctx.font = 'bold 11px Verdana, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#b03030';
+      ctx.fillText('-' + hit, x + CW - 3, y + LANE_H - 3);
     }
   }
 
@@ -767,39 +809,55 @@ if (typeof module !== 'undefined') module.exports = LF;
       ctx.fillStyle = 'rgba(200,60,60,0.18)';
       ctx.fillRect(t.col * CW + 1, LANE_TOP - 23, CW - 2, 22);
       ctx.globalAlpha = 0.6;
-      drawSprite('enemy', t.col * CW + 6, LANE_TOP - 22, 20);
+      drawSprite('enemy', t.col * CW + 4, LANE_TOP - 22, 20);
       ctx.globalAlpha = 1;
-      ctx.font = 'bold 10px Verdana, sans-serif';
+      ctx.font = 'bold 11px Verdana, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#b03030';
-      ctx.fillText('♥', t.col * CW + 31, LANE_TOP - 8);
       ctx.fillStyle = INK;
-      ctx.fillText(String(t.hp), t.col * CW + 42, LANE_TOP - 8);
+      ctx.fillText(String(t.hp), t.col * CW + 27, LANE_TOP - 8);
     });
   }
 
   function drawEntrance(v) {
-    var c, x, y, body;
+    var c, x, y, body, e;
     for (c = 0; c < LF.COLS; c++) {
       x = c * CW;
       y = ENT_Y;
       ctx.fillStyle = 'rgba(59,47,34,0.1)';
       ctx.fillRect(x + 1, y + 1, CW - 2, ENT_H - 2);
       body = v.entrance[c].body;
-      if (body) drawSprite(body.D > 0 ? 'dragon' : 'person', x + 2, y + 2, 22);
-      var e = v.entrance[c];
-      ctx.fillStyle = INK;
+      if (body) {
+        drawSprite(body.P > 0 ? 'person' : 'dragon', x + 2, y + 5, 16);
+        ctx.font = 'bold 10px Verdana, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = INK;
+        ctx.fillText(String(body.P + body.D), x + 19, y + 17);
+      }
+      e = v.entrance[c];
       ctx.font = '10px Georgia';
       ctx.textAlign = 'left';
+      ctx.fillStyle = INK;
       if (e.S > 0) {
-        drawSprite('sword', x + 26, y + 1, 12);
-        ctx.fillText(String(e.S), x + 40, y + 11);
+        drawSprite('sword', x + 33, y + 1, 12);
+        ctx.fillText(String(e.S), x + 47, y + 11);
       }
       if (e.B > 0) {
-        drawSprite('bow', x + 26, y + 14, 12);
-        ctx.fillText(String(e.B), x + 40, y + 24);
+        drawSprite('bow', x + 33, y + 14, 12);
+        ctx.fillText(String(e.B), x + 47, y + 24);
       }
     }
+  }
+
+  function drawLegend() {
+    var items = [['person', 'Soldier'], ['sword', 'Sword'], ['bow', 'Bow'], ['dragon', 'Horse'], ['enemy', 'Enemy']];
+    ctx.font = '10px Georgia';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK;
+    items.forEach(function (it, i) {
+      var x = i * (W / items.length) + 6;
+      drawSprite(it[0], x, 646, 14);
+      ctx.fillText(it[1], x + 18, 657);
+    });
   }
 
   function drawHud() {
@@ -851,6 +909,7 @@ if (typeof module !== 'undefined') module.exports = LF;
     drawHud();
     drawLanes(v);
     drawEntrance(v);
+    drawLegend();
     drawGrid(v, now);
     drawFloats(now);
     requestAnimationFrame(frame);

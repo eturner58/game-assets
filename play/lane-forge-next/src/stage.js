@@ -340,6 +340,20 @@ LF.stage = (function () {
     ctx.globalAlpha = 1;
   }
 
+  /* the mud a bogged group stands in: a brown puddle under its feet, k 0..1 grows it in */
+  S.drawMudSplat = function (ctx, cx, fy, k) {
+    ctx.save();
+    ctx.fillStyle = '#6b4a2a';
+    ctx.beginPath();
+    ctx.ellipse(cx, fy - 1, 17 * k, 5.5 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8a6238';
+    ctx.beginPath();
+    ctx.ellipse(cx - 3, fy - 2, 9 * k, 2.6 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
   /* an enemy group is one sprite of its kind (the rubble thrower has its own) with the group's count on a plate */
   function drawEnemy(ctx, obj, x, y, o, now) {
     var spr = A.enemySprite(obj), track = o.track, ms = o.ms || 0, sh = shifted(o, x, y), st, alpha, n, cx, fy, i, total, dead = false, k, d;
@@ -360,16 +374,7 @@ LF.stage = (function () {
     if (alpha <= 0) return;
     ctx.save();
     ctx.globalAlpha = alpha;
-    if (obj.mud > 0 || obj.bogged) {
-      ctx.fillStyle = '#6b4a2a';
-      ctx.beginPath();
-      ctx.ellipse(cx, fy - 1, 16, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#8a6238';
-      ctx.beginPath();
-      ctx.ellipse(cx - 3, fy - 2, 9, 2.6, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    if (obj.mud > 0 || obj.bogged) S.drawMudSplat(ctx, cx, fy, 1);
     if (!spr || !drawFigure(ctx, spr, { anim: st.anim, t: st.t, dead: dead, dx: st.dx, dy: st.dy }, cx, fy, H_SOLDIER * (o.s || 1), { enemy: true, moving: o.moving, noShadow: o.noShadow }, now, x)) blockFig(ctx, cx, fy, H_SOLDIER * (o.s || 1), true);
     ctx.restore();
     if (o.noNumber) return;
@@ -380,7 +385,7 @@ LF.stage = (function () {
         S.text(ctx, String(num), px0 + CW - 13, py0 + LANE_H - 3.5, 11, '#fff7dc');
       });
     }
-    if (obj.stun) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
+    if (obj.stun && !(obj.mud > 0)) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     if (obj.mud > 0 || obj.bogged) S.text(ctx, 'stuck', x + 17, y + 9, 8, '#e8c9a0');
     if (obj.fixedLabel && n > 0) {
       S.plate(ctx, x + 2, y + 6, 24, 15, 0.82);

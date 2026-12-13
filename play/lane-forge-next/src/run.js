@@ -68,9 +68,10 @@ LF.battleConfig = function (run) {
   if (cfg.squareKinds.length === 0) cfg.squareKinds = null;
   cfg.raidBonus = LF.POWER.raidBonus;
   cfg.curse = run.curse;
-  cfg.answered = Object.keys(LF.THREAT_WEAKNESS).filter(function (k) { return LF.answeredKind(run, k); });
   cfg.yard = run.yard.slice();
   cfg.echo = true;
+  cfg.calmFill = LF.CALM_FILL[LF.weakHeld(run).length] || 0;
+  cfg.preview = !!run.preview;
   cfg.mastery = LF.masteryOf(run);
   cfg.bulwark = run.bulwark;
   cfg.lancers = run.lancers;
@@ -114,6 +115,17 @@ LF.finishBattle = function (run, state) {
   return 'reward';
 };
 
+// A relic is offered only when it does something for the run as it stands (relic.req: kinds held now,
+// a melee or ranged weapon form, or an advanced base form; an empty req is a general relic).
+LF.relicEligible = function (run, relic) {
+  var req = relic.req || {};
+  if ((req.kinds || []).some(function (k) { return !(run.weights[k] > 0); })) return false;
+  if (req.melee === 'weapon' && LF.MELEE[run.melee].base) return false;
+  if (req.ranged === 'weapon' && LF.RANGED[run.ranged].base) return false;
+  if (req.advanced && !(run.melee === 'palisade' || run.ranged === 'bricks')) return false;
+  return true;
+};
+
 LF.relicFits = function (run, relic) {
   return (relic.needs || []).every(function (k) { return run.weights[k] > 0; });
 };
@@ -144,7 +156,7 @@ function takeRandom(list, rng) {
   return list.splice(Math.floor(rng() * list.length), 1)[0];
 }
 
-var START_KIT = ['person', 'sword', 'bow'];
+var START_KIT = ['person', 'sword', 'bow', 'weeds', 'scrap', 'mud'];
 
 LF.relicWeight = function (run, relic) {
   var w = 1;
@@ -170,7 +182,7 @@ function takeWeighted(list, run, rng) {
 }
 
 LF.relicChoices = function (run, rng, count) {
-  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0; });
+  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0 && LF.relicEligible(run, r); });
   var out = [], held, i, want = count || 3;
   held = pool.filter(function (r) { return LF.relicNamesHeld(run, r); });
   while (held.length > 0 && out.length < want - 1) {
@@ -186,17 +198,11 @@ LF.relicChoices = function (run, rng, count) {
 };
 
 LF.startRelicChoices = function (run, rng) {
-  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0; });
+  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0 && LF.relicEligible(run, r); });
   var held = pool.filter(function (r) { return LF.relicNamesHeld(run, r); });
-  var lacking = pool.filter(function (r) { return LF.relicNamesLacking(run, r); });
   var out = [], x;
   while (out.length < 2 && held.length > 0) {
     x = takeWeighted(held, run, rng);
-    out.push(x);
-    pool.splice(pool.indexOf(x), 1);
-  }
-  if (lacking.length > 0) {
-    x = takeRandom(lacking, rng);
     out.push(x);
     pool.splice(pool.indexOf(x), 1);
   }
@@ -254,8 +260,8 @@ LF.patched = function (run, build) {
 // A card offer of three, with a role per slot (offer.roles): 'lean' leans to what the run holds,
 // 'answer' is a patch for a weakness this seed presses, 'wild' is an off-build tile or fork.
 LF.cardChoices = function (run, rng) {
-  var pool = LF.CARDS.filter(function (c) { return c.can(run); });
-  var named = LF.namedKinds(run), held = LF.slotKinds(run);
+  var pool = LF.CARDS.filter(function (c) { return !c.clear && c.can(run); });
+  var named = LF.namedKinds(run), held = LF.slotKinds(run), weak = LF.weakHeld(run).filter(function (k) { return LF.CARDS.some(function (c) { return c.id === 'clear_' + k && c.can(run); }); });
   var out = [], roles = [], i, k, tmp, cand, lead = LF.leadBuild(run), pressed = LF.pressedWeaknesses(run), ids = [], second;
   function weighted(list, liked) {
     var bag = [];
@@ -300,6 +306,20 @@ LF.cardChoices = function (run, rng) {
       if (i >= 0) { out[i] = cand[0]; roles[i] = 'lean'; }
     }
   }
+  // While a weak starter is held, one slot clears the first of them: a free slot, else the lean slot, keeping a fork or new tile card if there is one.
+  if (weak.length > 0) {
+    tmp = LF.CARDS.filter(function (c) { return c.id === 'clear_' + weak[0]; })[0];
+    if (out.length < 3) { out.push(tmp); roles.push('clear'); } else {
+      i = -1;
+      ['free', 'lean', 'answer', 'wild'].forEach(function (role) {
+        out.forEach(function (o, n) { if (i < 0 && roles[n] === role && o.kind !== 'new' && o.kind !== 'fork') i = n; });
+      });
+      ['wild', 'free', 'answer', 'lean'].forEach(function (role) { if (i < 0) i = roles.indexOf(role); });
+      if (i < 0) i = out.length - 1;
+      out[i] = tmp;
+      roles[i] = 'clear';
+    }
+  }
   for (k = out.length - 1; k > 0; k--) {
     i = Math.floor(rng() * (k + 1));
     tmp = out[k]; out[k] = out[i]; out[i] = tmp;
@@ -340,7 +360,8 @@ LF.rewardChoices = function (run, rng) {
   return LF.cardChoices(run, rng);
 };
 
-LF.applyReward = function (run, id) {
+// replaceKind: for a new tile card on a full board, the kind that leaves (one of LF.replaceChoices; the first if omitted).
+LF.applyReward = function (run, id, replaceKind) {
   var found = LF.CARDS.filter(function (r) { return r.id === id; })[0];
   var relic = found ? null : LF.RELICS.filter(function (r) { return r.id === id; })[0];
   if (!found && !relic) throw new Error('unknown reward ' + id);
@@ -350,6 +371,15 @@ LF.applyReward = function (run, id) {
     run.relics.push(id);
   } else {
     if (!found.can(run)) throw new Error('card ' + id + ' is not possible now');
+    if (found.kind === 'new') {
+      var out = LF.replaceChoices(run);
+      if (out.length > 0) {
+        if (replaceKind === undefined) replaceKind = out[0];
+        if (out.indexOf(replaceKind) < 0) throw new Error('cannot replace ' + replaceKind);
+        run.weights[replaceKind] = 0;
+        run.replaced = (run.replaced || []).concat(replaceKind);
+      }
+    }
     found.apply(run);
     run.taken.push(id);
   }

@@ -45,6 +45,15 @@
    "t2": "hero.png",
    "t3x": "hero-t3x.png"
   },
+  "weeds": {
+   "t1": "weeds-t1.png"
+  },
+  "scrap": {
+   "t1": "scrap-t1.png"
+  },
+  "mud": {
+   "t1": "mud-t1.png"
+  },
   "rubble": {
    "t1": "rubble-t1.png"
   },
@@ -53,6 +62,12 @@
   },
   "trap": {
    "t2": "trap-t2.png"
+  },
+  "grave": {
+   "t1": "grave-t1.png"
+  },
+  "ember": {
+   "t1": "ember-t1.png"
   }
  },
  "bright": {
@@ -67,5 +82,18 @@
   "spear": "spear.png",
   "stick": "stick.png",
   "sword": "sword.png"
+ },
+ "curse": {
+  "note": "hostile tiles: darker and colder than every friendly tile, coloured rim (green grave, orange ember, none rubble). rubble reuses the existing rubble-t1.",
+  "tiles": [
+   "grave",
+   "ember",
+   "rubble"
+  ],
+  "fuse": {
+   "3": "fx/fuse-3.png",
+   "2": "fx/fuse-2.png",
+   "1": "fx/fuse-1.png"
+  }
  }
 }

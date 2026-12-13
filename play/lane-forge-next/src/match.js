@@ -194,7 +194,7 @@ LF.match = (function () {
       ctx.save();
       ctx.globalAlpha = a;
       drawProduct(ctx, m.kind, x, y, size, now, m.base);
-      if (m.count > 1) S.text(ctx, '+' + m.count, x + size * 0.42, y + size * 0.5, 20, '#fff7dc', 'center');
+      if (m.count > 1 && m.kind !== 'scrap' && m.kind !== 'mud') S.text(ctx, '+' + m.count, x + size * 0.42, y + size * 0.5, 20, '#fff7dc', 'center');
       ctx.restore();
     });
   }
@@ -225,6 +225,7 @@ LF.match = (function () {
   M.spawnStep = function (matches, step, flashAt, popAt, endAt, T, o) {
     matches.forEach(function (m) {
       if (m.shatter) { shatter(popAt, m); return; }
+      if (m.kind === 'weeds') return;
       if (m.big) shapeFlash(flashAt, popAt, m);
       confetti(popAt, m, step, o);
       if (m.big || (o.fire && step >= 1)) ring(popAt, m, o.fire ? step : 0);

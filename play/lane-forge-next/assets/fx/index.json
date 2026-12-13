@@ -54,5 +54,29 @@
  "spark-burst": {
   "file": "spark-burst.png",
   "desc": "white and gold spark burst"
+ },
+ "fuse-3": {
+  "file": "fuse-3.png",
+  "desc": "curse countdown badge, 3 turns left"
+ },
+ "fuse-2": {
+  "file": "fuse-2.png",
+  "desc": "curse countdown badge, 2 turns left"
+ },
+ "fuse-1": {
+  "file": "fuse-1.png",
+  "desc": "curse countdown badge, 1 turn left"
+ },
+ "curse-bolt": {
+  "file": "curse-bolt.png",
+  "desc": "green curse bolt, flies toward lower left"
+ },
+ "ember-wisp": {
+  "file": "ember-wisp.png",
+  "desc": "orange ember wisp, flies toward lower left"
+ },
+ "curse-lifted": {
+  "file": "curse-lifted.png",
+  "desc": "curse lifted burst, pale rays and cyan sparkles"
  }
 }

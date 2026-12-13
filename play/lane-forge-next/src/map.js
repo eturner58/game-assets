@@ -33,12 +33,54 @@ LF.mapStop = function (steps, id) {
   return steps[Number(parts[0]) - 1][Number(parts[1])];
 };
 
+// No false choices: two stops offered together (the first step as a row, later steps as one stop's links) must differ in
+// type or faction, so neither is a copy of the other (the reward follows the type, the threat follows type and faction).
+// Where the rolled stops collide, the later one is redrawn from the gate/survive and faction combinations the rules allow.
+// Step 1 always holds two stops (bone, so a gate and a survive), since three could not all differ.
+LF.separateOptions = function (steps, byId, seed) {
+  var rng = LF.makeRng(seed * 4243 + 17), parents = {}, sets = [];
+  steps[0].length > 1 && sets.push(steps[0]);
+  steps.forEach(function (row) { row.forEach(function (st) { parents[st.id] = []; }); });
+  steps.forEach(function (row) {
+    row.forEach(function (st) {
+      if (st.next.length > 1) sets.push(st.next.map(function (id) { return byId[id]; }));
+      st.next.forEach(function (id) { parents[id].push(st); });
+    });
+  });
+  function mutable(st) { return st.type === 'gate' || st.type === 'survive'; }
+  function same(a, b) { return a.type === b.type && a.faction === b.faction; }
+  function rivals(st) {
+    var out = [];
+    sets.forEach(function (set) { if (set.indexOf(st) >= 0) set.forEach(function (o) { if (o !== st && out.indexOf(o) < 0) out.push(o); }); });
+    return out;
+  }
+  steps.forEach(function (row) {
+    row.forEach(function (st) {
+      var rival = rivals(st).filter(function (o) { return o.index < st.index || o.step < st.step; });
+      var facs, cands = [];
+      if (!mutable(st) || !rival.some(function (o) { return same(o, st); })) return;
+      facs = st.step === 1 ? ['bone'] : (st.step >= 5 && st.step <= 8 ? ['bone', 'imp', 'mixed'] : ['bone', 'imp']);
+      ['gate', 'survive'].forEach(function (t) {
+        facs.forEach(function (f) {
+          var probe = { type: t, faction: f };
+          if (!rival.some(function (o) { return same(o, probe); })) cands.push(probe);
+        });
+      });
+      if (cands.length === 0) return;
+      var pick = cands[Math.floor(rng() * cands.length)];
+      st.type = pick.type;
+      st.battle = pick.type;
+      st.faction = pick.faction;
+    });
+  });
+};
+
 LF.newMap = function (seed) {
   var M = LF.MAP, rng = LF.makeRng(seed * 7919 + 13);
   var counts = [], steps = [], s, k, n, stops, stop, camped, links;
   for (s = 1; s <= M.steps; s++) {
     if (s === M.steps) n = 1;
-    else n = rng() < M.threeChance ? M.stopsMax : M.stopsMin;
+    else n = rng() < M.threeChance && s > 1 ? M.stopsMax : M.stopsMin;
     counts.push(n);
   }
   for (s = 1; s <= M.steps; s++) {
@@ -115,6 +157,7 @@ LF.newMap = function (seed) {
       }
     });
   });
+  LF.separateOptions(steps, byId, seed);
   steps.forEach(function (row) {
     row.forEach(function (st) {
       st.reward = LF.REWARD_OF[st.type];

@@ -51,7 +51,8 @@ LF.copyGrid = function (grid) {
   return grid.map(function (row) { return row.slice(); });
 };
 
-LF.inert = function (k) { return k === null || k === undefined || k === 'rubble'; };
+LF.isCurse = function (k) { return k === 'grave' || k === 'ember'; };
+LF.inert = function (k) { return k === null || k === undefined || k === 'rubble' || k === 'grave' || k === 'ember'; };
 
 LF.findMatches = function (grid, config) {
   var rows = grid.length;
@@ -307,12 +308,15 @@ LF.runCharge = function (state, col, charge, events) {
     else e.stun = true;
     N -= 1;
     hits.push({ row: r, dmg: dmg, killed: killed, stunned: !killed, nAfter: N });
+    if (!killed) LF.noteHit(state, col, r, Infinity, events, true);
   }
+  LF.applyDrives(state, events);
   events.push({ type: 'charge', phase: 0, col: col, rider: charge.rider, start: charge.n,
     hits: hits, end: N, gateDmg: gateDmg });
 };
 
-LF.collapse = function (g, rng, weights, heights) {
+// preview (optional, a battle state with state.next): the first fresh tile into column c is state.next[c], then a new one is drawn.
+LF.collapse = function (g, rng, weights, heights, preview) {
   var moves = [];
   var c, r, i, j, k, e, top, live;
   for (c = 0; c < LF.COLS; c++) {
@@ -323,11 +327,18 @@ LF.collapse = function (g, rng, weights, heights) {
     vals.reverse();
     k = live - vals.length;
     var fresh = [];
-    for (i = 0; i < k; i++) fresh.push(LF.randomKind(rng, weights));
+    if (preview && k > 0) {
+      for (i = 0; i < k - 1; i++) fresh.push(LF.randomKind(rng, weights));
+      fresh.push(preview.next[c]);
+      preview.next[c] = LF.randomKind(preview.previewRng, weights);
+    } else {
+      for (i = 0; i < k; i++) fresh.push(LF.randomKind(rng, weights));
+    }
+    if (preview && live <= 0) preview.next[c] = null;
     for (j = 0; j < live; j++) {
       if (j < k) {
         g[top + j][c] = fresh[j];
-        moves.push({ c: c, from: j - k, to: top + j, kind: fresh[j] });
+        moves.push(preview && j === k - 1 ? { c: c, from: j - k, to: top + j, kind: fresh[j], preview: true } : { c: c, from: j - k, to: top + j, kind: fresh[j] });
       } else {
         e = vals[j - k];
         g[top + j][c] = e.kind;
@@ -336,6 +347,33 @@ LF.collapse = function (g, rng, weights, heights) {
     }
   }
   return moves;
+};
+
+// Would this kind complete a line of three through the cell?
+LF.completesLine = function (g, r, c, kind) {
+  var n, i;
+  n = 1;
+  for (i = c - 1; i >= 0 && g[r][i] === kind; i--) n += 1;
+  for (i = c + 1; i < LF.COLS && g[r][i] === kind; i++) n += 1;
+  if (n >= 3) return true;
+  n = 1;
+  for (i = r - 1; i >= 0 && g[i][c] === kind; i--) n += 1;
+  for (i = r + 1; i < LF.ROWS && g[i][c] === kind; i++) n += 1;
+  return n >= 3;
+};
+
+// A cluttered board refills calmly: with chance cfg.calmFill a fresh tile that would complete a line is redrawn (up to 12 times). Fewer kinds held, less calm.
+LF.calmRefill = function (g, moves, rng, cfg) {
+  moves.forEach(function (m) {
+    var tries = 0, k;
+    if (m.from >= 0 || m.preview || !LF.completesLine(g, m.to, m.c, m.kind) || rng() >= cfg.calmFill) return;
+    do {
+      k = LF.randomKind(rng, cfg.weights);
+      tries += 1;
+    } while (tries < 12 && LF.completesLine(g, m.to, m.c, k));
+    g[m.to][m.c] = k;
+    m.kind = k;
+  });
 };
 
 LF.tag = function (events, from, phase) {
@@ -377,19 +415,29 @@ LF.chooseTelegraphs = function (state) {
 LF.chooseTelegraph = function (state) {
   var cfg = state.config;
   var T = state.turn + 1;
-  var pending = {}, free = [], c, j, grunt, kind, n;
-  state.telegraphs.forEach(function (t) { pending[t.col] = true; });
+  var pending = {}, free = [], c, j, grunt, kind, n, behind, curse = null, pick, great = false;
+  state.telegraphs.forEach(function (t) { pending[t.col] = true; if (t.kind === 'greatshaman') great = true; });
   for (c = 0; c < LF.COLS; c++) if (!pending[c]) free.push(c);
   if (free.length === 0) return;
+  if (cfg.great && !state.greatSpawned && !great) {
+    pick = free[Math.floor(state.rng() * free.length)];
+    state.telegraphs.push({ col: pick, n: cfg.great.hp, kind: 'greatshaman', throws: 0, curse: 'grave' });
+    free.splice(free.indexOf(pick), 1);
+    if (free.length === 0) return;
+  }
   j = Math.floor(state.rng() * free.length);
   state.telegraphCount += 1;
   grunt = cfg.enemyBase + Math.floor(T / cfg.enemyGrowth);
   kind = LF.slotKind(cfg, T, state.telegraphCount, state.freeCount + 1);
+  if (kind === 'shaman') {
+    curse = cfg.faction === 'imp' ? 'ember' : (cfg.faction === 'mixed' && state.telegraphCount % 2 === 0 ? 'ember' : 'grave');
+    behind = free.filter(function (cc) { return state.lanes[cc].some(function (u) { return u && u.side === 'enemy'; }); });
+    if (behind.length > 0) j = free.indexOf(behind[Math.floor(state.rng() * behind.length)]);
+  }
   if (LF.isFreeKind(cfg, kind)) state.freeCount += 1;
   n = Math.ceil(LF.ENEMIES[kind].strengthMult * grunt);
-  if (cfg.answered && LF.THREAT_WEAKNESS[kind]) n = Math.max(1, Math.ceil(n * (cfg.answered.indexOf(kind) >= 0 ? LF.POWER.answerCut : LF.POWER.answerUp)));
   if (cfg.firstHalf && state.telegraphCount === 1) n = Math.max(1, Math.ceil(n / 2));
-  state.telegraphs.push({ col: free[j], n: n, kind: kind, throws: cfg.throw && LF.ENEMIES[kind].faction === 'bone' && T >= cfg.throw.from && state.telegraphCount % cfg.throw.every === 0 ? cfg.throw.count : 0 });
+  state.telegraphs.push({ col: free[j], n: n, kind: kind, curse: curse, throws: cfg.throw && LF.ENEMIES[kind].faction === 'bone' && T >= cfg.throw.from && state.telegraphCount % cfg.throw.every === 0 ? cfg.throw.count : 0 });
 };
 
 // Place n rubble tiles on random live cells (the board stays free of ready matches because rubble never matches).
@@ -434,6 +482,15 @@ LF.boardRubble = function (g) {
   return n;
 };
 
+LF.emptyFuse = function () {
+  var f = [], r, c;
+  for (r = 0; r < LF.ROWS; r++) {
+    f.push([]);
+    for (c = 0; c < LF.COLS; c++) f[r].push(null);
+  }
+  return f;
+};
+
 LF.newGame = function (seed, config) {
   var rng = LF.makeRng(seed);
   var cfg = LF.mergeConfig(config);
@@ -441,10 +498,14 @@ LF.newGame = function (seed, config) {
     grid: null, lanes: [], entrance: [], telegraphs: [],
     turn: 0, over: false, won: false, rng: rng, seed: seed,
     config: cfg, gateHp: cfg.type === 'gate' ? cfg.gateHp : null, telegraphCount: 0, freeCount: 0, base: [],
-    heights: cfg.yard.slice(), raiders: [], air: [], stakeKill: Math.max(1, Math.ceil(cfg.enemyBase / LF.POWER.stakeDiv))
+    heights: cfg.yard.slice(), raiders: [], air: [], unitId: 0, fuse: LF.emptyFuse(), greatSpawned: false, shiftPlan: null, stakeKill: Math.max(1, Math.ceil(cfg.enemyBase / LF.POWER.stakeDiv))
   };
   var c, r;
   state.grid = LF.randomBoard(rng, cfg, state.heights, cfg.curse || 0);
+  if (cfg.preview) {
+    state.previewRng = LF.makeRng(seed * 7919 + 17);
+    state.next = state.heights.map(function (h) { return h > 0 ? LF.randomKind(state.previewRng, cfg.weights) : null; });
+  }
   for (c = 0; c < LF.COLS; c++) {
     var lane = [];
     for (r = 0; r < LF.LANE_LEN; r++) lane.push(null);
@@ -466,7 +527,7 @@ LF.hitEnemy = function (state, col, row, dmg, fromRow, events) {
   if (e.n <= 0) {
     L[col][row] = null;
     events.push({ type: 'kill', side: 'enemy', col: col, row: row });
-  }
+  } else LF.noteHit(state, col, row, dmg, events, false);
 };
 
 LF.clash = function (squad, enemy, config) {
@@ -545,6 +606,7 @@ LF.shoot = function (state, c, r, tr, events) {
   };
   var base = dmg;
   dmg = armour(state.lanes[c][tr], base);
+  if (tr !== LF.firstEnemyRow(state, c, r) && LF.counter(state.lanes[c][tr].kind, 'pastDiv', 1) > 1) dmg = Math.max(1, Math.ceil(dmg / LF.counter(state.lanes[c][tr].kind, 'pastDiv', 1)));
   LF.hitEnemy(state, c, tr, dmg, r, events);
   if (cfg.ranged === 'sling' && dmg > 0) {
     for (d = -1; d <= 1; d += 2) {
@@ -562,6 +624,24 @@ LF.airTarget = function (state, c, r) {
   if (r - 1 >= 0 && A[r - 1]) return r - 1;
   if (r - 2 >= 0 && A[r - 2]) return r - 2;
   if (state.config.ranged === 'bow' && r - 3 >= 0 && A[r - 3]) return r - 3;
+  return -1;
+};
+
+// The first enemy group above a squad at row r (nearest the squad), or -1.
+LF.firstEnemyRow = function (state, c, r) {
+  var i;
+  for (i = r - 1; i >= 0; i--) if (state.lanes[c][i] && state.lanes[c][i].side === 'enemy') return i;
+  return -1;
+};
+
+// A shaman standing behind a front group within reach (bows 4 cells, slings 3, else 2): bows and slings may pick it over the front group.
+LF.shamanTarget = function (state, c, r) {
+  var reach = state.config.ranged === 'bow' ? LF.POWER.shamanReach : (state.config.ranged === 'sling' ? 3 : 2), i, e, front = LF.firstEnemyRow(state, c, r);
+  if (front < 0 || state.lanes[c][r - 1]) return -1;
+  for (i = r - 2; i >= 0 && i >= r - reach; i--) {
+    e = state.lanes[c][i];
+    if (e && e.side === 'enemy' && LF.counter(e.kind, 'pastDiv', 1) > 1 && i < front) return i;
+  }
   return -1;
 };
 
@@ -636,6 +716,12 @@ LF.stakeKillOf = function (state) {
   return k * (m.fort ? P.mFortKill : 1);
 };
 
+// What a bare 3-tile stick (K) or rock (Q) match adds to one lane: 1 in the start form, 1 more in a base fork or its second step.
+LF.baseYield = function (state, key) {
+  var cfg = state.config;
+  return 1 + ((key === 'K' ? cfg.sharpStakes : cfg.stoneWall) ? LF.POWER.upYield : 0);
+};
+
 LF.baseCaps = function (state) {
   var cfg = state.config, P = LF.POWER, m = cfg.mastery || {};
   var extra = (cfg.mason ? P.masonCap : 0) + (m.fort ? P.mFortCap : 0);
@@ -680,6 +766,7 @@ LF.reachBase = function (state, c, r, events) {
   L[r] = null;
   if (state.raiders[c]) state.raiders[c].n += e.n;
   else state.raiders[c] = { n: e.n, kind: 'grunt', fresh: true };
+  if (e.kind === 'greatshaman') state.raiders[c].great = true;
   events.push({ type: 'breach', col: c, row: r, n: e.n, raider: state.raiders[c].n });
   return 'gone';
 };
@@ -726,6 +813,7 @@ LF.enemyAct = function (state, c, r, events) {
   var e = state.lanes[c][r], res, mark, rr, where = -1;
   mark = events.length;
   res = LF.enemyStepOnce(state, c, r, events);
+  if (res === 'moved' && LF.ENEMIES[e.kind].curser) LF.layCurse(state, c, e, events);
   if (res === 'moved' && e.kind === 'runner') {
     for (rr = r + 1; rr < LF.ROWS; rr++) if (state.lanes[c][rr] === e) where = rr;
     if (where < 0) return;
@@ -752,9 +840,10 @@ LF.resolveLanes = function (state, events) {
       e2 = r - 2 >= 0 ? L[c][r - 2] : null;
       if (e1 && e1.side === 'enemy') {
         LF.clashCells(state, c, r, r - 1, events, 1);
-      } else if (u.B > 0 && LF.canShoot(state, c, r)) {
-        for (shots = cfg.quiver ? LF.POWER.quiver : 1; shots > 0 && LF.canShoot(state, c, r); shots--) {
-          if (LF.shotTarget(state, c, r) >= 0) LF.shoot(state, c, r, LF.shotTarget(state, c, r), events);
+      } else if (u.B > 0 && (LF.canShoot(state, c, r) || LF.shamanTarget(state, c, r) >= 0)) {
+        for (shots = cfg.quiver ? LF.POWER.quiver : 1; shots > 0 && (LF.canShoot(state, c, r) || LF.shamanTarget(state, c, r) >= 0); shots--) {
+          if (LF.shamanTarget(state, c, r) >= 0) LF.shoot(state, c, r, LF.shamanTarget(state, c, r), events);
+          else if (LF.shotTarget(state, c, r) >= 0) LF.shoot(state, c, r, LF.shotTarget(state, c, r), events);
           else LF.shootAir(state, c, r, LF.airTarget(state, c, r), events);
         }
       } else if (r === 0) {
@@ -788,6 +877,7 @@ LF.resolveLanes = function (state, events) {
   LF.tag(events, mark, 2);
   mark = events.length;
 
+  LF.tickFuses(state, events);
   for (c = 0; c < C; c++) {
     for (r = R - 1; r >= 0; r--) {
       e = L[c][r];
@@ -828,18 +918,32 @@ LF.resolveLanes = function (state, events) {
     }
   }
   LF.airPhase(state, events);
+  LF.greatPhase(state, events);
   for (c = 0; c < C; c++) for (r = 0; r < R; r++) if (L[c][r] && L[c][r].held) L[c][r].held = false;
   LF.tag(events, mark, 3);
   mark = events.length;
 
+  LF.sweepCurses(state, events);
+  if (state.config.type === 'hunt' && state.greatSpawned && !state.over && !LF.findUnit(state, function (u) { return u.kind === 'greatshaman'; }) && !state.raiders.some(function (x) { return x && x.great; })) {
+    state.won = true;
+    state.over = true;
+    events.push({ type: 'bossDown' });
+  }
   var keep = [];
   state.telegraphs.forEach(function (t) {
     var layer = LF.ENEMIES[t.kind].flies ? state.air[t.col] : L[t.col], en;
     if (!layer[0]) {
-      en = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false };
+      en = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false, id: ++state.unitId };
       if (t.throws) en.throws = t.throws;
+      if (t.curse) en.curse = t.curse;
       layer[0] = en;
       events.push({ type: 'spawn', col: t.col, air: !!LF.ENEMIES[t.kind].flies });
+      if (t.kind === 'greatshaman') {
+        state.greatSpawned = true;
+        [1, 2].forEach(function (gr) {
+          if (!L[t.col][gr]) L[t.col][gr] = { side: 'enemy', kind: 'grunt', n: state.config.enemyBase, max: state.config.enemyBase, stun: false, rest: false, id: ++state.unitId };
+        });
+      }
     } else {
       keep.push(t);
     }
@@ -880,7 +984,9 @@ LF.raidPhase = function (state, events) {
     top = LF.ROWS - state.heights[c];
     tile = state.grid[top][c];
     state.grid[top][c] = null;
+    state.fuse[top][c] = null;
     state.heights[c] -= 1;
+    if (state.next && state.heights[c] <= 0) state.next[c] = null;
     events.push({ type: 'raid', col: c, row: top, tile: tile, height: state.heights[c], n: rd.n });
     if (state.heights[c] <= 0) {
       state.over = true;
@@ -893,7 +999,7 @@ LF.raidPhase = function (state, events) {
 // A thrower turns n random live tiles into rubble (never more than the cap on the board at once).
 LF.throwRubble = function (state, c, r, n, events) {
   var g = state.grid, cells = [], rr, cc, room, hit = [], x;
-  for (rr = 0; rr < LF.ROWS; rr++) for (cc = 0; cc < LF.COLS; cc++) if (g[rr][cc] !== null && g[rr][cc] !== 'rubble') cells.push({ r: rr, c: cc });
+  for (rr = 0; rr < LF.ROWS; rr++) for (cc = 0; cc < LF.COLS; cc++) if (g[rr][cc] !== null && g[rr][cc] !== 'rubble' && !LF.isCurse(g[rr][cc])) cells.push({ r: rr, c: cc });
   room = LF.POWER.rubbleCap - LF.boardRubble(g);
   while (hit.length < n && hit.length < room && cells.length > 0) {
     x = cells.splice(Math.floor(state.rng() * cells.length), 1)[0];
@@ -982,6 +1088,212 @@ LF.heroArrive = function (state, c, events) {
   }
 };
 
+// After tiles fall, every fuse travels with its tile (moves lists every live cell: from its old row, or from above the board for a fresh tile).
+LF.moveFuse = function (state, moves) {
+  var old = state.fuse, nf = LF.emptyFuse();
+  moves.forEach(function (m) { if (m.from >= 0 && old[m.from][m.c]) nf[m.to][m.c] = old[m.from][m.c]; });
+  state.fuse = nf;
+};
+
+LF.findUnit = function (state, test) {
+  var c, r;
+  for (c = 0; c < LF.COLS; c++) for (r = 0; r < LF.ROWS; r++) {
+    if (state.lanes[c][r] && state.lanes[c][r].side === 'enemy' && test(state.lanes[c][r])) return { unit: state.lanes[c][r], col: c, row: r };
+    if (state.air[c][r] && test(state.air[c][r])) return { unit: state.air[c][r], col: c, row: r };
+  }
+  return null;
+};
+
+LF.cursedCount = function (state) {
+  var n = 0;
+  state.grid.forEach(function (row) { row.forEach(function (k) { if (LF.isCurse(k)) n += 1; }); });
+  return n;
+};
+
+// Curse the topmost live tile of column cc that is not rubble or already cursed. Returns the cell or null.
+LF.curseTile = function (state, cc, kind, by, events) {
+  var top, r, g = state.grid;
+  if (cc < 0 || cc >= LF.COLS || LF.cursedCount(state) >= LF.POWER.curseCap) return null;
+  top = LF.ROWS - state.heights[cc];
+  for (r = top; r < LF.ROWS; r++) {
+    if (g[r][cc] !== null && g[r][cc] !== 'rubble' && !LF.isCurse(g[r][cc])) {
+      g[r][cc] = kind;
+      state.fuse[r][cc] = { turns: LF.POWER.curseFuse, by: by };
+      events.push({ type: 'curse', col: cc, row: r, kind: kind, turns: LF.POWER.curseFuse, by: by });
+      return { r: r, c: cc };
+    }
+  }
+  return null;
+};
+
+// A shaman that advanced a cell curses one tile in its own column (the Great Shaman three, in the columns either side too).
+LF.layCurse = function (state, c, e, events) {
+  var cols = e.kind === 'greatshaman' ? [c - 1, c, c + 1] : [c], batch = [];
+  cols.forEach(function (cc) {
+    var cell = LF.curseTile(state, cc, e.curse || 'grave', e.id, events);
+    if (cell) batch.push(cell);
+  });
+  if (e.kind === 'greatshaman') {
+    e.batches = e.batches || [];
+    e.batches.push(batch);
+  }
+};
+
+// A lifted curse becomes an ordinary tile that never completes a line (the board stays free of ready matches).
+LF.restoreTile = function (state, r, c, reason, events) {
+  var k = LF.randomKind(state.rng, state.config.weights), tries = 0, w = state.config.weights;
+  state.grid[r][c] = null;
+  while (LF.completesLine(state.grid, r, c, k) && tries < 12) {
+    k = LF.randomKind(state.rng, w);
+    tries += 1;
+  }
+  if (LF.completesLine(state.grid, r, c, k)) k = LF.ALL_KINDS.filter(function (x) { return w[x] > 0 && !LF.completesLine(state.grid, r, c, x); })[0] || k;
+  state.grid[r][c] = k;
+  state.fuse[r][c] = null;
+  events.push({ type: 'curseCleared', col: c, row: r, reason: reason, tile: state.grid[r][c] });
+};
+
+// Every fuse burns one turn. Grave: the tile clears and a skeleton rises on the base square of its lane. Ember: spreads to a neighbour and resets.
+LF.tickFuses = function (state, events) {
+  var cells = [], r, c, f, kind, n, row, e, g = state.grid, nb, d, grunt;
+  for (r = 0; r < LF.ROWS; r++) for (c = 0; c < LF.COLS; c++) if (state.fuse[r][c]) cells.push({ r: r, c: c });
+  cells.forEach(function (x) {
+    f = state.fuse[x.r][x.c];
+    kind = g[x.r][x.c];
+    f.turns -= 1;
+    if (f.turns > 0) {
+      events.push({ type: 'fuse', col: x.c, row: x.r, turns: f.turns, kind: kind });
+      return;
+    }
+    if (kind === 'grave') {
+      LF.restoreTile(state, x.r, x.c, 'grave', events);
+      grunt = state.config.enemyBase + Math.floor(state.turn / state.config.enemyGrowth);
+      n = Math.max(1, Math.ceil(LF.POWER.graveMult * LF.ENEMIES.grunt.strengthMult * grunt));
+      for (row = LF.ROWS - 1; row >= 0; row--) if (!state.lanes[x.c][row]) break;
+      if (row >= 0) {
+        e = { side: 'enemy', kind: 'grunt', n: n, max: n, stun: false, rest: false, id: ++state.unitId, held: true };
+        state.lanes[x.c][row] = e;
+      }
+      events.push({ type: 'graveRise', col: x.c, row: row, tileRow: x.r, n: n });
+    } else {
+      f.turns = LF.POWER.curseFuse;
+      nb = [];
+      [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (dd) {
+        var rr = x.r + dd[0], cc = x.c + dd[1];
+        if (rr >= 0 && cc >= 0 && rr < LF.ROWS && cc < LF.COLS && g[rr][cc] !== null && g[rr][cc] !== 'rubble' && !LF.isCurse(g[rr][cc])) nb.push([rr, cc]);
+      });
+      if (nb.length > 0 && LF.cursedCount(state) < LF.POWER.curseCap) {
+        d = nb[Math.floor(state.rng() * nb.length)];
+        g[d[0]][d[1]] = 'ember';
+        state.fuse[d[0]][d[1]] = { turns: LF.POWER.curseFuse, by: f.by };
+        events.push({ type: 'emberSpread', from: { col: x.c, row: x.r }, to: { col: d[1], row: d[0] }, by: f.by });
+      } else {
+        events.push({ type: 'fuse', col: x.c, row: x.r, turns: f.turns, kind: kind });
+      }
+    }
+  });
+};
+
+// A curse whose shaman is gone lifts: the tile is a normal tile again.
+LF.sweepCurses = function (state, events) {
+  var alive = {}, r, c;
+  for (c = 0; c < LF.COLS; c++) for (r = 0; r < LF.ROWS; r++) {
+    if (state.lanes[c][r] && state.lanes[c][r].id) alive[state.lanes[c][r].id] = true;
+    if (state.air[c][r] && state.air[c][r].id) alive[state.air[c][r].id] = true;
+  }
+  for (r = 0; r < LF.ROWS; r++) for (c = 0; c < LF.COLS; c++) {
+    if (state.fuse[r][c] && state.fuse[r][c].by && !alive[state.fuse[r][c].by]) LF.restoreTile(state, r, c, 'shamanDead', events);
+  }
+};
+
+// A hard hit on the Great Shaman (any charge that reaches it, or a hit of greatHard or more) drives it back a cell and lifts its latest curses.
+LF.noteHit = function (state, col, row, dmg, events, defer) {
+  var e = state.lanes[col][row];
+  if (!e || e.kind !== 'greatshaman' || dmg < LF.POWER.greatHard) return;
+  state.drives = state.drives || [];
+  state.drives.push({ col: col, row: row });
+  if (!defer) LF.applyDrives(state, events);
+};
+
+LF.applyDrives = function (state, events) {
+  var list = state.drives || [];
+  state.drives = [];
+  list.forEach(function (d) {
+    var L = state.lanes[d.col], e = L[d.row], batch, n = 0, to = d.row;
+    if (!e || e.kind !== 'greatshaman') return;
+    if (d.row - 1 >= 0 && !L[d.row - 1]) {
+      L[d.row - 1] = e;
+      L[d.row] = null;
+      to = d.row - 1;
+    }
+    batch = (e.batches || []).pop() || [];
+    batch.forEach(function (x) {
+      if (state.fuse[x.r][x.c] && state.fuse[x.r][x.c].by === e.id) {
+        LF.restoreTile(state, x.r, x.c, 'driven', events);
+        n += 1;
+      }
+    });
+    events.push({ type: 'bossDriven', col: d.col, from: d.row, to: to, cleared: n });
+  });
+};
+
+// The Great Shaman shifts to another lane every few turns, announced one turn ahead.
+LF.greatPhase = function (state, events) {
+  var g = LF.findUnit(state, function (u) { return u.kind === 'greatshaman'; }), plan = state.shiftPlan, t, lanes = [], c, L;
+  if (!g || state.config.type !== 'hunt') return;
+  if (plan && plan.at <= state.turn) {
+    state.shiftPlan = null;
+    L = state.lanes;
+    if (!L[plan.to][g.row]) {
+      L[plan.to][g.row] = g.unit;
+      L[g.col][g.row] = null;
+      events.push({ type: 'laneShift', from: { col: g.col, row: g.row }, to: { col: plan.to, row: g.row } });
+    }
+    return;
+  }
+  if (!plan && state.turn % LF.POWER.greatShift === 0) {
+    for (c = 0; c < LF.COLS; c++) if (c !== g.col && !state.lanes[c][g.row]) lanes.push(c);
+    if (lanes.length === 0) return;
+    t = lanes[Math.floor(state.rng() * lanes.length)];
+    state.shiftPlan = { to: t, at: state.turn + 1 };
+    events.push({ type: 'shiftTelegraph', from: { col: g.col, row: g.row }, to: { col: t, row: g.row }, at: state.turn + 1 });
+  }
+};
+
+// The lane that takes a match's whole yield: the one holding most of its tiles, ties to the lane nearest the middle, then the left.
+LF.groupLane = function (gr) {
+  var inLane = {}, best = null, mean = 0;
+  gr.cells.forEach(function (x) { inLane[x.c] = (inLane[x.c] || 0) + 1; mean += x.c / gr.cells.length; });
+  Object.keys(inLane).forEach(function (k) {
+    k = Number(k);
+    if (best === null || inLane[k] > inLane[best] || (inLane[k] === inLane[best] && Math.abs(k - mean) < Math.abs(best - mean))) best = k;
+  });
+  return best;
+};
+
+// Scrap chips the enemy group nearest the base in its lane for 1 plus 1 per tile beyond three. Mud bogs down that group so its next move is lost; a 4-match also bogs the next group behind, a 5-match the next. Nothing scales; flyers are not touched.
+LF.weakTile = function (state, x, events) {
+  var L = state.lanes[x.col], r, left;
+  if (x.kind === 'scrap') {
+    for (r = LF.ROWS - 1; r >= 0; r--) if (L[r] && L[r].side === 'enemy') break;
+    if (r < 0) {
+      events.push({ type: 'scrap', col: x.col, row: null, dmg: 0 });
+      return;
+    }
+    events.push({ type: 'scrap', col: x.col, row: r, dmg: x.amount });
+    LF.hitEnemy(state, x.col, r, x.amount, r, events);
+    return;
+  }
+  left = x.amount;
+  for (r = LF.ROWS - 1; r >= 0 && left > 0; r--) {
+    if (!L[r] || L[r].side !== 'enemy') continue;
+    L[r].stun = true;
+    events.push({ type: 'mud', col: x.col, row: r });
+    left -= 1;
+  }
+  if (left === x.amount) events.push({ type: 'mud', col: x.col, row: null });
+};
+
 LF.applyMove = function (state, r1, c1, r2, c2) {
   if (state.over || !LF.isLegalSwap(state, r1, c1, r2, c2)) return null;
   var events = [];
@@ -996,7 +1308,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
   var c, t, ent, res, u, b, cells, cleared, moves, mult, stampedes = [], cfgLane, hero, cfgAll = state.config, key;
   for (c = 0; c < LF.COLS; c++) pts.push({ P: 0, D: 0, S: 0, B: 0, H: 0, L: 0, G: 0, K: 0, Q: 0 });
   var groups = LF.findMatches(g, state.config);
-  var wave = 0, echo = [0, 0, 0, 0, 0, 0];
+  var wave = 0, echo = [0, 0, 0, 0, 0, 0], extras = [];
 
   while (groups.length > 0) {
     cells = [];
@@ -1007,8 +1319,10 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
       key = KEY[gr.kind];
       if (gr.kind === 'sword' && cfgAll.baseMelee) key = 'K';
       if (gr.kind === 'bow' && cfgAll.baseRanged) key = 'Q';
+      if (key === 'K' || key === 'Q') pts[LF.groupLane(gr)][key] += (LF.baseYield(state, key) + gr.cells.length - 3) * mult;
+      if (gr.kind === 'scrap' || gr.kind === 'mud') extras.push({ kind: gr.kind, col: LF.groupLane(gr), amount: gr.cells.length - 2 });
       gr.cells.forEach(function (x) {
-        pts[x.c][key] += mult;
+        if (key && key !== 'K' && key !== 'Q') pts[x.c][key] += mult;
         if (wave > 1 && gr.kind === 'person') echo[x.c] += mult;
         cells.push({ r: x.r, c: x.c, kind: gr.kind });
         g[x.r][x.c] = null;
@@ -1019,17 +1333,24 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
       cleared.forEach(function (x) {
         [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) {
           var rr = x.r + d[0], cc = x.c + d[1];
-          if (rr < 0 || cc < 0 || rr >= LF.ROWS || cc >= LF.COLS || g[rr][cc] !== 'rubble') return;
-          cells.push({ r: rr, c: cc, kind: 'rubble' });
+          if (rr < 0 || cc < 0 || rr >= LF.ROWS || cc >= LF.COLS || (g[rr][cc] !== 'rubble' && !LF.isCurse(g[rr][cc]))) return;
+          if (state.fuse[rr][cc]) {
+            state.fuse[rr][cc] = null;
+            events.push({ type: 'curseCleared', col: cc, row: rr, reason: 'adjacent' });
+          }
+          cells.push({ r: rr, c: cc, kind: g[rr][cc] });
           g[rr][cc] = null;
         });
       });
     }
     events.push({ type: 'clear', cells: cells });
-    moves = LF.collapse(g, state.rng, state.config.weights, state.heights);
-    events.push({ type: 'fall', moves: moves, grid: LF.copyGrid(g) });
+    moves = state.next ? LF.collapse(g, state.rng, state.config.weights, state.heights, state) : LF.collapse(g, state.rng, state.config.weights, state.heights);
+    if (state.config.calmFill > 0) LF.calmRefill(g, moves, state.rng, state.config);
+    LF.moveFuse(state, moves);
+    events.push(state.next ? { type: 'fall', moves: moves, grid: LF.copyGrid(g), next: state.next.slice() } : { type: 'fall', moves: moves, grid: LF.copyGrid(g) });
     groups = LF.findMatches(g, state.config);
   }
+  events.push({ type: 'cascade', steps: wave });
 
   for (c = 0; c < LF.COLS; c++) {
     t = pts[c];
@@ -1066,6 +1387,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
     if (res.charge) charges.push({ col: c, charge: res.charge });
     if (t.G > 0) LF.callHero(state, c, events);
   }
+  extras.forEach(function (x) { LF.weakTile(state, x, events); });
   stampedes.forEach(function (st) {
     var src = charges.filter(function (x) { return x.col === st.col; })[0];
     var to = st.col + st.foot;
@@ -1085,7 +1407,10 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
     state.over = true;
   }
   if (!state.over && LF.legalMoves(state).length === 0) {
+    var keepCurses = [];
+    state.grid.forEach(function (row, rr) { row.forEach(function (k, cc) { if (LF.isCurse(k)) keepCurses.push([rr, cc, k]); }); });
     state.grid = LF.randomBoard(state.rng, state.config, state.heights, LF.boardRubble(state.grid));
+    keepCurses.forEach(function (x) { if (state.grid[x[0]][x[1]] !== null) state.grid[x[0]][x[1]] = x[2]; });
     events.push({ type: 'reshuffle' });
   }
   return events;

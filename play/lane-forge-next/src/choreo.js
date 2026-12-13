@@ -38,6 +38,8 @@ LF.choreo = (function () {
     unit: 'form', heroHeal: 'act', heroArrive: 'act (with its hit and kill)', base: 'act',
     charge: 'act', hit: 'act', kill: 'act', clash: 'act', volley: 'act', passThrough: 'act',
     step: 'act', enemyStep: 'act', enter: 'act', spawn: 'act', leave: 'act', gateHit: 'act', airStep: 'act',
+    cascade: 'grid', scrap: 'act', curse: 'act', fuse: 'act', graveRise: 'act', emberSpread: 'act', curseCleared: 'act',
+    bossDriven: 'act', shiftTelegraph: 'act', laneShift: 'act', bossDown: 'act',
     stakes: 'act', mud: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
     unstun: 'replay'
   };
@@ -171,15 +173,25 @@ LF.choreo = (function () {
         if (h.killed) L[ev.col][h.row] = null;
         else { e.n -= h.dmg; e.stun = true; }
       });
+    } else if (ev.type === 'mud') {
+      e = typeof ev.row === 'number' && L[ev.col] && L[ev.col][ev.row];
+      if (e) { e.stun = true; e.mud = 1; }
     } else if (ev.type === 'unstun') {
       e = layerOf(snap, ev.air)[ev.col] && layerOf(snap, ev.air)[ev.col][ev.row];
-      if (e) e.stun = false;
+      if (e) { e.stun = false; e.mud = 0; }
+    } else if (ev.type === 'graveRise') {
+      if (L[ev.col] && ev.row >= 0 && !L[ev.col][ev.row]) L[ev.col][ev.row] = { side: 'enemy', kind: 'grunt', n: ev.n, max: ev.n, stun: false, rest: false };
+    } else if (ev.type === 'bossDriven') {
+      if (L[ev.col] && ev.to !== ev.from) { L[ev.col][ev.to] = L[ev.col][ev.from]; L[ev.col][ev.from] = null; }
+    } else if (ev.type === 'laneShift') {
+      if (L[ev.from.col] && L[ev.to.col]) { L[ev.to.col][ev.to.row] = L[ev.from.col][ev.from.row]; L[ev.from.col][ev.from.row] = null; }
     } else if (ev.type === 'spawn') {
       for (i = 0; i < snap.telegraphs.length; i++) {
         if (snap.telegraphs[i].col === ev.col) {
           t = snap.telegraphs.splice(i, 1)[0];
           lay = layerOf(snap, ev.air);
-          if (lay[ev.col]) lay[ev.col][0] = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false, air: !!ev.air };
+          if (lay[ev.col]) lay[ev.col][0] = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false, air: !!ev.air, curse: t.curse };
+          if (t.kind === 'greatshaman') [1, 2].forEach(function (gr) { if (!L[ev.col][gr]) L[ev.col][gr] = { side: 'enemy', kind: 'grunt', n: (S.cfg && S.cfg.enemyBase) || 3, max: (S.cfg && S.cfg.enemyBase) || 3, stun: false, rest: false }; });
           break;
         }
       }
@@ -395,6 +407,7 @@ LF.choreo = (function () {
     if (!tel) return;
     obj = { side: 'enemy', kind: tel.kind, n: tel.n, max: tel.n, stun: false, rest: false, air: !!ev.air };
     if (tel.throws) obj.throws = tel.throws;
+    if (tel.curse) obj.curse = tel.curse;
     B.hideTel[ev.col] = true;
     mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 180, yA: S.rowY(-1) + 2, yB: S.rowY(0), s0: 0.8, s1: 1, a0: 0.4, a1: 1, toRow: 0 });
   };
@@ -756,14 +769,27 @@ LF.choreo = (function () {
     }
   }
 
-  /* a group bogged down in mud: a brown splash under it and a small mark (the event's exact fields are read tolerantly) */
+  /* a group bogged down in mud: a splat grows under it and stays while it is stuck (the lane picture keeps it until the unstun) */
   ACTS.mud = function (B, ev) {
     var col = ev.col, row = ev.row, t0, x, y;
-    if (typeof col !== 'number' || typeof row !== 'number' || !B.lag) return;
-    t0 = B.lag(col) + 40; x = cx(col); y = S.rowY(row);
+    if (typeof col !== 'number' || typeof row !== 'number') return;
+    t0 = B.lag(col) + 80; x = cx(col); y = S.rowY(row);
     B.addFx({ kind: 'chips', t0: t0, dur: 420, x: x, y: y + LH - 6, n: 8, size: 4, speed: 22, spread: 3, colour: '#6b4a2a', colour2: '#8a6238' });
     B.float('stuck', t0 + 80, x, y + 8, '#e8c9a0', 10);
+    B.acts.push(function (list, ms) {
+      if (ms < t0) return;
+      list.push({ y: y + LH - 0.5, fn: function (ctx) { S.drawMudSplat(ctx, x, y + LH - 3, S.clamp((ms - t0) / 180, 0, 1)); } });
+    });
     B.endAt(t0 + 460);
+  };
+
+  /* scrap: a metal chip flies from the base up the lane and nicks the nearest group (the hit beat shows the damage number) */
+  ACTS.scrap = function (B, ev) {
+    var t0, x, y;
+    if (typeof ev.row !== 'number') return;
+    t0 = B.lag(ev.col) + 30; x = cx(ev.col); y = S.rowY(ev.row);
+    B.topFx({ kind: 'bit', t0: t0, dur: 430, x0: x, y0: S.ENT_Y + 12, x1: x, y1: y + LH * 0.5, size: 20, what: 'img', name: 'tiles/scrap-t1', arc: 14, spin: 9 });
+    B.endAt(t0 + 470);
   };
 
   /* stakes fire as a group steps onto the base square: spikes jump up at it, it loses strength, the used stakes are gone */
@@ -893,6 +919,97 @@ LF.choreo = (function () {
     B.mark('shake', t0 + 600, 300, 2);
   };
 
+  /* ---------- curses: shamans, fuses, graves and embers ---------- */
+  function tileXY(col, row) { return { x: col * CW + CW / 2, y: GRID_Y + row * BCH + BCH / 2 }; }
+
+  /* where the shaman that cast stands: by id, else the first shaman in the lane or the lanes beside it */
+  function findCaster(B, ev) {
+    var cols = [ev.col, ev.col - 1, ev.col + 1], i, r, c, u;
+    for (i = 0; i < cols.length; i++) {
+      c = cols[i];
+      if (!B.cur.lanes[c]) continue;
+      for (r = 0; r < ROWS; r++) {
+        u = B.cur.lanes[c][r];
+        if (u && u.side === 'enemy' && (u.kind === 'shaman' || u.kind === 'greatshaman') && (ev.by === undefined || u.id === undefined || u.id === ev.by)) return { col: c, row: r };
+      }
+    }
+    return null;
+  }
+
+  ACTS.curse = function (B, ev) {
+    var src = findCaster(B, ev), to = tileXY(ev.col, ev.row), ember = ev.kind === 'ember', t0 = (src ? B.lag(src.col) : 0) + 30, ta = t0 + 140, land = ta + 380, x0 = src ? cx(src.col) : to.x, y0 = src ? S.rowY(src.row) + LH * 0.35 : S.ENT_Y;
+    if (src) B.track(src.col, src.row).plays.push({ t0: t0, anim: 'strike', gap: 30 });
+    B.topFx({ kind: 'bit', t0: ta, dur: 380, x0: x0, y0: y0, x1: to.x, y1: to.y, size: 30, what: 'img', name: ember ? 'fx/ember-wisp' : 'fx/curse-bolt', arc: 24, spin: 0 });
+    B.topFx({ kind: 'chips', t0: land, dur: 400, x: to.x, y: to.y, n: 6, size: 4, speed: 22, spread: 3, colour: ember ? '#e0652a' : '#4f9a58', colour2: ember ? '#f2b705' : '#a8e0a0' });
+    if (curGridPre) B.pend.push({ kind: ev.kind, col: ev.col, row: ev.row, was: curGridPre[ev.row][ev.col], t0: land });
+    B.endAt(land + 300);
+  };
+
+  ACTS.fuse = function (B, ev) {
+    var to = tileXY(ev.col, ev.row), t0 = B.lag(ev.col) + 20;
+    B.topFx({ kind: 'ring', t0: t0, dur: 360, x: to.x, y: to.y + 8, r: 28, colour: ev.kind === 'ember' ? '#f2a03a' : '#8fe08a' });
+    B.endAt(t0 + 360);
+  };
+
+  ACTS.curseCleared = function (B, ev) {
+    var to = tileXY(ev.col, ev.row), t0 = B.lag(ev.col) + 20;
+    if (ev.reason === 'adjacent') return;
+    B.topFx({ kind: 'icon', name: 'fx/curse-lifted', t0: t0, dur: 600, x: to.x, y: to.y + 10, size: 46 });
+    if (curGridPre) B.pend.push({ kind: 'restore', col: ev.col, row: ev.row, was: curGridPre[ev.row][ev.col], t0: t0 + 120 });
+    B.endAt(t0 + 600);
+  };
+
+  ACTS.graveRise = function (B, ev) {
+    var from = tileXY(ev.col, ev.tileRow), t0 = B.lag(ev.col) + 40, x = cx(ev.col), obj;
+    B.topFx({ kind: 'bit', t0: t0, dur: 340, x0: from.x, y0: from.y, x1: x, y1: S.ENT_Y, size: 26, what: 'img', name: 'fx/curse-bolt', arc: 10, spin: 0 });
+    if (ev.row < 0) { B.endAt(t0 + 360); return; }
+    obj = { side: 'enemy', kind: 'grunt', n: ev.n, max: ev.n, stun: false, rest: false };
+    mover(B, obj, ev.col, { t0: t0 + 330, dur: 260, yA: S.rowY(ev.row) + 12, yB: S.rowY(ev.row), a0: 0, a1: 1, s0: 0.7, s1: 1, toRow: ev.row });
+    B.piece('dust', t0 + 330, 380, x, S.rowY(ev.row) + LH - 4, 22);
+    B.float('rises', t0 + 380, x, S.rowY(ev.row) + 4, '#a8e0a0', 10);
+  };
+
+  ACTS.emberSpread = function (B, ev) {
+    var a = tileXY(ev.from.col, ev.from.row), b = tileXY(ev.to.col, ev.to.row), t0 = B.lag(ev.from.col) + 20, land = t0 + 320;
+    B.topFx({ kind: 'bit', t0: t0, dur: 320, x0: a.x, y0: a.y, x1: b.x, y1: b.y, size: 26, what: 'img', name: 'fx/ember-wisp', arc: 20, spin: 0 });
+    B.topFx({ kind: 'chips', t0: land, dur: 400, x: b.x, y: b.y, n: 6, size: 4, speed: 22, spread: 3, colour: '#e0652a', colour2: '#f2b705' });
+    if (curGridPre) B.pend.push({ kind: 'ember', col: ev.to.col, row: ev.to.row, was: curGridPre[ev.to.row][ev.to.col], t0: land });
+    B.endAt(land + 300);
+  };
+
+  /* the Great Shaman: driven back a cell by a hard hit, announces and makes a lane shift, falls */
+  ACTS.bossDriven = function (B, ev) {
+    var x = cx(ev.col), y = S.rowY(ev.from), t0 = B.lag(ev.col) + 200;
+    if (ev.to !== ev.from) ACTS.step(B, { col: ev.col, from: ev.from, to: ev.to });
+    B.float('DRIVEN BACK', t0, x, y + 2, '#ffe27a', 11);
+    B.piece('pow', t0 - 60, 360, x + 6, y + 10, 30);
+    B.mark('shake', t0 - 60, 260, 3);
+    B.endAt(t0 + 520);
+  };
+
+  ACTS.shiftTelegraph = function (B, ev) {
+    var x = ev.to.col * CW, t0 = B.lag(ev.to.col) + 20;
+    B.addFx({ kind: 'flash', t0: t0, dur: 600, x: x + 4, y: S.rowY(ev.to.row), w: CW - 8, h: LH, rgb: '230,60,50' });
+    B.float('NEXT', t0 + 60, cx(ev.to.col), S.rowY(ev.to.row) + 6, '#ff9a8a', 11);
+    B.endAt(t0 + 640);
+  };
+
+  ACTS.laneShift = function (B, ev) {
+    var obj = clone(B, ev.from.col, ev.from.row), t0 = B.lag(ev.from.col) + 20, row = ev.from.row;
+    if (!obj) return;
+    B.hideCell(ev.from.col, row);
+    mover(B, obj, ev.from.col, { t0: t0, dur: 340, yA: S.rowY(row), yB: S.rowY(row), dx0: 0, dx1: (ev.to.col - ev.from.col) * CW });
+    B.piece('dust', t0 + 300, 360, cx(ev.to.col), S.rowY(row) + LH - 4, 24);
+    B.endAt(t0 + 700);
+  };
+
+  ACTS.bossDown = function (B, ev) {
+    B.addFx({ kind: 'flash', t0: 0, dur: 700, x: 0, y: 0, w: 360, h: 664, rgb: '255,240,200' });
+    B.float('DOWN', 60, 180, 120, '#ffe27a', 22);
+    B.mark('shake', 0, 500, 5);
+    B.endAt(800);
+  };
+
   /* a match of heroes with a hero already on the field: heals him */
   ACTS.heroHeal = function (B, ev) {
     var h = findHeroIn(B.cur, ev.col), t0 = B.lag(ev.col) + 60, x = cx(ev.col), y, tr, gain;
@@ -985,7 +1102,7 @@ LF.choreo = (function () {
       beats.push(beatFrom(cur, snap, 200));
     }
 
-    evs = events.filter(function (ev) { return ev.phase === undefined && (ev.type === 'hit' || ev.type === 'kill' || ev.type === 'heroArrive'); });
+    evs = events.filter(function (ev) { return ev.phase === undefined && (ev.type === 'hit' || ev.type === 'kill' || ev.type === 'heroArrive' || ev.type === 'scrap' || ev.type === 'mud' || ev.type === 'bossDriven' || ev.type === 'curseCleared'); });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, 400));

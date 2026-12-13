@@ -167,6 +167,11 @@ LF.ui = {};
     ctx.globalAlpha = 1;
   }
 
+  /* the countdown badge on a cursed tile: how many turns until it goes off */
+  function drawFuse(x, y, turns) {
+    A.draw(ctx, 'fx/fuse-' + Math.max(1, Math.min(3, turns)), x + CW - 30, y + 1, 29, 29, '#f2b705');
+  }
+
   function drawSwell(kind, c, r, k) {
     var s = 1 + 0.2 * S.easeOut(k), glow = Math.abs(Math.sin(k * Math.PI * 3));
     drawTile(kind, c * CW, GRID_Y + r * CH, 1, s);
@@ -187,7 +192,7 @@ LF.ui = {};
         p = t.turn.pend[j];
         key = p.row + ',' + p.col;
         if (!(key in o)) o[key] = t.turn.gridPre[p.row][p.col];
-        if (p.at <= lt) o[key] = p.kind === 'raid' ? null : 'rubble';
+        if (p.at <= lt) o[key] = p.kind === 'raid' ? null : (p.kind === 'restore' ? undefined : p.kind);
         else if (p.kind === 'raid') raids[p.col] += 1;
       }
     }
@@ -247,7 +252,7 @@ LF.ui = {};
       for (key in ov) {
         r = +key.split(',')[0];
         c = +key.split(',')[1];
-        if (g[r][c] === null || g[r][c] === 'rubble') g[r][c] = ov[key];
+        if (ov[key] !== undefined) g[r][c] = ov[key];
       }
     }
     for (r = 0; r < LF.ROWS; r++) {
@@ -284,6 +289,7 @@ LF.ui = {};
         if (moving[key] || skip[key] || g[r][c] === null) continue;
         if (v.swell && v.swell.keys[key]) { drawSwell(g[r][c], c, r, v.swell.k); continue; }
         drawTile(g[r][c], c * CW, GRID_Y + r * CH, v.pop === undefined ? 1 : v.pop, v.pop === undefined ? 1 : 0.7 + 0.3 * v.pop);
+        if (LF.isCurse(g[r][c]) && G.fuse && G.fuse[r][c]) drawFuse(c * CW, GRID_Y + r * CH, G.fuse[r][c].turns);
       }
     }
     if (v.raiders) {
@@ -318,17 +324,29 @@ LF.ui = {};
 
   /* ---------- the battlefield ---------- */
   function drawBoss(now, gateHp) {
-    var boot = boss;
+    var boot = boss, set, dead, bob = Math.sin(now / 480) * 0.8;
     if (!boot) return;
-    if (boot.sheet && PP.sheets[boot.sheet]) {
-      var dead = G.config.type === 'gate' && gateHp !== null && gateHp <= 0, row = 0, t = 0, bob = Math.sin(now / 480) * 0.8;
-      if (dead) { row = 2; t = 0.99; ctx.globalAlpha = 0.6; }
-      try { PP.drawSheet(ctx, boot.sheet, row, t, 180, 118 + bob, 140); } catch (e) { /* plain portrait below */ }
+    set = boot.sprite && A.ENEMY_SPRITES[boot.sprite];
+    if (set && A.ready1(set.poses.idle)) {
+      dead = (G.config.type === 'gate' && gateHp !== null && gateHp <= 0) || (G.config.type === 'hunt' && G.won);
+      if (dead) ctx.globalAlpha = 0.6;
+      A.drawShadow(ctx, 180, 119 + bob, 90, 0.5);
+      A.drawPose(ctx, dead && set.poses.hit ? set.poses.hit : set.poses.idle, 180, 118 + bob, 48);
       ctx.globalAlpha = 1;
-      if (!A.img('icons/' + boot.icon) && !PP.sheets[boot.sheet].naturalWidth) A.draw(ctx, 'icons/' + boot.icon, 156, 6, 48, 48, '#8a4a4a');
     } else {
       A.draw(ctx, 'icons/' + boot.icon, 150, 2, 60, 60, '#8a4a4a');
     }
+  }
+
+  /* the Great Shaman's hit points as they stand in the lane picture on stage (0 once it is gone) */
+  function greatHp(snap) {
+    var c, r, u;
+    for (c = 0; c < LF.COLS; c++) for (r = 0; r < LF.LANE_LEN; r++) {
+      u = snap.lanes[c][r];
+      if (u && u.kind === 'greatshaman') return u.n;
+    }
+    for (c = 0; c < snap.telegraphs.length; c++) if (snap.telegraphs[c].kind === 'greatshaman') return snap.telegraphs[c].n;
+    return 0;
   }
 
   function snapView(now) {
@@ -446,6 +464,7 @@ LF.ui = {};
     ctx.globalAlpha = 1;
     if (v.turn) drawFxOf(v.turn, v.lt, false);
     tails.forEach(function (t) { drawFxOf(t.turn, t.turn.total + t.age, false); });
+    drawShiftMark(now);
     drawTelegraphs(snap.telegraphs, beat);
   }
 
@@ -499,6 +518,32 @@ LF.ui = {};
     }
   }
 
+  /* the lane the Great Shaman will move to next turn: a red patch and a pale ghost of it at the row it stands on */
+  function drawShiftMark(now) {
+    var plan = G.shiftPlan, c, r, u, row = -1, set, x, y, pulse;
+    if (!plan || G.over) return;
+    for (c = 0; c < LF.COLS && row < 0; c++) for (r = 0; r < LF.LANE_LEN; r++) {
+      u = G.lanes[c][r];
+      if (u && u.kind === 'greatshaman') { row = r; break; }
+    }
+    if (row < 0) return;
+    x = plan.to * CW;
+    y = S.rowY(row);
+    pulse = 0.55 + 0.45 * Math.sin(now / 160);
+    ctx.save();
+    ctx.fillStyle = 'rgba(226,48,48,' + (0.22 + 0.16 * pulse).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.roundRect(x + 3, y + 2, CW - 6, LH - 4, 6);
+    ctx.fill();
+    set = A.ENEMY_SPRITES['boss-shaman'];
+    if (set) {
+      ctx.globalAlpha = 0.4;
+      A.drawPose(ctx, set.poses.idle, x + CW / 2, y + LH - 3, S.H_SOLDIER * 2.9);
+    }
+    ctx.restore();
+    S.text(ctx, '!', x + CW / 2, y + 16, 16, '#ff9a8a');
+  }
+
   function drawTelegraphs(tels, beat) {
     tels.forEach(function (t) {
       var x0 = t.col * CW, imp = LF.ENEMIES[t.kind] && LF.ENEMIES[t.kind].faction === 'imp';
@@ -507,7 +552,7 @@ LF.ui = {};
       ctx.beginPath();
       ctx.roundRect(x0 + 3, LANE_TOP - 28, CW - 6, 24, 6);
       ctx.fill();
-      if (!A.drawEnemyFit(ctx, t.kind, t.throws, x0 + 5, LANE_TOP - 27, 26, 22)) A.draw(ctx, 'icons/goblin-skull', x0 + 5, LANE_TOP - 27, 22, 22, '#c23b3b');
+      if (!A.drawEnemyFit(ctx, t.kind, t.throws, x0 + 5, LANE_TOP - 27, 26, 22, t.curse)) A.draw(ctx, 'icons/goblin-skull', x0 + 5, LANE_TOP - 27, 22, 22, '#c23b3b');
       if (imp) A.draw(ctx, 'icons/horns', x0 + CW - 14, LANE_TOP - 31, 12, 12, '#d9443a');
       S.text(ctx, String(t.n), x0 + 44, LANE_TOP - 11, 13, '#fff7dc');
     });
@@ -531,6 +576,13 @@ LF.ui = {};
         A.draw(ctx, 'icons/relic-hourglass', gx + 95, 4, 12, 14, '#cfa13a');
         S.text(ctx, String(turnsLeft), gx + 112, 16.5, 10, '#fff7dc');
       }
+    } else if (G.config.type === 'hunt') {
+      A.draw(ctx, 'icons/stop-boss', gx + 3, 4, 16, 16, '#8a1c1c');
+      ctx.fillStyle = '#4a3b2c';
+      ctx.fillRect(gx + 22, 9, 46, 8);
+      ctx.fillStyle = '#7ec8a0';
+      ctx.fillRect(gx + 22, 9, 46 * Math.min(1, greatHp(v.snap) / G.config.great.hp), 8);
+      S.text(ctx, String(Math.max(0, greatHp(v.snap))), gx + 86, 16.5, 10.5, '#fff7dc');
     } else {
       A.draw(ctx, 'icons/relic-hourglass', gx + 22, 3, 16, 16, '#cfa13a');
       S.text(ctx, String(Math.max(0, G.config.turns - G.turn)), gx + 52, 16.5, 12, '#fff7dc');

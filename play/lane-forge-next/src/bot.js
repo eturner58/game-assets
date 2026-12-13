@@ -15,9 +15,14 @@ LF.botCloneState = function (state, rngSeed) {
   c.telegraphs = JSON.parse(JSON.stringify(state.telegraphs));
   c.base = JSON.parse(JSON.stringify(state.base));
   c.heights = state.heights.slice();
+  c.fuse = JSON.parse(JSON.stringify(state.fuse));
   c.air = JSON.parse(JSON.stringify(state.air));
   c.raiders = JSON.parse(JSON.stringify(state.raiders));
   c.rng = LF.makeRng(rngSeed);
+  if (state.next) {
+    c.next = state.next.slice();
+    c.previewRng = LF.makeRng(rngSeed + 1);
+  }
   return c;
 };
 

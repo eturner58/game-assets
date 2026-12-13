@@ -206,6 +206,7 @@
 
   function cardView(card) {
     var v = { kind: card.relic ? 'relic' : card.kind, text: card.text };
+    if (card.clear) v.text = LF.tileLabel(card.tile) + ' tiles leave the board for good, and ' + LF.CLEAR_SOLDIERS + ' more soldier tiles join.';
     if (card.relic) {
       v.iconName = A.relicArt(card.id);
       v.word = A.RELIC_WORD[card.id] || twoWords(card.title);
@@ -654,12 +655,40 @@
 
   function showReward() {
     var choices = LF.rewardChoices(RUN, LF.makeRng(RUN.seed * 31 + RUN.battle + 1)), nodes = [head(choices[0].relic ? 'relic-medal' : 'trophy'), offerRow(choices, function (i) { return 'reward-' + i; }, function (choice) {
-      var before = masterySet(), art0 = artSnapshot();
-      LF.applyReward(RUN, choice.id);
-      afterPick(before, art0);
+      if (!choice.relic && choice.kind === 'new' && LF.replaceChoices(RUN).length > 0) showReplace(choice);
+      else takeReward(choice);
     })];
     if (!choices[0].relic && LF.canSkip(RUN)) nodes.push(skipButton());
     showCard(nodes);
+  }
+
+  function takeReward(choice, replaceKind) {
+    var before = masterySet(), art0 = artSnapshot();
+    LF.applyReward(RUN, choice.id, replaceKind);
+    afterPick(before, art0);
+  }
+
+  /* the board is full: a new tile takes the place of one of at most three held kinds; each option shows the tile leaving and the tile arriving */
+  function showReplace(card) {
+    var col = el('div', 'swaps'), back;
+    LF.replaceChoices(RUN).forEach(function (kind) {
+      var b = el('button', 'swap'), out = el('span', 'side out'), arriving = el('span', 'side in');
+      b.id = 'replace-' + kind;
+      b.type = 'button';
+      out.appendChild(tileIcon(kind));
+      out.appendChild(el('span', '', LF.tileLabel(kind) + ' leaves'));
+      arriving.appendChild(tileIcon(card.tile));
+      arriving.appendChild(el('span', '', LF.tileLabel(card.tile) + ' joins'));
+      b.appendChild(out);
+      b.appendChild(el('span', 'go'));
+      b.appendChild(arriving);
+      b.addEventListener('click', function () { takeReward(card, kind); });
+      col.appendChild(b);
+    });
+    back = button('drop-replace-back', '', showReward, 'small');
+    back.setAttribute('aria-label', 'Back');
+    back.appendChild(el('span', 'go back'));
+    showCard([head('card-lock'), col, back]);
   }
 
   /* skip the offer: restores one yard space, or two soldiers on the board when the yard is whole */
@@ -710,6 +739,10 @@
   /* drop a tile kind for good (or clear the run-long rubble): at most three shown, rubble first */
   function showDrop() {
     var all = LF.dropKinds(RUN), rng = LF.makeRng(RUN.seed * 23 + RUN.battle + 1), kinds = all.filter(function (k) { return k === 'rubble'; }), rest = all.filter(function (k) { return k !== 'rubble'; }), row = el('div', 'icards'), i;
+    LF.WEAK_KINDS.forEach(function (k) {
+      i = rest.indexOf(k);
+      if (i >= 0 && kinds.length < 3) kinds.push(rest.splice(i, 1)[0]);
+    });
     while (kinds.length < 3 && rest.length) { i = Math.floor(rng() * rest.length); kinds.push(rest.splice(i, 1)[0]); }
     kinds.forEach(function (kind) {
       var card = { id: 'drop-' + kind, kind: 'trim', tile: kind, title: '', text: kind === 'rubble' ? 'Clear the rubble that is placed on every board.' : 'Remove this tile from the board for good; soldiers take its place.' };

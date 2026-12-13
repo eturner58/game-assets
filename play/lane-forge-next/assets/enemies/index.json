@@ -333,5 +333,238 @@
   },
   "draw_height": 2.2,
   "faction": "imp"
+ },
+ "shaman": {
+  "files": {
+   "idle": "bone/shaman-idle.png",
+   "attack": "bone/shaman-attack.png",
+   "hit": "bone/shaman-hit.png"
+  },
+  "size": {
+   "idle": [
+    155,
+    230
+   ],
+   "attack": [
+    221,
+    227
+   ],
+   "hit": [
+    249,
+    206
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    86,
+    230
+   ],
+   "attack": [
+    133,
+    227
+   ],
+   "hit": [
+    108,
+    206
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "bone",
+  "role": "caster"
+ },
+ "shaman-imp": {
+  "files": {
+   "idle": "imp/shaman-idle.png",
+   "attack": "imp/shaman-attack.png",
+   "hit": "imp/shaman-hit.png"
+  },
+  "size": {
+   "idle": [
+    186,
+    210
+   ],
+   "attack": [
+    250,
+    231
+   ],
+   "hit": [
+    246,
+    203
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    91,
+    210
+   ],
+   "attack": [
+    152,
+    231
+   ],
+   "hit": [
+    114,
+    203
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "imp",
+  "role": "caster"
+ },
+ "boss-ironhide": {
+  "files": {
+   "idle": "boss/boss-ironhide-idle.png",
+   "attack": "boss/boss-ironhide-attack.png",
+   "hit": "boss/boss-ironhide-hit.png"
+  },
+  "size": {
+   "idle": [
+    374,
+    560
+   ],
+   "attack": [
+    533,
+    555
+   ],
+   "hit": [
+    579,
+    568
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    185,
+    560
+   ],
+   "attack": [
+    240,
+    555
+   ],
+   "hit": [
+    277,
+    568
+   ]
+  },
+  "draw_height": 2.9,
+  "faction": "bone",
+  "boss": true,
+  "of": "shieldgob"
+ },
+ "boss-tower": {
+  "files": {
+   "idle": "boss/boss-tower-idle.png",
+   "attack": "boss/boss-tower-attack.png",
+   "hit": "boss/boss-tower-hit.png"
+  },
+  "size": {
+   "idle": [
+    342,
+    560
+   ],
+   "attack": [
+    424,
+    560
+   ],
+   "hit": [
+    403,
+    459
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    182,
+    560
+   ],
+   "attack": [
+    251,
+    560
+   ],
+   "hit": [
+    184,
+    459
+   ]
+  },
+  "draw_height": 2.9,
+  "faction": "bone",
+  "boss": true,
+  "of": "archer"
+ },
+ "boss-swarm": {
+  "files": {
+   "idle": "boss/boss-swarm-idle.png",
+   "attack": "boss/boss-swarm-attack.png",
+   "hit": "boss/boss-swarm-hit.png"
+  },
+  "size": {
+   "idle": [
+    495,
+    440
+   ],
+   "attack": [
+    672,
+    425
+   ],
+   "hit": [
+    544,
+    541
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    239,
+    440
+   ],
+   "attack": [
+    293,
+    425
+   ],
+   "hit": [
+    174,
+    541
+   ]
+  },
+  "draw_height": 2.3,
+  "faction": "imp",
+  "boss": true,
+  "of": "runner",
+  "note": "imp-faction pack leader: hound with a horn-blowing rider and bat wings"
+ },
+ "boss-shaman": {
+  "files": {
+   "idle": "boss/boss-shaman-idle.png",
+   "attack": "boss/boss-shaman-attack.png",
+   "hit": "boss/boss-shaman-hit.png"
+  },
+  "size": {
+   "idle": [
+    467,
+    560
+   ],
+   "attack": [
+    601,
+    555
+   ],
+   "hit": [
+    564,
+    488
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    233,
+    560
+   ],
+   "attack": [
+    386,
+    555
+   ],
+   "hit": [
+    204,
+    488
+   ]
+  },
+  "draw_height": 2.9,
+  "faction": "bone",
+  "boss": true,
+  "of": "shaman"
  }
 }

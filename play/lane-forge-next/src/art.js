@@ -5,7 +5,7 @@ LF.art = (function () {
   var imgs = {}, loaded = false, waiting = [];
   var BASE = 'assets/';
 
-  A.SHEETS = { hero: 'hero-sheet', ogre: 'ogre-sheet', king: 'king-sheet' };
+  A.SHEETS = { hero: 'hero-sheet' };
 
   /* kind of tile -> tile image name. A function gets the run so the weapon lines show their current form. */
   A.TILE_ART = {
@@ -20,11 +20,11 @@ LF.art = (function () {
   };
 
   /* starter tile kinds whose -t1 art may be absent: named in PRESENT_TILES once the file is in assets/tiles, otherwise the bright-tile / disc fallback draws */
-  A.OPTIONAL_TILES = { weeds: 1, scrap: 1, mud: 1 };
-  A.PRESENT_TILES = ['weeds', 'scrap'];
+  A.OPTIONAL_TILES = { weeds: 1, scrap: 1, mud: 1, grave: 1, ember: 1 };
+  A.PRESENT_TILES = ['weeds', 'scrap', 'mud', 'grave', 'ember'];
 
   /* strength tier of each tile form (1 quiet, 2 middle, 3 better); a form with no tier file falls back to the bright tile */
-  A.TIER = { weeds: 1, scrap: 1, mud: 1, stick: 1, rock: 1, soldier: 1, rubble: 1, club: 2, sling: 2, shield: 2, spear: 2, horse: 2, stakes: 2, palisade: 2, wall: 2, bricks: 3, sword: 3, bow: 3, hero: 3 };
+  A.TIER = { weeds: 1, scrap: 1, mud: 1, grave: 1, ember: 1, stick: 1, rock: 1, soldier: 1, rubble: 1, club: 2, sling: 2, shield: 2, spear: 2, horse: 2, stakes: 2, palisade: 2, wall: 2, bricks: 3, sword: 3, bow: 3, hero: 3 };
   /* tile kinds that go up to their elite (-t3) art when the run holds the kind's mastery or a relic that boosts the kind */
   A.ELITE_KINDS = { person: 1, shield: 1, spear: 1, dragon: 1 };
   A.MASTERY_KINDS = { wall: ['shield', 'spear'], horde: ['person'], cavalry: ['dragon'], skirmish: ['bow'], fort: ['sword', 'bow'], champion: ['hero'] };
@@ -107,6 +107,7 @@ LF.art = (function () {
     new_spear: 'Spears', new_shield: 'Shields', new_dragon: 'Horses', new_hero: 'Hero',
     fork_stakes: 'Stakes', fork_palisade: 'Palisade', fork_wall: 'Wall', fork_bricks: 'Bricks',
     recruits: 'Soldiers', armoury: 'Melee', fletchers: 'Ranged', stables: 'Horses', more_shields: 'Shields', more_spears: 'Spears',
+    clear_weeds: 'Clear weeds', clear_mud: 'Clear mud', clear_scrap: 'Clear scrap',
     trim_person: 'Soldiers', trim_sword: 'Melee', trim_bow: 'Ranged', trim_dragon: 'Horses', trim_shield: 'Shields', trim_spear: 'Spears'
   };
   A.RELIC_WORD = {
@@ -130,9 +131,10 @@ LF.art = (function () {
   A.REWARD_ICON = { card: 'icons/reward-card', relic: 'icons/relic-medal', camp: 'icons/campfire', win: 'icons/trophy' };
   A.STOP_ICON = { gate: 'stop-battle', survive: 'stop-hold', elite: 'stop-elite', camp: 'stop-camp', boss: 'stop-boss' };
   A.BOSS = {
-    ironhide: { sheet: 'ogre', icon: 'boss-ogre' },
-    swarm: { sheet: 'king', icon: 'boss-goblin-king' },
-    tower: { icon: 'boss-siege-tower' }
+    ironhide: { sprite: 'boss-ironhide', icon: 'boss-ogre' },
+    swarm: { sprite: 'boss-swarm', icon: 'boss-goblin-king' },
+    tower: { sprite: 'boss-tower', icon: 'boss-siege-tower' },
+    greatshaman: { sprite: 'boss-shaman', icon: 'stop-boss' }
   };
 
   /* ---------- sprites: one picture per pose, drawn at body height / 192 so a weapon taller than the body keeps its size ---------- */
@@ -156,8 +158,10 @@ LF.art = (function () {
   A.ready1 = function (p) { return !!(p && p.im.complete && p.im.naturalWidth > 0); };
 
   /* the art kind of an enemy: the rubble thrower has its own figure; a kind with no sprite uses its faction's plain one */
-  A.enemyArtKind = function (kind, throws) {
+  A.enemyArtKind = function (kind, throws, curse) {
     var f;
+    if (kind === 'shaman') return curse === 'ember' ? 'shaman-imp' : 'shaman';
+    if (kind === 'greatshaman') return 'boss-shaman';
     if (throws) return 'rubbler';
     if (kind === 'rubble') return 'rubbler';
     if (A.ENEMY_SPRITES[kind]) return kind;
@@ -165,7 +169,7 @@ LF.art = (function () {
     return f === 'imp' ? 'imp' : 'grunt';
   };
   A.enemySprite = function (obj) {
-    var s = A.ENEMY_SPRITES[A.enemyArtKind(obj.kind, obj.throws)];
+    var s = A.ENEMY_SPRITES[A.enemyArtKind(obj.kind, obj.throws, obj.curse)];
     return s && A.ready1(s.poses.idle) ? s : null;
   };
   /* png name (no extension) of an enemy's idle picture, for img elements */
@@ -234,8 +238,8 @@ LF.art = (function () {
     return true;
   };
   /* an enemy's idle picture fitted into a w by h box at (x, y), for small marks */
-  A.drawEnemyFit = function (ctx, kind, throws, x, y, w, h) {
-    var set = A.ENEMY_SPRITES[A.enemyArtKind(kind, throws)], p = set && set.poses.idle, k;
+  A.drawEnemyFit = function (ctx, kind, throws, x, y, w, h, curse) {
+    var set = A.ENEMY_SPRITES[A.enemyArtKind(kind, throws, curse)], p = set && set.poses.idle, k;
     if (!A.ready1(p)) return false;
     k = Math.min(w / p.w, h / p.h);
     ctx.drawImage(p.im, x + (w - p.w * k) / 2, y + (h - p.h * k), p.w * k, p.h * k);
@@ -376,6 +380,7 @@ LF.art = (function () {
 
   function manifest() {
     var names = ['bg-battle', 'bg-board', 'bg-map', 'title'], k;
+    ['fuse-3', 'fuse-2', 'fuse-1', 'curse-bolt', 'ember-wisp', 'curse-lifted'].forEach(function (n) { names.push('fx/' + n); });
     ['starburst', 'ribbon', 'confetti-streamer', 'spark-star', 'confetti-chip-blue', 'confetti-chip-green', 'confetti-curl-pink', 'confetti-dot-gold', 'confetti-star-gold', 'spark-burst'].forEach(function (n) { names.push('fx/' + n); });
     Object.keys(A.TIER).forEach(function (f) {
       if (A.generated('tiles/' + f + '-t' + A.TIER[f]) || (A.OPTIONAL_TILES[f] && A.PRESENT_TILES.indexOf(f) < 0)) return;

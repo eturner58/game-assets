@@ -328,22 +328,6 @@
     return dist;
   }
 
-  /* paper clouds over the far part of the map; seeded by the stop ids so they do not shuffle between visits */
-  function fogClouds(fromStep, height) {
-    var g = svgEl('g', {}), top = stopTop({ step: LF.MAP.steps - 1 }) - 18, bottom = stopTop({ step: fromStep }) + STOP_H + 6, y, n = 0, x, r;
-    for (y = bottom; y > top; y -= 57) {
-      n++;
-      [0].forEach(function (k) {
-        x = ((n * 97 + k * 151) % 300) + 20 + (n % 2) * 14;
-        r = 24 + ((n * 13 + k * 7) % 14);
-        [[0, 0, r], [-r * 0.7, 6, r * 0.7], [r * 0.75, 7, r * 0.65]].forEach(function (c) {
-          g.appendChild(svgEl('circle', { cx: x + c[0], cy: y + c[1], r: c[2], fill: '#f3ead2', 'fill-opacity': '0.25', stroke: '#3b2f22', 'stroke-opacity': '0.15', 'stroke-width': '2' }));
-        });
-      });
-    }
-    return g;
-  }
-
   function mapBanner() {
     var boss = LF.MAP && RUN.map.steps[LF.MAP.steps - 1][0], info = LF.bossOf(boss.boss), b = el('div', 'banner');
     b.style.top = '6px';
@@ -374,7 +358,7 @@
 
   function showMap() {
     var M = LF.MAP, reach = {}, trail = {}, height = MAP_PAD + M.steps * ROW_H - (ROW_H - STOP_H) + 70, openNode = null, dist = mapDistances();
-    var cur = LF.currentStop(RUN), curStep = cur ? cur.step : 0, openTops = [], fogFrom = curStep + 3, view, bossStep = M.steps;
+    var openTops = [], view;
     LF.nextStops(RUN).forEach(function (s) { reach[s.id] = true; });
     RUN.trail.forEach(function (id) { trail[id] = true; });
     function look(stop) {
@@ -406,14 +390,15 @@
     box.appendChild(mapBanner());
     RUN.map.steps.forEach(function (row) {
       row.forEach(function (stop) {
-        var cls = 'stop ' + stop.type + ' ' + look(stop);
+        var cls = 'stop ' + stop.type + ' ' + look(stop), dark = look(stop) !== 'clear';
+        if (dark) cls += ' dark';
         if (RUN.pos === stop.id) cls += ' here';
         else if (trail[stop.id]) cls += ' done';
         else if (reach[stop.id]) cls += ' open';
         var b = el('button', cls);
         b.id = 'stop-' + stop.id;
         b.type = 'button';
-        b.appendChild(icon(stopIcon(stop)));
+        if (!dark) b.appendChild(icon(stopIcon(stop)));
         b.style.top = stopTop(stop) + 'px';
         b.style.left = stopCentre(stop) + '%';
         if (reach[stop.id]) {
@@ -426,12 +411,6 @@
         box.appendChild(b);
       });
     });
-    if (fogFrom < bossStep) {
-      var fog = svgEl('svg', { viewBox: '0 0 ' + MAP_W + ' ' + height, preserveAspectRatio: 'none', width: '100%', height: String(height) });
-      fog.setAttribute('class', 'map-fog');
-      fog.appendChild(fogClouds(fogFrom, height));
-      box.appendChild(fog);
-    }
     var start = el('div', 'start' + (RUN.pos ? '' : ' here'));
     start.style.top = (MAP_PAD + M.steps * ROW_H - 8) + 'px';
     start.appendChild(icon('hero-helmet'));

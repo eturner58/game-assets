@@ -35,8 +35,8 @@ var SOLDIER = {
 var GOBLIN = {
   face: -1, H: 205,
   pieces: {
-    torso: { img: 'goblin-torso', pivot: [35, 76], attach: [0, -60], z: 5, rest: -13 },
-    head:  { img: 'goblin-head', parent: 'torso', pivot: [68, 74], attach: [35, 8], z: 9, rest: -9 },
+    torso: { img: 'goblin-torso', pivot: [35, 76], attach: [0, -60], z: 5 },
+    head:  { img: 'goblin-head', parent: 'torso', pivot: [68, 74], attach: [35, 8], z: 9 },
     uarmF: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [30, 28], z: 2, elbow: [14, 34] },
     farmF: { img: 'goblin-forearm', parent: 'uarmF', pivot: [16, 6], attach: [14, 34], z: 2.2, hand: [11, 34] },
     uarmB: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [60, 28], z: 10, elbow: [14, 34] },
@@ -103,6 +103,12 @@ var HELD = {
                      arrow: { img: 'arrow-thick', parent: 'torso', pivot: [3, 16], z: 10.3, follow: 'B', aim: 'F', s: 0.8 } } }
   }
 };
+/* a one-handed weapon and a shield on one figure: weapon in the far hand, shield on the near arm. Never the bow (two hands). */
+['stick', 'club', 'sword', 'spear'].forEach(function (w) {
+  var base = HELD.soldier[w];
+  HELD.soldier[w + '+shield'] = { hands: { F: base.hands.F, B: [54, 70] },
+    add: { held: base.add.held, held2: { img: 'shield', parent: 'farmB', pivot: [46, 45], z: 11, rest: 0, abs: true, s: 0.85 } } };
+});
 /* a held name that belongs to the other figure type falls back to the nearest one */
 var HELD_ALIAS = { goblin: { stick: 'gclub', club: 'gclub', sword: 'gsword', bow: 'gbow', shield: 'gshield' },
                    soldier: { gclub: 'club', gsword: 'sword', gbow: 'bow', gshield: 'shield' } };
@@ -426,7 +432,7 @@ function figFor(spec) {
 }
 
 function animFor(fig, spec) {
-  var a = spec.anim || 'idle', id = a, held = fig.heldKey || 'none', r = spec.figure === 'rider';
+  var a = spec.anim || 'idle', id = a, held = (fig.heldKey || 'none').split('+')[0], r = spec.figure === 'rider';
   if (fig.animMap[a]) return fig.animMap[a];
   if (a === 'idle') id = r ? 'rideidle' : 'idle';
   else if (a === 'walk') id = r ? 'gallop' : 'walk';

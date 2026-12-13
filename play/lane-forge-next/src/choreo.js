@@ -399,9 +399,9 @@ LF.choreo = (function () {
     }
     if (ev.soaked > 0) {
       shields = 0;
-      figsA.forEach(function (f) { if (f.slot === 'H') shields++; });
-      trA.plays.push({ t0: cs + 60, anim: 'brace', who: function (j, f) { return f.slot === 'H'; }, gap: 25, keep: true });
-      trA.plays.push({ t0: cs + 460, anim: 'idle', who: function (j, f) { return f.slot === 'H'; } });
+      figsA.forEach(function (f) { if ((f.slot === 'H' || f.shield)) shields++; });
+      trA.plays.push({ t0: cs + 60, anim: 'brace', who: function (j, f) { return (f.slot === 'H' || f.shield); }, gap: 25, keep: true });
+      trA.plays.push({ t0: cs + 460, anim: 'idle', who: function (j, f) { return (f.slot === 'H' || f.shield); } });
       B.piece('spark', cs + 100, 220, x - 6, mid + 6, 20);
       B.addFx({ kind: 'icon', name: 'icons/shield', t0: cs + 120, dur: 600, x: x + 14, y: mid + 14, size: 16 });
       B.float('+' + ev.soaked, cs + 160, x - 14, mid + 22, '#9fe8e0', 12);
@@ -445,8 +445,8 @@ LF.choreo = (function () {
     }
     tA = t + 265 + 230;
     if (ev.soaked > 0) {
-      trS.plays.push({ t0: tA - 80, anim: 'brace', who: function (j, f) { return f.slot === 'H'; }, gap: 20, keep: true });
-      trS.plays.push({ t0: tA + 380, anim: 'idle', who: function (j, f) { return f.slot === 'H'; } });
+      trS.plays.push({ t0: tA - 80, anim: 'brace', who: function (j, f) { return (f.slot === 'H' || f.shield); }, gap: 20, keep: true });
+      trS.plays.push({ t0: tA + 380, anim: 'idle', who: function (j, f) { return (f.slot === 'H' || f.shield); } });
       B.addFx({ kind: 'icon', name: 'icons/shield', t0: tA, dur: 600, x: x + 14, y: S.rowY(ev.rowB) + 14, size: 16 });
       B.float('+' + ev.soaked, tA + 40, x - 14, S.rowY(ev.rowB) + 22, '#9fe8e0', 12);
     }

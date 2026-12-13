@@ -61,18 +61,19 @@ LF.stage = (function () {
   }
 
   S.drawFig = function (ctx, f, x, y, h, anim, t) {
-    if (f.lean) {
+    var lean = f.lean && anim === 'walk';
+    if (lean) {
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(-0.3);
+      ctx.rotate(-0.12);
       ctx.translate(-x, -y);
     }
     if (S.partsGood && PP.ready) {
       spec.figure = f.figure; spec.held = f.held; spec.extra = null; spec.hood = !!f.hood; spec.anim = anim; spec.t = t; spec.flip = false;
-      try { PP.draw(ctx, spec, x, y, h); if (f.lean) ctx.restore(); return; } catch (e) { S.partsGood = false; }
+      try { PP.draw(ctx, spec, x, y, h); if (lean) ctx.restore(); return; } catch (e) { S.partsGood = false; }
     }
     fallbackFig(ctx, f, x, y, h);
-    if (f.lean) ctx.restore();
+    if (lean) ctx.restore();
   };
 
   /* what the squad is made of, front first: shields, weapons, unarmed, spears, archers; at most 8 figures */
@@ -82,17 +83,38 @@ LF.stage = (function () {
     return [['H', H], ['S', S1], ['P', plain], ['L', L], ['B', B]];
   }
 
-  /* at most MAXFIG figures: every kind present gets one (biggest kinds first), spare places go to the biggest kinds */
-  function shrink(counts, total) {
-    var out = counts.map(function (c) { return [c[0], 0]; }), order = [], left = MAXFIG, i;
-    counts.forEach(function (c, j) { if (c[1] > 0) order.push(j); });
-    order.sort(function (a, b) { return counts[b][1] - counts[a][1] || a - b; });
-    order.slice(0, MAXFIG).forEach(function (j) { out[j][1] = 1; left--; });
-    while (left > 0) {
-      i = order[0];
-      order.forEach(function (j) { if (counts[j][1] / (out[j][1] + 1) > counts[i][1] / (out[i][1] + 1) && out[j][1] < counts[j][1]) i = j; });
-      if (out[i][1] >= counts[i][1]) break;
-      out[i][1]++; left--;
+  /* at most MAXFIG figures. Each kind of kit gets a figure (biggest first); spare places go to the biggest kinds.
+     When there are more kinds than places, a shield shares a figure with a one-handed weapon (shield on the near arm,
+     weapon in the far hand); the bow is two-handed and never pairs. Unarmed soldiers are dropped before any kit. */
+  function pick(counts, total) {
+    var cnt = {}, kinds, out = [], left = MAXFIG, i, w, plain;
+    counts.forEach(function (c) { cnt[c[0]] = c[1]; });
+    if (total <= MAXFIG) {
+      counts.forEach(function (c) { for (i = 0; i < c[1]; i++) out.push({ slot: c[0], shield: false }); });
+      return out;
+    }
+    kinds = counts.filter(function (c) { return c[1] > 0 && c[0] !== 'P'; }).map(function (c) { return c[0]; });
+    plain = cnt.P > 0;
+    if (kinds.length + (plain ? 1 : 0) > MAXFIG && cnt.H > 0 && (cnt.S > 0 || cnt.L > 0)) {
+      w = (cnt.L || 0) > (cnt.S || 0) ? 'L' : 'S';
+      out.push({ slot: w, shield: true });
+      left--;
+      kinds = kinds.filter(function (k) { return k !== 'H' && k !== w; });
+      cnt[w] -= 1; cnt.H -= 1;
+      if (cnt[w] > 0) kinds.push(w);
+      if (cnt.H > 0) kinds.push('H');
+    }
+    kinds.sort(function (a, b) { return cnt[b] - cnt[a]; });
+    if (kinds.length < left && plain) kinds.push('P');
+    kinds.slice(0, left).forEach(function (k) { out.push({ slot: k, shield: false }); });
+    while (out.length < MAXFIG) {
+      w = null;
+      out.forEach(function (o) {
+        var used = out.filter(function (q) { return q.slot === o.slot && !q.shield; }).length, spare = cnt[o.slot] - used;
+        if (!o.shield && spare > 0 && (!w || spare > w.spare)) w = { slot: o.slot, spare: spare };
+      });
+      if (!w) break;
+      out.push({ slot: w.slot, shield: false });
     }
     return out;
   }
@@ -117,12 +139,11 @@ LF.stage = (function () {
       return out;
     }
     counts = squadCounts(obj);
-    if (obj.n > MAXFIG) counts = shrink(counts, obj.n);
-    counts.forEach(function (c) {
-      for (i = 0; i < c[1]; i++) {
-        out.push({ figure: 'soldier', held: c[0] === 'P' ? 'none' : LF.art.heldFor(c[0], S.cfg), slot: c[0] });
-      }
+    pick(counts, obj.n).forEach(function (p) {
+      var held = p.slot === 'P' ? 'none' : LF.art.heldFor(p.slot, S.cfg);
+      out.push({ figure: 'soldier', held: p.shield ? held + '+shield' : held, slot: p.slot, shield: p.shield || p.slot === 'H' });
     });
+    out.sort(function (a, b) { return (b.shield ? 1 : 0) - (a.shield ? 1 : 0); });
     return out.slice(0, MAXFIG);
   };
 

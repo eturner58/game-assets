@@ -91,7 +91,6 @@ canvas { display: block; touch-action: none; }
 #panel .chips .sep { width: 1px; height: 22px; background: #3b2f22; opacity: 0.35; margin: 0 4px; }
 #panel .mapview { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; border-radius: 10px; border: 2px solid #3b2f22; background: #6f8f3a; }
 #panel .map { position: relative; margin: 0; background-size: cover; background-position: center; overflow: hidden; }
-#panel .map-fog { position: absolute; left: 0; top: 0; pointer-events: none; }
 #panel .banner { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
 #panel .banner .bossimg { width: 72px; height: 72px; }
 #panel .banner b { font-family: Impact, Haettenschweiler, 'Arial Black', sans-serif; font-size: 19px; letter-spacing: 1px; color: #fff3c4; -webkit-text-stroke: 3px #3b2512; paint-order: stroke fill; }
@@ -111,6 +110,8 @@ canvas { display: block; touch-action: none; }
 #panel .stop:disabled { opacity: 0.55; cursor: default; }
 #panel .stop.open { opacity: 1; box-shadow: 0 0 0 4px #f2b705, 0 0 14px 4px rgba(242, 183, 5, 0.9); animation: pulse 1s ease-in-out infinite alternate; }
 #panel .stop.done { opacity: 0.9; filter: saturate(0.5); }
+#panel .stop.dark { opacity: 1; background: #14100c; border-color: #2b221a; filter: none; cursor: default; }
+#panel .stop.dark.dead { opacity: 0.4; }
 #panel .stop.here { opacity: 1; background: #3b2f22; border-color: #f2b705; filter: none; box-shadow: 0 0 0 3px #fff7dc; }
 @keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { #panel .stop.open { animation: none; } }

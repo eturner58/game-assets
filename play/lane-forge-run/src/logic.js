@@ -246,7 +246,7 @@ LF.tag = function (events, from, phase) {
 LF.chooseTelegraphs = function (state) {
   var cfg = state.config;
   var T = state.turn + 1;
-  var pending = {}, free = [], c, j, grunt, brute;
+  var pending = {}, free = [], c, j, grunt, brute, n;
   if (!(cfg.spawnEvery === 1 || T % cfg.spawnEvery === 1)) return;
   state.telegraphs.forEach(function (t) { pending[t.col] = true; });
   for (c = 0; c < LF.COLS; c++) if (!pending[c]) free.push(c);
@@ -255,7 +255,9 @@ LF.chooseTelegraphs = function (state) {
   state.telegraphCount += 1;
   grunt = cfg.enemyBase + Math.floor(T / cfg.enemyGrowth);
   brute = T >= cfg.bruteFrom && state.telegraphCount % cfg.bruteEvery === 0;
-  state.telegraphs.push({ col: free[j], n: brute ? LF.ENEMIES.brute.strengthMult * grunt : grunt, kind: brute ? 'brute' : 'grunt' });
+  n = brute ? LF.ENEMIES.brute.strengthMult * grunt : grunt;
+  if (cfg.firstHalf && state.telegraphCount === 1) n = Math.max(1, Math.ceil(n / 2));
+  state.telegraphs.push({ col: free[j], n: n, kind: brute ? 'brute' : 'grunt' });
 };
 
 LF.randomBoard = function (rng, config) {
@@ -372,8 +374,8 @@ LF.resolveLanes = function (state, events) {
       } else if (r === 0) {
         L[c][0] = null;
         if (cfg.type === 'gate') {
-          events.push({ type: 'gateHit', col: c, dmg: u.n + u.S });
-          LF.damageGate(state, u.n + u.S);
+          events.push({ type: 'gateHit', col: c, dmg: u.n + u.S + cfg.gateBonus });
+          LF.damageGate(state, u.n + u.S + cfg.gateBonus);
         } else {
           events.push({ type: 'leave', col: c, row: 0 });
         }

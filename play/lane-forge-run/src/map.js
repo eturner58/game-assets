@@ -13,9 +13,9 @@ LF.mapLinks = function (a, b, rng) {
       di = i < a - 1 ? 1 : 0;
       dj = j < b - 1 ? 1 : 0;
       if (di && dj) {
-        var roll = rng();
-        if (roll < 0.34) dj = 0;
-        else if (roll < 0.67) di = 0;
+        var roll = rng(), side = (1 - LF.MAP.diagChance) / 2;
+        if (roll < side) dj = 0;
+        else if (roll < 2 * side) di = 0;
       }
       if (!di && dj) {
         if (links.filter(function (l) { return l[0] === i; }).length >= 2) { extra = true; break; }
@@ -28,12 +28,17 @@ LF.mapLinks = function (a, b, rng) {
   }
 };
 
+LF.mapStop = function (steps, id) {
+  var parts = id.split('-');
+  return steps[Number(parts[0]) - 1][Number(parts[1])];
+};
+
 LF.newMap = function (seed) {
   var M = LF.MAP, rng = LF.makeRng(seed * 7919 + 13);
-  var counts = [], steps = [], s, k, n, stops, stop, camped, r, links;
+  var counts = [], steps = [], s, k, n, stops, stop, camped, links;
   for (s = 1; s <= M.steps; s++) {
     if (s === M.steps) n = 1;
-    else n = M.stopsMin + Math.floor(rng() * (M.stopsMax - M.stopsMin + 1));
+    else n = rng() < M.threeChance ? M.stopsMax : M.stopsMin;
     counts.push(n);
   }
   for (s = 1; s <= M.steps; s++) {
@@ -45,17 +50,13 @@ LF.newMap = function (seed) {
         stop.type = 'boss';
         stop.battle = 'gate';
       } else {
-        r = rng();
-        if (s >= M.eliteFrom && r < M.eliteChance) {
-          stop.type = 'elite';
-        } else if (s >= M.campFrom && !camped && rng() < M.campChance) {
+        if (s >= M.campFrom && !camped && rng() < M.campChance) {
           stop.type = 'camp';
           camped = true;
         } else {
           stop.type = rng() < 0.5 ? 'gate' : 'survive';
         }
         if (stop.type === 'gate' || stop.type === 'survive') stop.battle = stop.type;
-        else if (stop.type === 'elite') stop.battle = rng() < 0.5 ? 'gate' : 'survive';
       }
       stops.push(stop);
     }
@@ -69,6 +70,29 @@ LF.newMap = function (seed) {
   for (s = 0; s < M.steps - 1; s++) {
     links = LF.mapLinks(steps[s].length, steps[s + 1].length, rng);
     links.forEach(function (l) { steps[s][l[0]].next.push(steps[s + 1][l[1]].id); });
+  }
+  var parents = {};
+  steps.forEach(function (row) { row.forEach(function (st) { parents[st.id] = []; }); });
+  steps.forEach(function (row) { row.forEach(function (st) { st.next.forEach(function (id) { parents[id].push(st); }); }); });
+  function canBeElite(t) {
+    if (t.step < M.eliteFrom || t.type === 'camp' || t.type === 'elite' || t.type === 'boss') return false;
+    return parents[t.id].every(function (p) {
+      return p.next.some(function (id) {
+        var o = LF.mapStop(steps, id);
+        return o !== t && o.type !== 'elite';
+      });
+    });
+  }
+  for (s = 0; s < M.steps - 1; s++) {
+    steps[s].forEach(function (st) {
+      if (st.next.length < 2 || rng() >= M.eliteChance) return;
+      var targets = st.next.map(function (id) { return LF.mapStop(steps, id); });
+      var open = targets.filter(function (t) { return t.type !== 'elite'; }).filter(canBeElite);
+      if (targets.some(function (t) { return t.type === 'elite'; }) || open.length === 0) return;
+      var t = open[Math.floor(rng() * open.length)];
+      t.type = 'elite';
+      t.battle = rng() < 0.5 ? 'gate' : 'survive';
+    });
   }
   var byId = {};
   steps.forEach(function (row) { row.forEach(function (st) { byId[st.id] = st; }); });

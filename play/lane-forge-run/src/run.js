@@ -7,7 +7,9 @@ LF.newRun = function (seed) {
     seed: seed, battle: 0, step: 0, pos: null, trail: [], map: LF.newMap(seed), lives: d.lives,
     weights: Object.assign({}, d.weights),
     swordPower: d.swordPower, bowPower: d.bowPower, chargeBonus: d.chargeBonus, squadBonus: d.squadBonus,
-    squares: d.squares, taken: [], camps: [], over: false, won: false
+    squares: d.squares, maxLives: d.maxLives, gateBonus: d.gateBonus, bruteDelay: d.bruteDelay,
+    firstHalf: d.firstHalf, turnsCut: d.turnsCut, growthBonus: d.growthBonus,
+    taken: [], relics: [], camps: [], over: false, won: false
   };
 };
 
@@ -41,6 +43,11 @@ LF.battleConfig = function (run) {
   cfg.chargeBonus = run.chargeBonus;
   cfg.squadBonus = run.squadBonus;
   cfg.squares = run.squares;
+  cfg.gateBonus = run.gateBonus;
+  cfg.firstHalf = run.firstHalf;
+  cfg.bruteFrom += run.bruteDelay;
+  cfg.enemyGrowth += run.growthBonus;
+  if (cfg.type === 'survive') cfg.turns = Math.max(4, cfg.turns - run.turnsCut);
   cfg.lives = run.lives;
   return cfg;
 };
@@ -63,11 +70,24 @@ LF.finishBattle = function (run, state) {
   return 'reward';
 };
 
+LF.relicChoices = function (run, rng) {
+  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0; });
+  var out = [], i;
+  while (out.length < 2 && pool.length > 0) {
+    i = Math.floor(rng() * pool.length);
+    out.push(pool.splice(i, 1)[0]);
+  }
+  return out;
+};
+
 LF.rewardChoices = function (run, rng) {
   var cur = LF.currentStop(run);
-  var elite = cur !== null && cur.type === 'elite';
-  var pool = LF.REWARDS.filter(function (r) { return (!r.can || r.can(run)) && (!elite || r.strong); });
-  var out = [], i;
+  var out = [], i, pool;
+  if (cur !== null && cur.type === 'elite') {
+    out = LF.relicChoices(run, rng);
+    if (out.length > 0) return out;
+  }
+  pool = LF.REWARDS.filter(function (r) { return !r.can || r.can(run); });
   while (out.length < 3 && pool.length > 0) {
     i = Math.floor(rng() * pool.length);
     out.push(pool.splice(i, 1)[0]);
@@ -77,11 +97,18 @@ LF.rewardChoices = function (run, rng) {
 
 LF.applyReward = function (run, id) {
   var found = LF.REWARDS.filter(function (r) { return r.id === id; })[0];
-  if (!found) throw new Error('unknown reward ' + id);
-  found.apply(run);
-  run.taken.push(id);
+  var relic = found ? null : LF.RELICS.filter(function (r) { return r.id === id; })[0];
+  if (!found && !relic) throw new Error('unknown reward ' + id);
+  if (relic) {
+    if (run.relics.indexOf(id) >= 0) throw new Error('relic ' + id + ' already held');
+    relic.apply(run);
+    run.relics.push(id);
+  } else {
+    found.apply(run);
+    run.taken.push(id);
+  }
   run.battle += 1;
-  return found;
+  return found || relic;
 };
 
 LF.drillKinds = function (run) {
@@ -92,7 +119,7 @@ LF.applyCamp = function (run, choice, kind) {
   var cur = LF.currentStop(run);
   if (!cur || cur.type !== 'camp') throw new Error('not at a camp');
   if (choice === 'mend') {
-    run.lives = Math.max(run.lives, Math.min(LF.RUN_DEFAULTS.lives, run.lives + LF.MAP.campMend));
+    run.lives = Math.max(run.lives, Math.min(run.maxLives, run.lives + LF.MAP.campMend));
   } else if (choice === 'drill') {
     if (LF.drillKinds(run).indexOf(kind) < 0) throw new Error('cannot drill ' + kind);
     run.weights[kind] -= 1;

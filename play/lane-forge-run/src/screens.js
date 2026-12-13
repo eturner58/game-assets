@@ -15,7 +15,7 @@
   LF.ui.startBattleView(G);
 
   var STOP_WORD = { gate: 'Gate', survive: 'Hold', elite: 'Elite', camp: 'Camp', boss: 'Boss' };
-  var ROW_H = 58, STOP_H = 42;
+  var ROW_H = 56, STOP_H = 42;
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
   function panelShowing() { return panel.classList.contains('show'); }
@@ -118,7 +118,11 @@
       });
     });
     var head = el('p', 'map-head', (RUN.step === 0 ? 'Pick your first stop' : 'Step ' + RUN.step + ' of ' + M.steps + ' done') + ' · Lives ' + RUN.lives);
-    showCard('Choose your path', [], [head, box], 'map-card');
+    var held = RUN.relics.map(function (id) {
+      return LF.RELICS.filter(function (r) { return r.id === id; })[0].title;
+    });
+    var relics = el('p', 'map-relics', 'Relics: ' + (held.length ? held.join(', ') : 'none'));
+    showCard('Choose your path', [], [head, relics, box], 'map-card');
   }
 
   function pickStop(id) {
@@ -147,7 +151,6 @@
   }
 
   function showReward() {
-    var stop = LF.currentStop(RUN);
     var choices = LF.rewardChoices(RUN, LF.makeRng(RUN.seed * 31 + RUN.battle + 1));
     var controls = choices.map(function (choice, i) {
       var b = el('button', 'btn', '');
@@ -161,7 +164,7 @@
       });
       return b;
     });
-    showCard(stop.type === 'elite' ? 'Elite beaten' : 'Victory', ['Choose one'], controls);
+    showCard(choices[0].relic ? 'Relic' : 'Victory', ['Choose one'], controls);
   }
 
   function leaveCamp(choice, kind) {
@@ -170,7 +173,7 @@
   }
 
   function showCamp() {
-    var cap = LF.RUN_DEFAULTS.lives;
+    var cap = RUN.maxLives;
     var drill = button('camp-drill', 'Drill: fewer of one tile kind', showDrill);
     if (LF.drillKinds(RUN).length === 0) drill.disabled = true;
     showCard('Camp', ['Lives ' + RUN.lives + ' of ' + cap],

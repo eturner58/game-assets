@@ -18,16 +18,16 @@ LF.ENEMIES = {
 LF.DEFAULT_CONFIG = {
   type: 'gate', gateHp: 20, turns: 15, lives: 3,
   weights: {},
-  swordPower: 2, bowPower: 1, chargeBonus: 0, squadBonus: 0,
+  swordPower: 2, bowPower: 1, chargeBonus: 0, squadBonus: 0, gateBonus: 0, firstHalf: false,
   enemyBase: 3, enemyGrowth: 6, spawnEvery: 2, bruteEvery: 4, bruteFrom: 6
 };
 LF.TILES.forEach(function (t) { LF.DEFAULT_CONFIG.weights[t.id] = t.weight; });
 
 LF.MAP = {
   steps: 12,
-  stopsMin: 2, stopsMax: 3,
+  stopsMin: 2, stopsMax: 3, threeChance: 0.7,
   eliteFrom: 4, campFrom: 3,
-  eliteChance: 0.3, campChance: 0.35,
+  eliteChance: 0.9, campChance: 0.35, diagChance: 0,
   depth: [
     { enemyBase: 2, enemyGrowth: 8, spawnEvery: 2, bruteFrom: 99, bruteEvery: 4, gateHp: 16, turns: 10 },
     { enemyBase: 2, enemyGrowth: 8, spawnEvery: 2, bruteFrom: 99, bruteEvery: 4, gateHp: 18, turns: 12 },
@@ -41,7 +41,7 @@ LF.MAP = {
     { enemyBase: 6, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, gateHp: 46, turns: 20 },
     { enemyBase: 7, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, gateHp: 48, turns: 20 }
   ],
-  elite: { enemyBase: 2, bruteSooner: 2, gateMult: 1.4, turns: 4 },
+  elite: { enemyBase: 1, bruteSooner: 1, gateMult: 1.2, turns: 2 },
   boss: { type: 'gate', gateHp: 70, enemyBase: 7, enemyGrowth: 4, spawnEvery: 1, bruteFrom: 2, bruteEvery: 2 },
   campMend: 2
 };
@@ -86,17 +86,27 @@ LF.REWARDS = [
   { id: 'fewer_swords', title: 'Fewer swords', text: 'Fewer sword tiles on the board.', can: LF.canCut('sword'), apply: LF.cutWeight('sword') },
   { id: 'fewer_bows', title: 'Fewer bows', text: 'Fewer bow tiles on the board.', can: LF.canCut('bow'), apply: LF.cutWeight('bow') },
   { id: 'fewer_horses', title: 'Fewer horses', text: 'Fewer horse tiles on the board.', can: LF.canCut('dragon'), apply: LF.cutWeight('dragon') },
-  { id: 'sharp', strong: true, title: 'Sharper swords', text: 'Each sword holder takes out one more enemy.', apply: function (run) { run.swordPower += 1; } },
-  { id: 'longbows', strong: true, title: 'Longbows', text: 'Each archer shoots for one more.', apply: function (run) { run.bowPower += 1; } },
-  { id: 'warhorses', strong: true, title: 'War horses', text: 'Every charge passes 2 more enemies.', apply: function (run) { run.chargeBonus += 2; } },
-  { id: 'veterans', strong: true, title: 'Veterans', text: 'Every new squad gets one extra soldier.', apply: function (run) { run.squadBonus += 1; } },
-  { id: 'squares', strong: true, title: 'Squares', text: 'A 2 by 2 block of the same tile also counts as a match.', can: function (run) { return !run.squares; }, apply: function (run) { run.squares = true; } },
   { id: 'mend', title: 'Mend', text: 'Regain 2 lives.', apply: function (run) { run.lives += 2; } }
 ];
 
+LF.RELICS = [
+  { id: 'sharp', relic: true, title: 'Sharper swords', text: 'Each sword holder takes 2 more off an enemy.', apply: function (run) { run.swordPower += 2; } },
+  { id: 'longbows', relic: true, title: 'Longbows', text: 'Each archer shoots for 2 more.', apply: function (run) { run.bowPower += 2; } },
+  { id: 'warhorses', relic: true, title: 'War horses', text: 'Every charge passes 2 more enemies.', apply: function (run) { run.chargeBonus += 2; } },
+  { id: 'veterans', relic: true, title: 'Veterans', text: 'Every new squad gets 1 extra soldier.', apply: function (run) { run.squadBonus += 1; } },
+  { id: 'squares', relic: true, title: 'Squares', text: 'A 2 by 2 block of the same tile also counts as a match.', apply: function (run) { run.squares = true; } },
+  { id: 'hearth', relic: true, title: 'Hearth', text: 'Life cap rises by 1 and you regain 1 life.', apply: function (run) { run.maxLives += 1; run.lives += 1; } },
+  { id: 'ram', relic: true, title: 'Battering ram', text: 'Gates take 2 more from each squad that reaches them.', apply: function (run) { run.gateBonus += 2; } },
+  { id: 'mud', relic: true, title: 'Muddy road', text: 'Brutes arrive 3 turns later.', apply: function (run) { run.bruteDelay += 3; } },
+  { id: 'scouts', relic: true, title: 'Scouts', text: 'The first enemy of each battle is half strength.', apply: function (run) { run.firstHalf = true; } },
+  { id: 'watch', relic: true, title: 'Short watch', text: 'Hold-the-line battles last 3 turns fewer.', apply: function (run) { run.turnsCut += 3; } },
+  { id: 'muster', relic: true, title: 'Slow muster', text: 'Enemy strength grows 3 turns more slowly.', apply: function (run) { run.growthBonus += 3; } }
+];
+
 LF.RUN_DEFAULTS = {
-  lives: 5, weights: {},
-  swordPower: 2, bowPower: 1, chargeBonus: 0, squadBonus: 0, squares: false
+  lives: 5, maxLives: 5, weights: {},
+  swordPower: 2, bowPower: 1, chargeBonus: 0, squadBonus: 0, squares: false,
+  gateBonus: 0, bruteDelay: 0, firstHalf: false, turnsCut: 0, growthBonus: 0
 };
 LF.TILES.forEach(function (t) { LF.RUN_DEFAULTS.weights[t.id] = t.weight; });
 

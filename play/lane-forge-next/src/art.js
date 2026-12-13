@@ -190,10 +190,22 @@ LF.art = (function () {
     return v === 'bare' ? 'shield' : v + '-shield';
   };
 
+  /* count an image once its load settles; a failed load is retried once with a cache-busting query before it counts */
+  function settle(im, one) {
+    var retried = false;
+    im.onload = one;
+    im.onerror = function () {
+      var url = im.src;
+      if (retried || !url) { one(); return; }
+      retried = true;
+      im.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'retry=' + Date.now();
+    };
+  }
+
   function loadSprites(done) {
     var left = 1, finished = false;
     function one() { if (--left === 0 && !finished) { finished = true; done(); } }
-    function track(im) { left++; im.onload = one; im.onerror = one; }
+    function track(im) { left++; settle(im, one); }
     function index(dir, each) {
       left++;
       fetch(BASE + dir + 'index.json').then(function (r) { return r.json(); }).then(function (m) { each(m); one(); }).catch(one);
@@ -414,15 +426,13 @@ LF.art = (function () {
     function one() { if (--left === 0) finish(); }
     list.forEach(function (name) {
       var im = new Image();
-      im.onload = one;
-      im.onerror = one;
+      settle(im, one);
       im.src = A.src(name);
       imgs[name] = im;
     });
     Object.keys(A.SHEETS).forEach(function (key) {
       var im = LF.puppets.addSheet(key, A.src(A.SHEETS[key]));
-      im.onload = one;
-      im.onerror = one;
+      settle(im, one);
     });
     LF.puppets.load(BASE, one);
     loadSprites(one);

@@ -385,13 +385,16 @@
       if (u < 1) requestAnimationFrame(frameStep);
     }
     view.scrollTop = 0;
-    view.addEventListener('pointerdown', function () { stop(); view.scrollTop = target; }, { once: true });
+    view.addEventListener('pointerdown', function (e) {
+      stop();
+      if (!(e.target.closest && e.target.closest('.stop'))) view.scrollTop = target;
+    }, { once: true });
     setTimeout(function () {
       if (cancelled || !view.isConnected) return;
       t0 = performance.now();
       from = view.scrollTop;
       requestAnimationFrame(frameStep);
-    }, 800 / factor);
+    }, 300 / factor);
   }
 
   function showMap() {

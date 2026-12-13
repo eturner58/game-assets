@@ -825,7 +825,7 @@ LF.ui = {};
   }
 
   /* the speed button: one to three chevrons, bottom right, tapped with the thumb */
-  var BTN = { x: 304, y: 642, w: 50, h: 20 };
+  var BTN = { x: 304, y: 641, w: 50, h: 22 };
   function drawSpeedButton() {
     var i, n = T.mode + 1, cx = BTN.x + BTN.w / 2, cy = BTN.y + BTN.h / 2;
     ctx.fillStyle = 'rgba(255,247,220,0.18)';
@@ -920,7 +920,7 @@ LF.ui = {};
   canvas.addEventListener('pointerdown', function (e) {
     if (LF.ui.panelShowing()) return;
     var p = toLogical(e), cell;
-    if (p.x >= BTN.x - 6 && p.y >= BTN.y - 8) { C.setMode((T.mode + 1) % T.modes.length); return; }
+    if (p.x >= BTN.x - 6 && p.y >= GRID_Y + 6 * CH) { C.setMode((T.mode + 1) % T.modes.length); return; }
     if (locked()) return;
     cell = cellAt(p);
     if (!cell || G.grid[cell.r][cell.c] === null) return;

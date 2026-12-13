@@ -10,7 +10,7 @@ body { display: flex; align-items: center; justify-content: center; font-family:
 canvas { display: block; touch-action: none; }
 #panel { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(30, 20, 10, 0.6); background-size: cover; background-position: center; }
 #panel.show { display: flex; }
-#panel.title { align-items: flex-end; background-color: #2a1d12; }
+#panel.title { align-items: flex-end; background-color: #2a1d12; padding-bottom: max(44px, calc(env(safe-area-inset-bottom) + 16px)); box-sizing: border-box; }
 #panel .card { width: min(94vw, 350px); box-sizing: border-box; background: #fbf4e0; border: 3px solid #3b2f22; border-radius: 14px; padding: 14px 12px; text-align: center; color: #3b2f22; box-shadow: 0 6px 0 rgba(30, 20, 10, 0.5); }
 #panel .card.bare { background: transparent; border: 0; box-shadow: none; padding: 0 0 7vh; }
 #panel img { display: block; -webkit-user-drag: none; pointer-events: none; }

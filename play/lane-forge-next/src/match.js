@@ -156,7 +156,7 @@ LF.match = (function () {
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
-      S.drawFig(ctx, { figure: 'soldier', held: 'none' }, x, y + size * 0.42, size * 0.95, 'idle', now);
+      S.drawSoldier(ctx, 'bare', x, y + size * 0.42, size * 0.95);
       return;
     }
     A.draw(ctx, name, x - size / 2, y - size * 0.48, size, size * 0.96, A.tileColour(kind));

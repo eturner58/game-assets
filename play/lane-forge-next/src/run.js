@@ -68,6 +68,7 @@ LF.battleConfig = function (run) {
   if (cfg.squareKinds.length === 0) cfg.squareKinds = null;
   cfg.raidBonus = LF.POWER.raidBonus;
   cfg.curse = run.curse;
+  cfg.answered = Object.keys(LF.THREAT_WEAKNESS).filter(function (k) { return LF.answeredKind(run, k); });
   cfg.yard = run.yard.slice();
   cfg.echo = true;
   cfg.mastery = LF.masteryOf(run);
@@ -238,6 +239,11 @@ LF.pressedWeaknesses = function (run) {
   return out;
 };
 
+// Does the run hold an answer card or relic for the weakness this enemy kind presses?
+LF.answeredKind = function (run, kind) {
+  return Object.keys(LF.WEAKNESS).some(function (b) { return LF.WEAKNESS[b].id === LF.THREAT_WEAKNESS[kind] && LF.patched(run, b); });
+};
+
 LF.patchIds = function (build) { return LF.WEAKNESS[build].patches; };
 
 // Has the run a patch for this build's weakness?
@@ -250,7 +256,7 @@ LF.patched = function (run, build) {
 LF.cardChoices = function (run, rng) {
   var pool = LF.CARDS.filter(function (c) { return c.can(run); });
   var named = LF.namedKinds(run), held = LF.slotKinds(run);
-  var out = [], roles = [], i, k, tmp, cand, lead = LF.leadBuild(run), pressed = LF.pressedWeaknesses(run), ids = [];
+  var out = [], roles = [], i, k, tmp, cand, lead = LF.leadBuild(run), pressed = LF.pressedWeaknesses(run), ids = [], second;
   function weighted(list, liked) {
     var bag = [];
     list.forEach(function (c) { for (k = 0; k < (liked(c) ? 3 : 1); k++) bag.push(c); });
@@ -283,6 +289,15 @@ LF.cardChoices = function (run, rng) {
     if (cand.length > 0) {
       i = roles.indexOf('free') >= 0 ? roles.lastIndexOf('free') : (roles.indexOf('lean') >= 0 ? roles.indexOf('lean') : out.length - 1);
       out[i] = weighted(cand, function () { return false; });
+    }
+  }
+  second = (run.melee === 'stakes' ? 'fork_palisade' : null) || (run.ranged === 'wall' ? 'fork_bricks' : null);
+  if (run.melee === 'stakes' && run.ranged === 'wall') second = rng() < 0.5 ? 'fork_palisade' : 'fork_bricks';
+  if (second && rng() < 0.5 && !out.some(function (o) { return o.id === second; })) {
+    cand = pool.filter(function (c) { return c.id === second; });
+    if (cand.length > 0 && !LF.cardsConflict(cand[0], out.filter(function (o, n) { return roles[n] === 'answer'; }))) {
+      i = roles.indexOf('free') >= 0 ? roles.lastIndexOf('free') : (roles.indexOf('wild') >= 0 ? roles.indexOf('wild') : roles.indexOf('lean'));
+      if (i >= 0) { out[i] = cand[0]; roles[i] = 'lean'; }
     }
   }
   for (k = out.length - 1; k > 0; k--) {

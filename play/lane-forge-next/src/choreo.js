@@ -390,6 +390,7 @@ LF.choreo = (function () {
     var tel = B.cur.telegraphs.filter(function (t) { return t.col === ev.col; })[0], obj;
     if (!tel) return;
     obj = { side: 'enemy', kind: tel.kind, n: tel.n, max: tel.n, stun: false, rest: false, air: !!ev.air };
+    if (tel.throws) obj.throws = tel.throws;
     B.hideTel[ev.col] = true;
     mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 180, yA: S.rowY(-1) + 2, yB: S.rowY(0), s0: 0.8, s1: 1, a0: 0.4, a1: 1, toRow: 0 });
   };
@@ -413,7 +414,7 @@ LF.choreo = (function () {
       if (ms < t0 + dur) {
         if (old > 0) S.drawRaider(ctx, col, old, now, {});
         o = { moving: ms >= t0, track: null, ms: ms, alpha: 1 };
-        S.drawGroup(ctx, Object.assign({}, obj, { air: false, tintRed: air ? true : obj.tintRed }), col * CW, S.lerp(yFrom, yTo, k), o, now);
+        S.drawGroup(ctx, Object.assign({}, obj, { air: false }), col * CW, S.lerp(yFrom, yTo, k), o, now);
       } else S.drawRaider(ctx, col, ev.raider, now, {});
     });
     B.addFx({ kind: 'flash', t0: t0 + 150, dur: 460, x: col * CW, y: 0, w: CW, h: S.ENT_Y + S.ENT_H, rgb: '226,48,48' });
@@ -442,8 +443,7 @@ LF.choreo = (function () {
     var tr = B.track(ev.col, ev.row, ev.air), obj = layerOf(B.before, ev.air)[ev.col][ev.row] || tr.obj;
     if (tr.killed || !obj) return;
     tr.killed = true;
-    if (S.sheetOf(obj)) tr.sheet.push({ mode: 'death', t0: 0, dur: 600 });
-    else if ((obj.G || 0) > 0) {
+    if ((obj.G || 0) > 0) {
       casualties(tr, heroSplit(obj, 0, 1e9).nb, 0, 0, { gap: 30 });
       tr.sheet.push({ mode: 'death', t0: 0, dur: 600 });
       tr.hp.push({ t0: 0, G: 0 });
@@ -498,8 +498,7 @@ LF.choreo = (function () {
     tr.nums.push({ t0: land, n: Math.max(0, nAfter) });
     if (killed) {
       tr.killed = true;
-      if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: land, dur: 700 });
-      else casualties(tr, tgt.n, 0, land, { gap: 25, anim: 'knock', dx: side * 30 });
+      casualties(tr, tgt.n, 0, land, { gap: 25, anim: 'knock', dx: side * 30 });
     } else casualties(tr, tgt.n, nAfter, land, { gap: 25, anim: 'knock', dx: side * 30 });
     B.endAt(land + 760);
   }
@@ -538,8 +537,7 @@ LF.choreo = (function () {
     trT.nums.push({ t0: tA, n: Math.max(0, nAfter) });
     if (nAfter <= 0) {
       trT.killed = true;
-      if (S.sheetOf(tgt)) trT.sheet.push({ mode: 'death', t0: tA, dur: 600 });
-      else casualties(trT, tgt.n, 0, tA, { gap: 35 });
+      casualties(trT, tgt.n, 0, tA, { gap: 35 });
     } else casualties(trT, tgt.n, nAfter, tA + 30, { gap: 40 });
     kind = tgt.kind;
     ans = answerOf(kind);
@@ -555,14 +553,13 @@ LF.choreo = (function () {
   /* two squads meet: spear first strike, then a quick stagger of blows from both sides, sparks, the fallen tip over */
   ACTS.clash = function (B, ev, i, evs) {
     var sq = clone(B, ev.col, ev.rowA), en = clone(B, ev.col, ev.rowB), t = B.lag(ev.col), cs = t, tc, trA, trB, ds = 0, deadE, deadA, next;
-    var figsA, mid, x, shields, k, sheet, hs, ans;
+    var figsA, mid, x, shields, hs, ans;
     if (!sq || !en) return;
     trA = B.track(ev.col, ev.rowA);
     trB = B.track(ev.col, ev.rowB);
     figsA = S.figList(sq);
     mid = S.rowY(ev.rowA);
     x = cx(ev.col);
-    sheet = S.sheetOf(en);
     ans = answerOf(en.kind);
     if (ev.spearDealt > 0) {
       tc = t + 190;
@@ -570,8 +567,7 @@ LF.choreo = (function () {
       trB.plays.push({ t0: tc, anim: 'flinch', gap: 20 });
       B.piece('spark', tc, 220, x + 4, mid - 6, 22);
       B.float('-' + ev.spearDealt, tc, x + 12, mid - 4, '#cfe4ff', 13);
-      if (!sheet) ds = casualties(trB, en.n, en.n - ev.spearDealt, tc + 20, { gap: 30 });
-      else trB.nums.push({ t0: tc, n: Math.max(0, en.n - ev.spearDealt) });
+      ds = casualties(trB, en.n, en.n - ev.spearDealt, tc + 20, { gap: 30 });
       if (ans === 'spear') counterHit(B, tc, x, mid - 2, 'spear');
       cs = t + 260;
     }
@@ -581,10 +577,6 @@ LF.choreo = (function () {
       if (ev.spearDealt <= 0) trA.plays.push({ t0: cs, anim: 'strike', who: function (j, f) { return f.slot === 'L'; }, gap: 45, lunge: { dy: -10, dur: 280 } });
       trB.plays.push({ t0: cs + 70, anim: 'strike', who: function (j, f) { return f.held !== 'gbow'; }, gap: 50, lunge: { dy: 7, dur: 260 } });
       trB.plays.push({ t0: cs + 70, anim: 'bash', who: function (j, f) { return f.held === 'gbow'; }, gap: 50, lunge: { dy: 7, dur: 260 } });
-      if (sheet) {
-        trB.sheet.push({ mode: 'attack', t0: cs + 70, dur: 600 });
-        trB.plays.push({ t0: cs + 200, anim: 'flinch' });
-      }
       B.piece('spark', cs + 110, 200, x - 14, mid - 2, 20);
       B.piece('spark', cs + 190, 200, x + 10, mid - 4, 18);
       B.piece('pow', cs + 150, 340, x, mid - 14, 24);
@@ -610,11 +602,7 @@ LF.choreo = (function () {
     heroTrack(trA, hs, cs);
     deadE = 0;
     trB.nums.push({ t0: cs + 230, n: Math.max(0, ev.enemyAfter) });
-    if (sheet) {
-      if (ev.killedB) trB.sheet.push({ mode: 'death', t0: cs + 420, dur: 700 });
-    } else {
-      deadE = casualties(trB, en.n - ev.spearDealt, ev.enemyAfter, cs + 230, { gap: 45 });
-    }
+    deadE = casualties(trB, en.n - ev.spearDealt, ev.enemyAfter, cs + 230, { gap: 45 });
     if (ev.killedA) trA.killed = true;
     if (ev.killedB) trB.killed = true;
     if (ev.fallen > 0) B.float('-' + ev.fallen, cs + 250, x, S.rowY(ev.rowA) + 8, '#ff9a8a', 13);
@@ -625,8 +613,7 @@ LF.choreo = (function () {
       trB.shifts.push({ t0: cs + 430, dur: 160, dy: -LH });
       B.endAt(cs + 600);
     }
-    k = sheet && ev.killedB ? 1200 : 640;
-    B.endAt(cs + k);
+    B.endAt(cs + 640);
   };
 
   /* enemy archers loose a volley at the squad two cells below */
@@ -706,8 +693,7 @@ LF.choreo = (function () {
       ans = answerOf(tgt.kind);
       if (h.killed) {
         tr.killed = true;
-        if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: tH, dur: 600 });
-        else casualties(tr, tgt.n, 0, tH, { gap: 25, anim: 'knock', dx: side * 26 });
+        casualties(tr, tgt.n, 0, tH, { gap: 25, anim: 'knock', dx: side * 26 });
       } else {
         tr.plays.push({ t0: tH, anim: 'flinch', gap: 20 });
         tr.nums.push({ t0: tH, n: Math.max(0, nAfter) });
@@ -733,10 +719,10 @@ LF.choreo = (function () {
       list.push({ y: fy + 40, fn: function (ctx) {
         for (i = 3; i >= 1; i--) {
           ctx.globalAlpha = 0.28 / i;
-          S.drawFig(ctx, { figure: 'rider', held: 'none' }, x, fy + 7 * i, 38, 'gallop', ms - i * 38);
+          S.drawRider(ctx, x, fy + 7 * i, ms - i * 38);
         }
         ctx.globalAlpha = 1;
-        S.drawFig(ctx, { figure: 'rider', held: 'none' }, x, fy, 38, 'gallop', ms);
+        S.drawRider(ctx, x, fy, ms);
         S.text(ctx, String(n), x + 20, fy - 8, 12, '#fff7dc');
       } });
     });
@@ -773,8 +759,7 @@ LF.choreo = (function () {
       tr.nums.push({ t0: t0 + 150, n: Math.max(0, ev.nAfter) });
       if (ev.killed) {
         tr.killed = true;
-        if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: t0 + 160, dur: 600 });
-        else casualties(tr, tgt.n, 0, t0 + 160, { gap: 30 });
+        casualties(tr, tgt.n, 0, t0 + 160, { gap: 30 });
       } else casualties(tr, tgt.n, ev.nAfter, t0 + 170, { gap: 30 });
     }
     B.endAt(t0 + 640);
@@ -803,8 +788,7 @@ LF.choreo = (function () {
       tr.nums.push({ t0: land + 80, n: Math.max(0, ev.nAfter) });
       if (ev.killed) {
         tr.killed = true;
-        if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: land + 100, dur: 600 });
-        else casualties(tr, tgt.n, 0, land + 100, { gap: 30 });
+        casualties(tr, tgt.n, 0, land + 100, { gap: 30 });
       } else casualties(tr, tgt.n, ev.nAfter, land + 100, { gap: 30 });
     }
     B.endAt(land + 520);

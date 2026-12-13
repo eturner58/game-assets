@@ -387,6 +387,7 @@ LF.chooseTelegraph = function (state) {
   kind = LF.slotKind(cfg, T, state.telegraphCount, state.freeCount + 1);
   if (LF.isFreeKind(cfg, kind)) state.freeCount += 1;
   n = Math.ceil(LF.ENEMIES[kind].strengthMult * grunt);
+  if (cfg.answered && LF.THREAT_WEAKNESS[kind]) n = Math.max(1, Math.ceil(n * (cfg.answered.indexOf(kind) >= 0 ? LF.POWER.answerCut : LF.POWER.answerUp)));
   if (cfg.firstHalf && state.telegraphCount === 1) n = Math.max(1, Math.ceil(n / 2));
   state.telegraphs.push({ col: free[j], n: n, kind: kind, throws: cfg.throw && LF.ENEMIES[kind].faction === 'bone' && T >= cfg.throw.from && state.telegraphCount % cfg.throw.every === 0 ? cfg.throw.count : 0 });
 };
@@ -759,8 +760,8 @@ LF.resolveLanes = function (state, events) {
       } else if (r === 0) {
         L[c][0] = null;
         if (cfg.type === 'gate') {
-          events.push({ type: 'gateHit', col: c, dmg: u.n + u.S + cfg.gateBonus });
-          LF.damageGate(state, u.n + u.S + cfg.gateBonus);
+          events.push({ type: 'gateHit', col: c, dmg: u.n + u.S + (u.L || 0) + cfg.gateBonus });
+          LF.damageGate(state, u.n + u.S + (u.L || 0) + cfg.gateBonus);
         } else {
           events.push({ type: 'leave', col: c, row: 0 });
         }

@@ -482,16 +482,14 @@ LF.ui = {};
 
   function drawTelegraphs(tels, beat) {
     tels.forEach(function (t) {
-      var x0 = t.col * CW, art = A.enemyOf(t.kind), imp = LF.ENEMIES[t.kind] && LF.ENEMIES[t.kind].faction === 'imp';
+      var x0 = t.col * CW, imp = LF.ENEMIES[t.kind] && LF.ENEMIES[t.kind].faction === 'imp';
       if (beat && beat.hideTel[t.col]) return;
       ctx.fillStyle = imp ? 'rgba(120,24,24,0.78)' : 'rgba(40,28,18,0.6)';
       ctx.beginPath();
       ctx.roundRect(x0 + 3, LANE_TOP - 28, CW - 6, 24, 6);
       ctx.fill();
-      A.draw(ctx, 'icons/' + art.icon, x0 + 5, LANE_TOP - 27, 22, 22, '#c23b3b');
+      if (!A.drawEnemyFit(ctx, t.kind, t.throws, x0 + 5, LANE_TOP - 27, 26, 22)) A.draw(ctx, 'icons/goblin-skull', x0 + 5, LANE_TOP - 27, 22, 22, '#c23b3b');
       if (imp) A.draw(ctx, 'icons/horns', x0 + CW - 14, LANE_TOP - 31, 12, 12, '#d9443a');
-      if (art.wings) S.text(ctx, '^ ^', x0 + 16, LANE_TOP - 28, 8, '#ffb0a0');
-      if (t.throws) A.draw(ctx, 'tiles/rubble-t1', x0 + 4, LANE_TOP - 16, 12, 12, '#a89b86');
       S.text(ctx, String(t.n), x0 + 44, LANE_TOP - 11, 13, '#fff7dc');
     });
   }
@@ -685,6 +683,5 @@ LF.ui = {};
 
   window.addEventListener('resize', resize);
   resize();
-  A.whenReady(function () { S.partsGood = A.partsOk(); });
   requestAnimationFrame(tick);
 })();

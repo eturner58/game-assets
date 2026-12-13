@@ -58,7 +58,7 @@ LF.POWER = {
   crossguard: 6, shieldWall: 6, pike: 6, volley: 5,
   phalanx: 4, phalanxPer: 2, bulwark: 4, warband: 3, quiver: 2, trample: 2, bannerBonus: 3,
   stakeCap: 6, rockCap: 6, formCap: 9, masonCap: 3, mason: 3, retort: 4, thrust: 2,
-  stakeDiv: 5, startKillCap: 1, sharpKill: 2, palisadeKill: 3, stoneHold: 2, brickHold: 3, advCap: 12, raidBonus: 2, raidGrace: 1, rubbleCap: 6, throwEvery: 3,
+  answerCut: 0.55, answerUp: 1.4, stakeDiv: 5, startKillCap: 1, sharpKill: 2, palisadeKill: 3, stoneHold: 2, brickHold: 3, advCap: 12, raidBonus: 2, raidGrace: 1, rubbleCap: 6, throwEvery: 3,
   mWallSoak: 3, mWallSpear: 5, mHordeStrike: 3, mHordeBonus: 2, mSquad: 8, mCavDmg: 8, mCavPass: 4, mBow: 1.5, mFortKill: 2, mFortHold: 1, mFortCap: 3, mHero: 2, mHeroHp: 8,
   heroHp: 10, heroHeal: 3, heroCap: 16, heroStrike: 5, legendHp: 6, legendStrike: 8, heroArrive: 14,
   echoDiv: 3
@@ -107,13 +107,13 @@ LF.MAP = {
     { enemyBase: 10, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 6, bruteEvery: 3, archerFrom: 6, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 7, shieldEvery: 3, gateHp: 80, turns: 16 },
     { enemyBase: 12, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 5, bruteEvery: 3, archerFrom: 5, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 6, shieldEvery: 3, gateHp: 93, turns: 16 },
     { enemyBase: 14, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 5, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, gateHp: 109, turns: 18 },
-    { enemyBase: 16, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 4, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, gateHp: 118, turns: 18 },
-    { enemyBase: 19, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 4, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, gateHp: 131, turns: 20 },
-    { enemyBase: 20, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, gateHp: 144, turns: 20 },
-    { enemyBase: 21, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 3, shieldEvery: 3, gateHp: 150, turns: 20 }
+    { enemyBase: 16, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 4, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, gateHp: 111, turns: 18 },
+    { enemyBase: 19, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 4, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, gateHp: 118, turns: 20 },
+    { enemyBase: 20, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, gateHp: 128, turns: 20 },
+    { enemyBase: 21, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 3, shieldEvery: 3, gateHp: 132, turns: 20 }
   ],
   elite: { enemyBase: 1, bruteSooner: 1, archerSooner: 1, archerFirst: 7, archerFirstEvery: 4, gateMult: 1.2, turns: 2 },
-  boss: { type: 'gate', gateHp: 204, enemyBase: 24, enemyGrowth: 4, spawnEvery: 1, bruteFrom: 2, bruteEvery: 2, archerFrom: 3, archerEvery: 3 },
+  boss: { type: 'gate', gateHp: 180, enemyBase: 24, enemyGrowth: 4, spawnEvery: 1, bruteFrom: 2, bruteEvery: 2, archerFrom: 3, archerEvery: 3 },
   campMend: 2, throwElite: 0.5
 };
 

@@ -114,9 +114,10 @@
     });
     return found;
   }
+  /* a round mark showing the enemy's sprite (the head for the two giants); kind 'rubble' is the rubble thrower */
   function enemyMark(kind, cls) {
-    var m = el('span', 'emark ' + (cls || '') + (IMP_KINDS[kind] ? ' imp' : ''));
-    m.appendChild(icon(A.enemyOf(kind).icon));
+    var m = el('span', 'emark ' + (cls || '') + (IMP_KINDS[kind] ? ' imp' : '') + (kind === 'brute' || kind === 'demon' ? ' head' : ''));
+    m.style.backgroundImage = 'url(' + A.src(A.enemyIdleName(kind)) + ')';
     return m;
   }
 
@@ -380,7 +381,7 @@
 
   function showMap() {
     var M = LF.MAP, reach = {}, trail = {}, height = MAP_PAD + M.steps * ROW_H - (ROW_H - STOP_H) + 70, openNode = null, dist = mapDistances();
-    var openTops = [], view;
+    var openTops = [], view, shown = [];
     LF.nextStops(RUN).forEach(function (s) { reach[s.id] = true; });
     RUN.trail.forEach(function (id) { trail[id] = true; });
     function look(stop) {
@@ -423,13 +424,13 @@
         if (!dark) b.appendChild(icon(stopIcon(stop)));
         b.style.top = stopTop(stop) + 'px';
         b.style.left = stopCentre(stop) + '%';
-        if (!dark) stopMarks(box, stop);
+        if (!dark) { shown.push(stop); holdToInspect(b, stop); }
         if (reach[stop.id]) {
-          b.addEventListener('click', function () { pickStop(stop.id); });
+          b.addEventListener('click', function () { if (b.dataset.held) { delete b.dataset.held; return; } pickStop(stop.id); });
           if (!openNode) openNode = b;
           openTops.push(stopTop(stop));
         } else {
-          b.disabled = true;
+          b.setAttribute('aria-disabled', 'true');
         }
         box.appendChild(b);
       });
@@ -459,6 +460,7 @@
     view = el('div', 'mapview');
     view.appendChild(box);
     showCard([bar, view], 'map-card');
+    placeMarks(box, shown, box.clientWidth || MAP_W, reach);
     var maxTop = height - view.clientHeight, focus = openTops.length ? openTops.reduce(function (a, v) { return a + v; }, 0) / openTops.length : height;
     var target = Math.max(0, Math.min(maxTop, focus + STOP_H / 2 - view.clientHeight * 0.62));
     if (!RUN.pos && !RUN.mapGlided && !auto) {
@@ -470,40 +472,138 @@
     }
   }
 
-  /* what a visible stop tells you before you go: faction (skull or horns), its heaviest threats, and what winning gives */
+  /* what a visible stop tells you before you go: faction mark (skull or horns) upper left, reward badge upper right, and its two heaviest
+     threats as sprite faces. Each mark sits on a ring round the stop at the free angle nearest where it belongs: clear of the lines
+     leaving the stop, the other stops and the other marks. */
   var THREAT_ORDER = ['demon', 'flyer', 'runner', 'brute', 'shieldgob', 'archer', 'imp', 'rubble'];
-  function stopMarks(box, stop) {
-    var left = stopCentre(stop) + '%', top = stopTop(stop), bar, kinds, fac, rw;
-    fac = el('span', 'sfaction');
+  var MARK = 28;
+  function stopRadius(stop, reach) { return stop.type === 'boss' ? 31 : (reach[stop.id] ? 29 : 26); }
+
+  function stopThreats(stop) {
+    if (!stop.threat) return [];
+    return THREAT_ORDER.filter(function (k) { return stop.threat[k] > 0; }).sort(function (a, b) { return stop.threat[b] - stop.threat[a]; }).slice(0, 2);
+  }
+
+  function factionMark(stop) {
+    var fac = el('span', 'sfaction fc-' + stop.faction);
     if (stop.faction === 'bone' || stop.faction === 'mixed') fac.appendChild(icon('goblin-skull'));
     if (stop.faction === 'imp' || stop.faction === 'mixed') fac.appendChild(img('icons/horns'));
-    fac.style.left = left;
-    fac.style.top = (top - 7) + 'px';
-    fac.style.marginLeft = (stop.type === 'boss' ? -48 : -42) + 'px';
-    box.appendChild(fac);
-    if (stop.reward) {
-      rw = el('span', 'sreward ' + stop.reward);
-      rw.appendChild(img(A.REWARD_ICON[stop.reward]));
-      rw.style.left = left;
-      rw.style.top = (top - 7) + 'px';
-      rw.style.marginLeft = (stop.type === 'boss' ? 26 : 20) + 'px';
-      box.appendChild(rw);
+    return fac;
+  }
+
+  function placeMarks(box, stops, W, reach) {
+    var ctr = {}, placed = [], all = [];
+    RUN.map.steps.forEach(function (row) {
+      row.forEach(function (st) { ctr[st.id] = { x: stopCentre(st) * W / 100, y: stopTop(st) + STOP_H / 2, r: stopRadius(st, reach) }; all.push(st); });
+    });
+    function rays(st) {
+      var c = ctr[st.id], out = [];
+      all.forEach(function (o) {
+        var linked = st.next.indexOf(o.id) >= 0 || o.next.indexOf(st.id) >= 0, dx, dy, d;
+        if (!linked) return;
+        dx = ctr[o.id].x - c.x; dy = ctr[o.id].y - c.y; d = Math.sqrt(dx * dx + dy * dy);
+        out.push({ x: dx / d, y: dy / d, len: d });
+      });
+      return out;
     }
-    if (stop.threat) {
-      kinds = THREAT_ORDER.filter(function (k) { return stop.threat[k] > 0; }).sort(function (a, b) { return stop.threat[b] - stop.threat[a]; }).slice(0, 3);
-      if (kinds.length) {
-        bar = el('div', 'sthreat');
-        bar.style.left = left;
-        bar.style.top = (top + (stop.type === 'boss' ? 64 : 54)) + 'px';
-        kinds.forEach(function (k) {
-          var t = k === 'rubble' ? el('span', 'tmark rub') : enemyMark(k, 'tmark'), i;
-          if (k === 'rubble') t.appendChild(img(A.tileArt('rubble', RUN)));
-          for (i = 0; i < stop.threat[k]; i++) t.appendChild(el('u'));
-          bar.appendChild(t);
-        });
-        box.appendChild(bar);
+    function clear(st, px, py, m, rs) {
+      var c = ctr[st.id], best = 1e9, ok = true;
+      if (px - m < 2 || px + m > W - 2 || py - m < MAP_PAD - 4) return -1;
+      rs.forEach(function (r) {
+        var vx = px - c.x, vy = py - c.y, t = vx * r.x + vy * r.y, d;
+        t = Math.max(0, Math.min(r.len, t));
+        d = Math.sqrt((vx - r.x * t) * (vx - r.x * t) + (vy - r.y * t) * (vy - r.y * t)) - m;
+        best = Math.min(best, d);
+      });
+      all.forEach(function (o) {
+        var q = ctr[o.id], d;
+        if (o.id === st.id) return;
+        d = Math.sqrt((px - q.x) * (px - q.x) + (py - q.y) * (py - q.y)) - q.r - m;
+        best = Math.min(best, d);
+      });
+      placed.forEach(function (q) {
+        var d = Math.sqrt((px - q.x) * (px - q.x) + (py - q.y) * (py - q.y)) - q.m - m;
+        best = Math.min(best, d);
+      });
+      return ok ? best : -1;
+    }
+    /* pref: angle in degrees on screen (0 right, 90 down, 225 upper left); returns { x, y } */
+    function spot(st, pref, m, rs) {
+      var c = ctr[st.id], best = null, bestScore = -1e9, off, side, a, rr, px, py, cl, score, ringMin = c.r + m + 2;
+      for (off = 0; off <= 150; off += 5) {
+        for (side = -1; side <= 1; side += 2) {
+          if (off === 0 && side === 1) continue;
+          a = (pref + side * off) * Math.PI / 180;
+          for (rr = ringMin; rr <= ringMin + 8; rr += 4) {
+            px = c.x + Math.cos(a) * rr;
+            py = c.y + Math.sin(a) * rr;
+            cl = clear(st, px, py, m, rs);
+            score = Math.min(cl, 4) * 10 - off * 0.05 - (rr - ringMin) * 0.2;
+            if (cl >= 2 && best === null) return { x: px, y: py };
+            if (score > bestScore) { bestScore = score; best = { x: px, y: py }; }
+          }
+        }
       }
+      return best;
     }
+    function put(node, st, pref, m, rs, mark) {
+      var pt = spot(st, pref, m, rs);
+      placed.push({ x: pt.x, y: pt.y, m: m });
+      node.style.left = pt.x + 'px';
+      node.style.top = pt.y + 'px';
+      box.appendChild(node);
+      return pt;
+    }
+    stops.forEach(function (st) {
+      var rs = rays(st), fm = factionMark(st), m = st.faction === 'mixed' ? 17 : 14, rw, th;
+      put(fm, st, 225, m, rs);
+      if (st.reward) {
+        rw = el('span', 'sreward rw-' + st.reward);
+        rw.appendChild(img(A.REWARD_ICON[st.reward]));
+        put(rw, st, 315, 14, rs);
+      }
+      stopThreats(st).forEach(function (k, i) {
+        th = enemyMark(k, 'tmark');
+        put(th, st, i === 0 ? 170 : 125, 14, rs);
+      });
+    });
+  }
+
+  /* press and hold a stop: a small panel names its enemy kinds with their sprites, until the finger lifts */
+  function holdToInspect(b, stop) {
+    var timer = null, tip = null;
+    function hide() {
+      clearTimeout(timer);
+      if (tip) { tip.remove(); tip = null; }
+    }
+    function show() {
+      var kinds = [], list;
+      if (stop.faction === 'bone' || stop.faction === 'mixed') kinds.push('grunt');
+      if (stop.faction === 'imp') kinds.push('imp');
+      stopThreatsAll(stop).forEach(function (k) { if (kinds.indexOf(k) < 0) kinds.push(k); });
+      tip = el('div', 'inspect');
+      tip.id = 'stop-inspect';
+      tip.appendChild(el('b', '', ({ bone: 'Bone', imp: 'Imp', mixed: 'Bone and imp' })[stop.faction] || 'Enemies'));
+      kinds.forEach(function (k) {
+        var row = el('div', 'irow'), n = stop.threat ? stop.threat[k] : 0, i, dots = el('span', 'dots');
+        row.appendChild(enemyMark(k, 'tmark'));
+        row.appendChild(el('span', 'nm', k === 'rubble' ? 'Rubble thrower' : (LF.ENEMIES[k] ? LF.ENEMIES[k].label : k)));
+        for (i = 0; i < n; i++) dots.appendChild(el('u'));
+        row.appendChild(dots);
+        tip.appendChild(row);
+      });
+      panel.appendChild(tip);
+    }
+    b.addEventListener('pointerdown', function () {
+      hide();
+      timer = setTimeout(function () { b.dataset.held = '1'; show(); }, 420);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, hide); });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  function stopThreatsAll(stop) {
+    if (!stop.threat) return [];
+    return THREAT_ORDER.filter(function (k) { return stop.threat[k] > 0; }).sort(function (a, b) { return stop.threat[b] - stop.threat[a]; });
   }
 
   function pickStop(id) {

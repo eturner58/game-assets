@@ -131,48 +131,121 @@ LF.art = (function () {
     tower: { icon: 'boss-siege-tower' }
   };
 
-  /* enemy kind -> how it is drawn. crowd: n goblins holding one of `helds`; sheet: one filmed figure. */
-  A.ENEMY = {
-    grunt: { icon: 'unit-grunt', helds: ['gsword', 'gclub'] },
-    shieldgob: { icon: 'unit-shielded', helds: ['gshield'] },
-    archer: { icon: 'unit-archer', helds: ['gbow'], hood: true },
-    shielded: { icon: 'unit-shielded', helds: ['gshield', 'gsword'] },
-    runner: { icon: 'unit-runner', helds: ['gsword'], lean: true },
-    brute: { icon: 'unit-brute', helds: ['gclub'], big: 2.2, max: 1 },
-    imp: { icon: 'unit-grunt', helds: ['gclub', 'gsword'] },
-    flyer: { icon: 'unit-runner', helds: ['gsword'], wings: true },
-    demon: { icon: 'unit-brute', helds: ['gclub'], big: 2.2, max: 1 }
+  /* ---------- sprites: one picture per pose, drawn at body height / 192 so a weapon taller than the body keeps its size ---------- */
+  var BODY = 192;
+  A.BODY = BODY;
+  A.ENEMY_SPRITES = {};
+  A.SOLDIER_SPRITES = {};
+  A.BASE_SPRITES = {};
+  A.SHADOW = null;
+
+  function poseOf(dir, file, size, anchor) {
+    var im = new Image();
+    im.src = BASE + dir + file;
+    return { im: im, w: size[0], h: size[1], ax: anchor[0], ay: anchor[1] };
+  }
+  function figSet(dir, def) {
+    var set = { faction: def.faction || null, poses: {}, files: def.files };
+    Object.keys(def.files).forEach(function (pose) { set.poses[pose] = poseOf(dir, def.files[pose], def.size[pose], def.foot_anchor[pose]); });
+    return set;
+  }
+  A.ready1 = function (p) { return !!(p && p.im.complete && p.im.naturalWidth > 0); };
+
+  /* the art kind of an enemy: the rubble thrower has its own figure; a kind with no sprite uses its faction's plain one */
+  A.enemyArtKind = function (kind, throws) {
+    var f;
+    if (throws) return 'rubbler';
+    if (kind === 'rubble') return 'rubbler';
+    if (A.ENEMY_SPRITES[kind]) return kind;
+    f = LF.ENEMIES[kind] && LF.ENEMIES[kind].faction;
+    return f === 'imp' ? 'imp' : 'grunt';
+  };
+  A.enemySprite = function (obj) {
+    var s = A.ENEMY_SPRITES[A.enemyArtKind(obj.kind, obj.throws)];
+    return s && A.ready1(s.poses.idle) ? s : null;
+  };
+  /* png name (no extension) of an enemy's idle picture, for img elements */
+  A.enemyIdleName = function (kind, throws) {
+    var s = A.ENEMY_SPRITES[A.enemyArtKind(kind, throws)];
+    return s ? 'enemies/' + s.files.idle.replace(/\.png$/, '') : 'icons/goblin-skull';
   };
 
-  /* sprite path for enemies: assets/enemies/index.json lists { faction: { kind: { size } } }; a kind listed there with
-     <faction>/<kind>-idle.png (and -attack.png, -hit.png) is drawn as one sprite; any other kind keeps its figures */
-  A.ENEMY_SPRITES = {};
-  A.spriteOf = function (kind) {
-    var e = A.ENEMY_SPRITES[kind];
-    return e && e.idle && e.idle.complete && e.idle.naturalWidth > 0 ? e : null;
+  /* the soldier variant a squad figure shows: weapon form and shield. slot H is a shield with no weapon, P an unarmed soldier */
+  A.soldierVariant = function (slot, shield, cfg) {
+    var m = (cfg && cfg.melee) || 'stick', r = (cfg && cfg.ranged) || 'rock', v;
+    if (slot === 'H') return 'shield';
+    if (slot === 'P') return 'bare';
+    if (slot === 'L') v = 'spear';
+    else if (slot === 'B') return r === 'bow' ? 'bow' : 'sling';
+    else v = m === 'sword' ? 'sword' : (m === 'club' ? 'club' : 'bare');
+    if (!shield) return v;
+    return v === 'bare' ? 'shield' : v + '-shield';
   };
-  A.loadEnemySprites = function (done) {
-    var finished = false;
-    function end() { if (!finished) { finished = true; done(); } }
-    try {
-      fetch(BASE + 'enemies/index.json').then(function (r) { return r.json(); }).then(function (m) {
-        Object.keys(m || {}).forEach(function (faction) {
-          Object.keys(m[faction] || {}).forEach(function (kind) {
-            var e = { faction: faction, size: m[faction][kind].size || 40 }, k;
-            ['idle', 'attack', 'hit'].forEach(function (pose) {
-              var im = new Image();
-              im.src = BASE + 'enemies/' + faction + '/' + kind + '-' + pose + '.png';
-              e[pose] = im;
-            });
-            A.ENEMY_SPRITES[kind] = e;
-          });
-        });
-        end();
-      }).catch(end);
-    } catch (e) { end(); }
+
+  function loadSprites(done) {
+    var left = 1, finished = false;
+    function one() { if (--left === 0 && !finished) { finished = true; done(); } }
+    function track(im) { left++; im.onload = one; im.onerror = one; }
+    function index(dir, each) {
+      left++;
+      fetch(BASE + dir + 'index.json').then(function (r) { return r.json(); }).then(function (m) { each(m); one(); }).catch(one);
+    }
+    index('enemies/', function (m) {
+      Object.keys(m).forEach(function (kind) {
+        var set = figSet('enemies/', m[kind]);
+        Object.keys(set.poses).forEach(function (p) { track(set.poses[p].im); });
+        A.ENEMY_SPRITES[kind] = set;
+      });
+      A.SHADOW = new Image();
+      track(A.SHADOW);
+      A.SHADOW.src = BASE + 'enemies/shadow.png';
+    });
+    index('soldiers/', function (m) {
+      Object.keys(m).forEach(function (kind) {
+        var set = figSet('soldiers/', m[kind]);
+        Object.keys(set.poses).forEach(function (p) { track(set.poses[p].im); });
+        A.SOLDIER_SPRITES[kind] = set;
+      });
+    });
+    index('base/', function (m) {
+      Object.keys(m).forEach(function (key) {
+        var d = m[key], p = poseOf('base/', d.file, d.size, d.foot_anchor);
+        track(p.im);
+        A.BASE_SPRITES[key] = p;
+      });
+    });
+    one();
+  }
+
+  /* draw one pose with its feet at (x, y). The files already hold each figure's relative size (a hero is 1.6 bodies tall, a giant 2.2),
+     so one scale of body / 192 fits them all. Returns false when the picture is not loaded */
+  A.drawPose = function (ctx, p, x, y, body, sx, sy) {
+    var k = body / BODY;
+    if (!A.ready1(p)) return false;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sx || 1, sy || 1);
+    ctx.drawImage(p.im, -p.ax * k, -p.ay * k, p.w * k, p.h * k);
+    ctx.restore();
+    return true;
   };
-  A.ENEMY_FALLBACK = { icon: 'goblin-skull', helds: ['gsword'] };
-  A.enemyOf = function (kind) { return A.ENEMY[kind] || A.ENEMY_FALLBACK; };
+  /* an enemy's idle picture fitted into a w by h box at (x, y), for small marks */
+  A.drawEnemyFit = function (ctx, kind, throws, x, y, w, h) {
+    var set = A.ENEMY_SPRITES[A.enemyArtKind(kind, throws)], p = set && set.poses.idle, k;
+    if (!A.ready1(p)) return false;
+    k = Math.min(w / p.w, h / p.h);
+    ctx.drawImage(p.im, x + (w - p.w * k) / 2, y + (h - p.h * k), p.w * k, p.h * k);
+    return true;
+  };
+  A.drawShadow = function (ctx, x, y, w, alpha) {
+    var im = A.SHADOW, h;
+    if (!im || !im.complete || im.naturalWidth <= 0) return;
+    h = w * im.naturalHeight / im.naturalWidth;
+    ctx.save();
+    ctx.globalAlpha *= alpha === undefined ? 0.6 : alpha;
+    ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
+    ctx.restore();
+  };
 
   /* figure held names for the squad's weapon slots; S and B follow the run's current forms */
   A.heldFor = function (slot, cfg) {
@@ -309,8 +382,7 @@ LF.art = (function () {
     names.push('tiles/rubble', 'tiles/stakes-t2', 'tiles/wall-t2', 'tiles/bricks-t3', 'icons/horns', 'parts/palisade');
     var icons = ['stick', 'club', 'sword', 'rock', 'sling', 'bow', 'spear', 'shield', 'soldier', 'horse', 'heart', 'campfire',
       'goblin-skull', 'gate', 'trophy', 'stop-battle', 'stop-hold', 'stop-elite', 'stop-camp', 'stop-boss', 'boss-ogre',
-      'boss-goblin-king', 'boss-siege-tower', 'card-plus', 'card-minus', 'card-fork', 'card-lock', 'unit-grunt', 'unit-archer',
-      'unit-brute', 'unit-runner', 'unit-shielded', 'hero-helmet'];
+      'boss-goblin-king', 'boss-siege-tower', 'card-plus', 'card-minus', 'card-fork', 'card-lock', 'hero-helmet'];
     for (k in A.RELIC_ICON) if (A.RELIC_ICON[k].indexOf('/') < 0) icons.push(A.RELIC_ICON[k]);
     icons.forEach(function (n) { if (names.indexOf('icons/' + n) < 0) names.push('icons/' + n); });
     return names;
@@ -344,7 +416,7 @@ LF.art = (function () {
       im.onerror = one;
     });
     LF.puppets.load(BASE, one);
-    A.loadEnemySprites(one);
+    loadSprites(one);
     setTimeout(finish, 10000);
     if (done) A.whenReady(done);
   };
@@ -355,13 +427,6 @@ LF.art = (function () {
   };
 
   A.ready = function () { return loaded; };
-
-  /* true when every puppet part decoded; if not, figures fall back to plain shapes */
-  A.partsOk = function () {
-    var p = LF.puppets.parts, k;
-    for (k in p) if (!(p[k].complete && p[k].naturalWidth > 0)) return false;
-    return true;
-  };
 
   return A;
 })();

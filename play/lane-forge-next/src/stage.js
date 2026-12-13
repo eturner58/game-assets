@@ -1,15 +1,16 @@
 /* LF.stage - geometry, figures and effects for the lane battlefield.
-   Drawing only; no game rules. Figures come from LF.puppets, filmed characters from its sheets. */
+   Drawing only; no game rules. Figures are single sprites (LF.art sprite sets) animated in code; effects come from LF.puppets. */
 LF.stage = (function () {
   var S = {};
   var PP = LF.puppets;
+  var A = LF.art;
   var CW = 60, LANE_TOP = 50, LANE_H = (264 - 50) / 6, ENT_Y = 264, ENT_H = 28;
-  var MAXFIG = 3, H_SOLDIER = 34, H_GOBLIN = 30, INK = '#3b2f22';
+  var MAXFIG = 3, H_SOLDIER = 31, INK = '#3b2f22';
   S.CW = CW; S.LANE_TOP = LANE_TOP; S.LANE_H = LANE_H; S.ENT_Y = ENT_Y; S.ENT_H = ENT_H; S.INK = INK;
   S.MAXFIG = MAXFIG;
+  S.H_SOLDIER = H_SOLDIER;
   S.GRID_Y = 292; S.CH = 58;
   S.cfg = null;
-  S.partsGood = false;
 
   S.rowY = function (row) { return LANE_TOP + row * LANE_H; };
   S.clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
@@ -36,160 +37,112 @@ LF.stage = (function () {
     ctx.fill();
   };
 
-  /* ---------- figures ---------- */
-  var spec = { figure: 'soldier', held: 'none', extra: null, anim: 'idle', t: 0, flip: false };
-  var infoCache = {};
+  /* ---------- animation: a beat names an action, the sprite shows a pose and code moves it ---------- */
+  var ANIM = { strike: { dur: 360 }, bash: { dur: 400 }, thrust: { dur: 360 }, shoot: { dur: 420 }, flinch: { dur: 260 }, brace: { dur: 300, hold: true }, fall: { dur: 320 }, knock: { dur: 380 } };
+  var ATTACK = { strike: 1, bash: 1, thrust: 1, shoot: 1 };
+  var HURT = { flinch: 1, knock: 1 };
 
-  function animT(f, anim, ms) {
-    var key = f.figure + '|' + f.held + '|' + anim, inf = infoCache[key];
-    if (!inf) {
-      spec.figure = f.figure; spec.held = f.held; spec.extra = null; spec.anim = anim;
-      try { inf = PP.info(spec); } catch (e) { inf = { dur: 400, loop: true, hold: false }; }
-      infoCache[key] = inf;
-    }
-    if (inf.loop) return { t: ms, dur: 0, hold: false, loop: true };
-    return { t: S.clamp(ms / inf.dur, 0, 1), dur: inf.dur, hold: inf.hold, loop: false };
+  function animT(anim, ms) {
+    var inf = ANIM[anim];
+    if (!inf) return { t: ms, dur: 0, hold: false, loop: true };
+    return { t: S.clamp(ms / inf.dur, 0, 1), dur: inf.dur, hold: !!inf.hold, loop: false };
   }
-  S.animInfo = function (f, anim) { return animT(f, anim, 0); };
 
-  function fallbackFig(ctx, f, x, y, h) {
-    var enemy = f.figure === 'goblin';
-    ctx.fillStyle = enemy ? '#7da83a' : '#3f6fb0';
-    ctx.fillRect(x - h * 0.17, y - h * 0.62, h * 0.34, h * 0.45);
+  /* one sprite figure with its feet at (x, y), h px of body. st: { anim, t, dead, dx, dy } from figState.
+     Pose by action (attack, hit); motion in code: idle bob, marching bob, recoil, squash on death. */
+  function drawFigure(ctx, set, st, x, y, h, o, now, seed) {
+    var P = set.poses, pose = P.idle, dx = st.dx || 0, dy = st.dy || 0, sx = 1, sy = 1;
+    if (st.dead) {
+      pose = P.hit || pose;
+      sy = 1 - 0.85 * st.t;
+      sx = 1 + 0.45 * st.t;
+    } else if (ATTACK[st.anim]) {
+      pose = P.attack || pose;
+      if (!st.dy) dy += (o.enemy ? 6 : -6) * Math.sin(st.t * Math.PI);
+    } else if (HURT[st.anim]) {
+      pose = P.hit || pose;
+      dx += Math.sin(st.t * Math.PI * 4) * 2.5 * (1 - st.t);
+      dy -= 2 * Math.sin(st.t * Math.PI);
+    } else if (st.anim === 'brace') {
+      sy = 0.96;
+    } else {
+      dy += Math.sin((now + seed) / 300) * 1.4;
+      if (o.moving) dy -= Math.abs(Math.sin(now / 110 + seed)) * 3;
+    }
+    if (!o.noShadow) A.drawShadow(ctx, x + dx, y - 1, h * 1.05, st.dead ? 0.6 * (1 - st.t) : 0.6);
+    return A.drawPose(ctx, pose, x + dx, y + dy, h, sx, sy);
+  }
+
+  /* a plain block stands in only while a sprite file has not loaded */
+  function blockFig(ctx, x, y, h, enemy) {
+    ctx.fillStyle = enemy ? '#b8b0a0' : '#3f6fb0';
+    ctx.fillRect(x - h * 0.17, y - h * 0.62, h * 0.34, h * 0.5);
     ctx.beginPath();
     ctx.arc(x, y - h * 0.75, h * 0.16, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  /* imp-faction figures are the same cut-paper goblins tinted red: drawn into a small canvas, then washed with red */
-  var tintCv = null;
-  function drawTinted(ctx, x, y, h) {
-    var ps = PP.pixelScale || 1, cw = 110, ch = 120, ox = 55, oy = 100, w = Math.ceil(cw * ps), hh = Math.ceil(ch * ps), t2;
-    if (!tintCv) tintCv = document.createElement('canvas');
-    if (tintCv.width !== w || tintCv.height !== hh) { tintCv.width = w; tintCv.height = hh; }
-    t2 = tintCv.getContext('2d');
-    t2.setTransform(1, 0, 0, 1, 0, 0);
-    t2.clearRect(0, 0, w, hh);
-    t2.globalCompositeOperation = 'source-over';
-    t2.setTransform(ps, 0, 0, ps, 0, 0);
-    PP.draw(t2, spec, ox, oy, h);
-    t2.setTransform(1, 0, 0, 1, 0, 0);
-    t2.globalCompositeOperation = 'source-atop';
-    t2.fillStyle = 'rgba(214,48,48,0.5)';
-    t2.fillRect(0, 0, w, hh);
-    t2.globalCompositeOperation = 'source-over';
-    ctx.drawImage(tintCv, x - ox, y - oy, cw, ch);
-  }
-
-  /* a flyer's wings: two paper fans behind the figure, flapping */
-  function drawWings(ctx, x, y, h) {
-    var flap = Math.sin(performance.now() / 90) * 0.35, side;
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = INK;
-    ctx.fillStyle = '#8f2a2a';
-    for (side = -1; side <= 1; side += 2) {
-      ctx.beginPath();
-      ctx.moveTo(x + side * 3, y - h * 0.6);
-      ctx.lineTo(x + side * h * 0.95, y - h * (1.0 + flap));
-      ctx.lineTo(x + side * h * 0.85, y - h * (0.55 + flap * 0.4));
-      ctx.lineTo(x + side * h * 0.45, y - h * (0.5 - flap * 0.2));
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  S.drawFig = function (ctx, f, x, y, h, anim, t) {
-    var lean = f.lean && anim === 'walk';
-    if (f.wings) drawWings(ctx, x, y, h);
-    if (lean) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(-0.12);
-      ctx.translate(-x, -y);
-    }
-    if (S.partsGood && PP.ready) {
-      spec.figure = f.figure; spec.held = f.held; spec.extra = null; spec.hood = !!f.hood; spec.anim = anim; spec.t = t; spec.flip = false;
-      try {
-        if (f.tint) drawTinted(ctx, x, y, h); else PP.draw(ctx, spec, x, y, h);
-        if (lean) ctx.restore();
-        return;
-      } catch (e) { S.partsGood = false; }
-    }
-    fallbackFig(ctx, f, x, y, h);
-    if (lean) ctx.restore();
+  /* a rider on the charge: gallop frames alternate; (x, fy) is the feet */
+  S.drawRider = function (ctx, x, fy, ms, h) {
+    var set = A.SOLDIER_SPRITES.rider, pose;
+    if (!set) return;
+    pose = set.poses[Math.floor(ms / 110) % 2 ? 'gallop2' : 'gallop1'];
+    A.drawShadow(ctx, x, fy - 1, (h || H_SOLDIER) * 1.2, 0.5);
+    A.drawPose(ctx, pose, x, fy, h || H_SOLDIER, 1, 1);
   };
 
-  /* what the squad is made of, front first: shields, weapons, unarmed, spears, archers; at most 8 figures */
+  /* an idle soldier of a variant, feet at (x, y) */
+  S.drawSoldier = function (ctx, variant, x, y, h) {
+    var set = A.SOLDIER_SPRITES[variant];
+    if (set) A.drawPose(ctx, set.poses.idle, x, y, h, 1, 1);
+  };
+
+  /* ---------- what a squad shows ---------- */
+  /* what the squad is made of: a shield is carried by a weapon soldier (sword, club or bare hands first, then spear); shields beyond the
+     weapon soldiers are soldiers of their own. Counts are soldiers, hero left out. */
   function squadCounts(u) {
-    var H = u.H || 0, L = u.L || 0, S1 = u.S || 0, B = u.B || 0;
-    var plain = Math.max(0, u.n - H - L - S1 - B - ((u.G || 0) > 0 ? 1 : 0));
-    return [['H', H], ['S', S1], ['P', plain], ['L', L], ['B', B]];
+    var H = u.H || 0, L = u.L || 0, S1 = u.S || 0, B = u.B || 0, pS = Math.min(H, S1), pL = Math.min(H - pS, L), P = LF.plainOf(u);
+    return { SH: pS, LH: pL, S: S1 - pS, L: L - pL, H: H - pS - pL, B: B, P: Math.max(0, P) };
   }
 
-  /* at most MAXFIG figures. Each kind of kit gets a figure (biggest first); spare places go to the biggest kinds.
-     When there are more kinds than places, a shield shares a figure with a one-handed weapon (shield on the near arm,
-     weapon in the far hand); the bow is two-handed and never pairs. Unarmed soldiers are dropped before any kit. */
-  function pick(counts, total) {
-    var cnt = {}, kinds, out = [], left = MAXFIG, i, w, plain;
-    counts.forEach(function (c) { cnt[c[0]] = c[1]; });
+  /* At most MAXFIG figures for the squad's real kit: every kind that exists gets a figure (biggest first, unarmed last), and spare places go
+     to the kinds with the most soldiers left over. A figure is { slot, shield }; slot is the weapon (S melee, L spear, B ranged, H shield only, P bare). */
+  function pick(c) {
+    var out = [], groups = [], total = 0, used = 0, best;
+    [['S', true, c.SH], ['L', true, c.LH], ['H', false, c.H], ['S', false, c.S], ['L', false, c.L], ['B', false, c.B], ['P', false, c.P]].forEach(function (d) {
+      total += d[2];
+      if (d[2] > 0) groups.push({ slot: d[0], shield: d[1], w: d[2], f: 0, plain: d[0] === 'P' });
+    });
+    groups.sort(function (a, b) { return (a.plain ? 1 : 0) - (b.plain ? 1 : 0) || b.w - a.w; });
     if (total <= MAXFIG) {
-      counts.forEach(function (c) { for (i = 0; i < c[1]; i++) out.push({ slot: c[0], shield: false }); });
-      return out;
+      groups.forEach(function (g) { g.f = g.w; });
+    } else {
+      groups.slice(0, MAXFIG).forEach(function (g) { g.f = 1; used++; });
+      while (used < MAXFIG) {
+        best = null;
+        groups.forEach(function (g) {
+          if (g.f > 0 && g.w - g.f > 0 && (!best || g.w - g.f > best.w - best.f)) best = g;
+        });
+        if (!best) break;
+        best.f++;
+        used++;
+      }
     }
-    kinds = counts.filter(function (c) { return c[1] > 0 && c[0] !== 'P'; }).map(function (c) { return c[0]; });
-    plain = cnt.P > 0;
-    if (kinds.length + (plain ? 1 : 0) > MAXFIG && cnt.H > 0 && (cnt.S > 0 || cnt.L > 0)) {
-      w = (cnt.L || 0) > (cnt.S || 0) ? 'L' : 'S';
-      out.push({ slot: w, shield: true });
-      left--;
-      kinds = kinds.filter(function (k) { return k !== 'H' && k !== w; });
-      cnt[w] -= 1; cnt.H -= 1;
-      if (cnt[w] > 0) kinds.push(w);
-      if (cnt.H > 0) kinds.push('H');
-    }
-    kinds.sort(function (a, b) { return cnt[b] - cnt[a]; });
-    if (kinds.length < left && plain) kinds.push('P');
-    kinds.slice(0, left).forEach(function (k) { out.push({ slot: k, shield: false }); });
-    while (out.length < MAXFIG) {
-      w = null;
-      out.forEach(function (o) {
-        var used = out.filter(function (q) { return q.slot === o.slot && !q.shield; }).length, spare = cnt[o.slot] - used;
-        if (!o.shield && spare > 0 && (!w || spare > w.spare)) w = { slot: o.slot, spare: spare };
-      });
-      if (!w) break;
-      out.push({ slot: w.slot, shield: false });
-    }
+    groups.forEach(function (g) { var i; for (i = 0; i < g.f; i++) out.push({ slot: g.slot, shield: g.shield }); });
     return out;
   }
 
-  S.sheetOf = function (obj) {
-    if (obj.side === 'enemy') {
-      var a = LF.art.enemyOf(obj.kind);
-      return a.sheet ? { name: a.sheet, size: a.size || 66 } : null;
-    }
-    return null;
-  };
-
   S.shownCount = function (n) { return n <= 0 ? 0 : Math.min(n, MAXFIG); };
 
+  /* the figures a lane object shows: a squad up to MAXFIG, an enemy group one sprite (its length only sizes volleys and casualties) */
   S.figList = function (obj) {
-    var out = [], i, counts, art;
+    var out = [], i;
     if (obj.side === 'enemy') {
-      art = LF.art.enemyOf(obj.kind);
-      for (i = 0; i < Math.min(S.shownCount(obj.n), art.max || MAXFIG); i++) {
-        out.push({ figure: 'goblin', held: (art.helds || ['gsword'])[i % (art.helds || ['gsword']).length], slot: 'E', lean: !!art.lean, hood: !!art.hood,
-          tint: obj.tintRed || (LF.ENEMIES[obj.kind] && LF.ENEMIES[obj.kind].faction === 'imp'), wings: !!art.wings });
-      }
+      for (i = 0; i < S.shownCount(obj.n); i++) out.push({ slot: 'E' });
       return out;
     }
-    counts = squadCounts(obj);
-    pick(counts, obj.n).forEach(function (p) {
-      var held = p.slot === 'P' ? 'none' : LF.art.heldFor(p.slot, S.cfg);
-      out.push({ figure: 'soldier', held: p.shield ? held + '+shield' : held, slot: p.slot, shield: p.shield || p.slot === 'H' });
+    pick(squadCounts(obj)).forEach(function (p) {
+      out.push({ slot: p.slot, shield: p.shield || p.slot === 'H', variant: A.soldierVariant(p.slot, p.shield, S.cfg) });
     });
     out.sort(function (a, b) { return (b.shield ? 1 : 0) - (a.shield ? 1 : 0); });
     return out.slice(0, MAXFIG);
@@ -197,7 +150,7 @@ LF.stage = (function () {
 
   /* slot position inside a cell: x from the cell's left edge, y of the feet from its top */
   S.slot = function (i, cnt, enemy) {
-    var step = cnt <= 2 ? 20 : 18, w = (cnt - 1) * step;
+    var step = cnt <= 2 ? 19 : 16, w = (cnt - 1) * step;
     return { x: CW / 2 - w / 2 + i * step, y: cnt === 3 && i === 1 ? 27.5 : 30 };
   };
 
@@ -212,9 +165,9 @@ LF.stage = (function () {
         if (i >= d.from && i < d.to) {
           start = d.t0 + d.gap * (i - d.from);
           if (ms >= start) {
-            inf = animT(f, d.anim || 'fall', ms - start);
-            st.anim = d.anim || 'fall'; st.t = inf.t; st.dead = true;
-            if (inf.dur && ms - start >= inf.dur && !inf.hold) st.alpha = 0;
+            inf = animT('fall', ms - start);
+            st.anim = 'fall'; st.t = inf.t; st.dead = true;
+            if (ms - start >= inf.dur) st.alpha = 0;
             if (d.dx) st.dx = d.dx * S.easeOut((ms - start) / 380);
             died = true;
           }
@@ -227,7 +180,7 @@ LF.stage = (function () {
           if (p.who && !p.who(i, f)) continue;
           start = p.t0 + (p.gap || 0) * i;
           if (ms < start) continue;
-          inf = animT(f, p.anim, ms - start);
+          inf = animT(p.anim, ms - start);
           if (inf.loop || ms - start < inf.dur || inf.hold || p.keep) {
             st.anim = p.anim; st.t = inf.t;
             if (p.lunge && inf.dur) {
@@ -272,26 +225,20 @@ LF.stage = (function () {
     return v;
   }
 
-  /* the hero: a filmed figure, much larger than a soldier, on a gold paper disc; cx is the figure's centre, fy its feet */
+  /* the hero sprite, 1.6 soldier heights tall: cx is the figure's centre, fy its feet, size the old lane size (80 in a lane).
+     track.sheet marks attack and death beats. Returns the hero's hit points at this time. */
   S.drawHeroFig = function (ctx, obj, cx, fy, size, o, now, track, ms) {
-    var e = sheetRow(track, ms), row = 0, t = 0, bob = 0, alpha = o.alpha === undefined ? 1 : o.alpha, hp = hpAt(track, ms, obj.G);
-    if (e && e.mode === 'attack') { row = 1; t = S.clamp((ms - e.t0) / e.dur, 0, 0.999); }
+    var e = sheetRow(track, ms), alpha = o.alpha === undefined ? 1 : o.alpha, hp = hpAt(track, ms, obj.G), set = A.SOLDIER_SPRITES.hero, st, t, h = size * 0.68 / 1.6;
+    if (e && e.mode === 'attack') { t = S.clamp((ms - e.t0) / e.dur, 0, 0.999); st = { anim: t < 0.6 ? 'strike' : 'idle', t: t / 0.6, dx: 0, dy: 0 }; }
     else if (e && e.mode === 'death') {
-      row = 2; t = S.clamp((ms - e.t0) / e.dur, 0, 0.999);
+      t = S.clamp((ms - e.t0) / e.dur, 0, 1);
+      st = { anim: 'fall', t: S.clamp(t * 2, 0, 1), dead: true, dx: 0, dy: 0 };
       if (ms - e.t0 > e.dur) alpha *= S.clamp(1 - (ms - e.t0 - e.dur) / 160, 0, 1);
-    } else if (o.moving) { row = 0; t = (now % 600) / 600; }
-    else bob = Math.sin((now + cx) / 450) * 0.8;
-    if (alpha <= 0) return;
+    } else st = { anim: 'idle', t: 0, dx: 0, dy: 0 };
+    if (alpha <= 0) return hp;
     ctx.save();
     ctx.globalAlpha *= alpha;
-    ctx.fillStyle = '#f2b705';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(cx, fy - 1, size * 0.3, size * 0.075, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    try { PP.drawSheet(ctx, 'hero', row, t, cx, fy + bob + (o.dy || 0), size); } catch (err) { /* plain disc stays */ }
+    if (!set || !drawFigure(ctx, set, st, cx, fy + (o.dy || 0), h, o, now, cx)) blockFig(ctx, cx, fy, h * 1.6, false);
     ctx.restore();
     return hp;
   };
@@ -317,131 +264,107 @@ LF.stage = (function () {
     ctx.fillText(String(n), x, y + 3.7);
   };
 
-  function drawSheetObj(ctx, obj, sh, x, y, o, now) {
-    var track = o.track, ms = o.ms || 0, e = sheetRow(track, ms), row = 0, t = 0, bob = 0, alpha = o.alpha === undefined ? 1 : o.alpha;
-    var jitter = 0, n = numAt(track, ms, obj.n), frac, cx = x + CW / 2, fy = y + LANE_H - 3 + (o.dy || 0), k, s;
-    if (e && e.mode === 'attack') { row = 1; t = S.clamp((ms - e.t0) / e.dur, 0, 0.999); }
-    else if (e && e.mode === 'death') {
-      row = 2; t = S.clamp((ms - e.t0) / e.dur, 0, 0.999);
-      if (ms - e.t0 > e.dur) alpha *= S.clamp(1 - (ms - e.t0 - e.dur) / 160, 0, 1);
-    } else if (o.moving) { row = 0; t = (now % 600) / 600; }
-    else bob = Math.sin((now + x) / 450) * 0.8;
-    if (track) {
-      for (k = 0; k < track.plays.length; k++) {
-        s = track.plays[k];
-        if (s.anim === 'flinch' && ms >= s.t0 && ms < s.t0 + 240) jitter = Math.sin((ms - s.t0) / 240 * Math.PI * 4) * 2.5;
-      }
-    }
-    if (alpha <= 0) return;
-    ctx.save();
-    ctx.globalAlpha *= alpha * (obj.stun ? 0.7 : 1);
-    ctx.translate(o.dx || 0, 0);
-    if (o.flip) { ctx.translate(cx * 2 + jitter, 0); ctx.scale(-1, 1); }
-    try { PP.drawSheet(ctx, sh.name, row, t, cx + (o.flip ? 0 : jitter), fy + bob, sh.size * (o.s || 1)); } catch (err) { /* plain badge below */ }
-    ctx.restore();
-    if (o.noNumber) return;
-    frac = obj.max ? S.clamp(n / obj.max, 0, 1) : 1;
-    S.plate(ctx, x + CW - 25, y + LANE_H - 15, 24, 15, 0.8);
-    S.text(ctx, String(Math.max(0, n)), x + CW - 13, y + LANE_H - 3.5, 11, '#fff7dc');
-    ctx.fillStyle = '#4a3b2c';
-    ctx.fillRect(x + CW - 25, y + LANE_H + 1, 24, 4);
-    ctx.fillStyle = '#e0553a';
-    ctx.fillRect(x + CW - 25, y + LANE_H + 1, 24 * frac, 4);
-    if (obj.rest || obj.stun) S.text(ctx, 'zz', x + CW - 13, y + 8, 9, '#cfe8ff');
-  }
-
-  function art_big(obj) { return obj.side === 'enemy' ? (LF.art.enemyOf(obj.kind).big || 1) : 1; }
-
   /* draw one lane object (a squad or an enemy group) with its top-left corner at (x, y).
-     o: { s scale, alpha, moving, dx, dy, track, ms, flip } */
+     o: { s scale, alpha, moving, dx, dy, track, ms, noNumber, noHero, row, grounded } */
   S.drawGroup = function (ctx, obj, x, y, o, now) {
-    var spr;
     o = o || NO;
     if (obj.air && !o.grounded) { S.drawAir(ctx, obj, x, y, o, now); return; }
-    spr = obj.side === 'enemy' ? LF.art.spriteOf(obj.kind) : null;
-    if (spr) { drawSpriteObj(ctx, obj, spr, x, y, o, now); return; }
-    drawGroupBody(ctx, obj, x, y, o, now);
+    if (obj.side === 'enemy') drawEnemy(ctx, obj, x, y, o, now);
+    else drawSquad(ctx, obj, x, y, o, now);
   };
 
-  function drawGroupBody(ctx, obj, x, y, o, now) {
-    o = o || NO;
-    var sh = S.sheetOf(obj), figs, n, i, f, p, st, order = [], enemy = obj.side === 'enemy';
-    var sc = o.s || 1, track = o.track, ms = o.ms || 0, h, drawn = 0, big = art_big(obj), alpha = o.alpha === undefined ? 1 : o.alpha;
-    var cx0, cy0, deadTotal = 0, kk = 0, pos, q, label, hero = obj.side === 'player' && (obj.G || 0) > 0 && !o.noHero, hs = hero ? 0.85 : 1, hx = hero ? 9 * sc : 0, art = enemy ? LF.art.enemyOf(obj.kind) : null, hpNow;
+  function shifted(o, x, y) {
+    var track = o.track, ms = o.ms || 0, out = { x: x, y: y };
     if (track && track.shifts.length) {
       track.shifts.forEach(function (sf) {
         var k2 = S.ease((ms - sf.t0) / sf.dur);
-        x += (sf.dx || 0) * k2;
-        y += (sf.dy || 0) * k2;
+        out.x += (sf.dx || 0) * k2;
+        out.y += (sf.dy || 0) * k2;
       });
     }
-    if (sh) { drawSheetObj(ctx, obj, sh, x, y, o, now); return; }
+    return out;
+  }
+
+  function drawSquad(ctx, obj, x, y, o, now) {
+    var figs, n, i, f, p, st, order = [], sc = o.s || 1, track = o.track, ms = o.ms || 0, h, alpha = o.alpha === undefined ? 1 : o.alpha;
+    var hero = (obj.G || 0) > 0 && !o.noHero, hs = hero ? 0.85 : 1, hx = hero ? 9 * sc : 0, kk = 0, deadTotal, pos, q, label, hpNow, cx0, cy0, sh = shifted(o, x, y);
+    x = sh.x; y = sh.y;
     figs = S.figList(obj);
     n = figs.length;
     if (n === 0 && !hero) return;
     if (!o.noNumber) {
       ctx.globalAlpha = alpha * 0.16;
-      ctx.fillStyle = enemy ? '#c23b3b' : '#1f5fa8';
+      ctx.fillStyle = '#1f5fa8';
       ctx.fillRect(x + 3 + CW / 2 * (1 - sc), y + 2, (CW - 6) * sc, (LANE_H - 3) * sc);
       ctx.globalAlpha = alpha;
-    }
-    if (art && art.lean && !o.noNumber) {
-      ctx.save();
-      ctx.strokeStyle = '#fffbe8';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 1.5;
-      ctx.globalAlpha = alpha * (o.moving ? 0.85 : 0.5);
-      [14, 26, 38, 49].forEach(function (lx, j) {
-        var ly = y + 2 + (j % 2) * 3 - (o.moving ? 5 : 0);
-        ctx.beginPath();
-        ctx.moveTo(x + lx, ly);
-        ctx.lineTo(x + lx, ly + (o.moving ? 11 : 7));
-        ctx.stroke();
-      });
-      ctx.restore();
     }
     if (track && track.close) kk = S.ease((ms - track.close.t0) / track.close.dur);
     deadTotal = track ? track.dead : 0;
     for (i = 0; i < n; i++) {
       f = figs[i];
-      st = figState(big > 1 && track && numAt(track, ms, obj.n) > 0 ? { deaths: [], plays: track.plays } : track, i, f, ms, now, n);
+      st = figState(track, i, f, ms, now, n);
       if (st.alpha <= 0) continue;
       if (deadTotal > 0 && i >= deadTotal && kk > 0) {
-        p = S.slot(i, n, enemy); q = S.slot(i - deadTotal, n - deadTotal, enemy);
+        p = S.slot(i, n, false); q = S.slot(i - deadTotal, n - deadTotal, false);
         pos = { x: S.lerp(p.x, q.x, kk), y: S.lerp(p.y, q.y, kk) };
-      } else pos = S.slot(i, n, enemy);
+      } else pos = S.slot(i, n, false);
       order.push({ i: i, f: f, st: st, x: pos.x, y: pos.y });
     }
     order.sort(function (a, b) { return a.y - b.y; });
     cx0 = x + CW / 2 * (1 - sc);
     cy0 = y;
     order.forEach(function (it) {
-      var px = cx0 + hx + (it.x - CW / 2) * sc * hs + CW / 2 * sc + (o.dx || 0) + it.st.dx, py = cy0 + it.y * sc + (o.dy || 0) + it.st.dy;
-      var anim = it.st.anim, t = it.st.t;
-      if (o.moving && anim === 'idle') { anim = 'walk'; t = now + it.i * 90; }
-      h = (enemy ? H_GOBLIN : H_SOLDIER) * sc * hs * big;
+      var px = cx0 + hx + (it.x - CW / 2) * sc * hs + CW / 2 * sc + (o.dx || 0) + it.st.dx, py = cy0 + it.y * sc + (o.dy || 0), set = A.SOLDIER_SPRITES[it.f.variant];
+      h = H_SOLDIER * sc * hs;
       ctx.globalAlpha = alpha * it.st.alpha;
-      S.drawFig(ctx, it.f, px, py, h, anim, t);
-      drawn++;
+      if (!set || !drawFigure(ctx, set, { anim: it.st.anim, t: it.st.t, dead: it.st.dead, dx: 0, dy: it.st.dy }, px, py, h, o, now, it.i * 90)) blockFig(ctx, px, py, h, false);
     });
     ctx.globalAlpha = alpha;
     if (hero) {
       hpNow = S.drawHeroFig(ctx, obj, x + 20 * sc + (o.dx || 0), y + LANE_H - 4 + (o.dy || 0), 80 * sc, o, now, track, ms);
-      if (!o.noNumber && hpNow > 0) S.drawHeroHp(ctx, x + 1, y + 1, hpNow);
+      if (!o.noNumber && hpNow > 0) S.drawHeroHp(ctx, x + 32, y - 12, hpNow);
     }
     label = numAt(track, ms, obj.n);
     if (label > n && n > 0 && !o.noNumber && !obj.fixedLabel) {
-      var rightX = 0, bigE = enemy && big > 1;
-      order.forEach(function (it) { rightX = Math.max(rightX, it.x); });
-      S.badge(ctx, label, x + Math.min(CW - 8, rightX + (bigE ? 20 : 11)) + (o.dx || 0), y + (bigE ? 30 - h + 7 : 9) + (o.dy || 0));
+      S.badge(ctx, label, x + CW - 9 + (o.dx || 0), y + LANE_H - 11 + (o.dy || 0));
     }
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
-    if (enemy && !o.noNumber && typeof obj.hold === 'number' && o.row === LF.ROWS - 1) drawHeld(ctx, x, y, obj.hold);
-    if (obj.fixedLabel && label > 0) {
-      S.plate(ctx, x + 2, y + 6, 24, 15, 0.82);
-      S.text(ctx, String(label), x + 14, y + 17.5, 11, '#ffb0a0');
-    }
     ctx.globalAlpha = 1;
+  }
+
+  /* an enemy group is one sprite of its kind (the rubble thrower has its own) with the group's count on a plate */
+  function drawEnemy(ctx, obj, x, y, o, now) {
+    var spr = A.enemySprite(obj), track = o.track, ms = o.ms || 0, sh = shifted(o, x, y), st, alpha, n, cx, fy, i, total, dead = false, k, d;
+    x = sh.x; y = sh.y;
+    st = figState(track, 0, { slot: 'E' }, ms, now, 1);
+    if (st.dead) {
+      total = S.shownCount(obj.n);
+      for (k = 0; k < track.deaths.length; k++) {
+        d = track.deaths[k];
+        if (d.to >= total && ms >= d.t0) dead = true;
+      }
+      if (!dead) st = figState({ deaths: [], plays: track.plays }, 0, { slot: 'E' }, ms, now, 1);
+    }
+    alpha = (o.alpha === undefined ? 1 : o.alpha) * (dead ? st.alpha : 1) * (obj.stun ? 0.7 : 1);
+    n = numAt(track, ms, obj.n);
+    cx = x + CW / 2 + (o.dx || 0);
+    fy = y + LANE_H - 3 + (o.dy || 0);
+    if (alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (!spr || !drawFigure(ctx, spr, { anim: st.anim, t: st.t, dead: dead, dx: st.dx, dy: st.dy }, cx, fy, H_SOLDIER * (o.s || 1), { enemy: true, moving: o.moving, noShadow: o.noShadow }, now, x)) blockFig(ctx, cx, fy, H_SOLDIER * (o.s || 1), true);
+    ctx.restore();
+    if (o.noNumber) return;
+    if (!obj.fixedLabel) {
+      S.plate(ctx, x + CW - 25, y + LANE_H - 15, 24, 15, 0.8);
+      S.text(ctx, String(Math.max(0, n)), x + CW - 13, y + LANE_H - 3.5, 11, '#fff7dc');
+    }
+    if (obj.stun) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
+    if (obj.fixedLabel && n > 0) {
+      S.plate(ctx, x + 2, y + 6, 24, 15, 0.82);
+      S.text(ctx, String(n), x + 14, y + 17.5, 11, '#ffb0a0');
+    }
+    if (typeof obj.hold === 'number' && o.row === LF.ROWS - 1) drawHeld(ctx, x, y, obj.hold);
   }
 
   /* a group held by the base's rocks: a stone pile under its feet with the turns it still holds */
@@ -452,8 +375,85 @@ LF.stage = (function () {
   }
   S.drawHeld = drawHeld;
 
-  /* ---------- the base square: stakes and rocks, the raider that gnaws it, flyers, sprites ---------- */
-  function tier(n) { return n <= 0 ? 0 : (n === 1 ? 1 : (n <= 3 ? 2 : (n <= 6 ? 3 : 4))); }
+  /* ---------- the base square: stakes or a palisade, rocks or a wall, the raider that gnaws it, flyers ---------- */
+  /* the base prop a count shows: size 1, 3 (two or three) or 6 (four or more) */
+  function propKey(kind, n) {
+    var cfg = S.cfg || {}, name;
+    if (kind === 'stakes') name = cfg.melee === 'palisade' ? 'palisade' : 'stakes';
+    else name = cfg.ranged === 'wall' || cfg.ranged === 'bricks' ? 'wall' : 'rocks';
+    return name + '-' + (n <= 1 ? 1 : (n <= 3 ? 3 : 6));
+  }
+
+  /* one small picture of the stakes or rocks, centred on (x, y), fitted into `size` px */
+  S.drawBaseIcon = function (ctx, kind, x, y, size) {
+    var p = A.BASE_SPRITES[propKey(kind, 3)], k;
+    if (!p || !A.ready1(p)) return;
+    k = size * 1.25 / Math.max(p.w, p.h);
+    ctx.drawImage(p.im, x - p.ax * k, y + size * 0.5 - p.ay * k, p.w * k, p.h * k);
+  };
+
+  /* a prop is drawn at 0.15 of its file size, or smaller where that would outgrow its half of the cell */
+  function drawProp(ctx, kind, n, x, yb, k) {
+    var p = A.BASE_SPRITES[propKey(kind, n)], PROP_K;
+    if (!p || !A.ready1(p)) return;
+    PROP_K = Math.min(0.15, 29 / p.w, 24 / p.h);
+    ctx.save();
+    ctx.translate(x, yb);
+    ctx.scale(kind === 'rocks' ? Math.max(0.05, k) : 1, Math.max(0.05, k));
+    ctx.drawImage(p.im, -p.ax * PROP_K, -p.ay * PROP_K, p.w * PROP_K, p.h * PROP_K);
+    ctx.restore();
+  }
+
+  /* the lane's base square: stakes (left) and rocks (right) as props sized by count (1, 2-3, 4-6) with a small number.
+     o.k below 1 scales the prop in (planting) */
+  S.drawBase = function (ctx, col, stakes, rocks, o) {
+    o = o || NO;
+    var x0 = col * CW, yb = ENT_Y + ENT_H - 2, k = o.k === undefined ? 1 : o.k;
+    if (stakes > 0 || rocks > 0) {
+      ctx.fillStyle = 'rgba(20,12,6,0.55)';
+      ctx.fillRect(x0 + 2, ENT_Y + 17, CW - 4, ENT_H - 19);
+    }
+    if (stakes > 0) {
+      drawProp(ctx, 'stakes', stakes, x0 + 16, yb, k);
+      S.text(ctx, String(stakes), x0 + 28, yb - 0.5, 8, '#ffe9a8');
+    }
+    if (rocks > 0) {
+      drawProp(ctx, 'rocks', rocks, x0 + 44, yb, k);
+      S.text(ctx, String(rocks), x0 + 56, yb - 0.5, 8, '#e8e2d2');
+    }
+  };
+
+  /* a raider on the base square: a bone group gnawing at the ground, claw marks in front of it */
+  var gnaw = null;
+  S.drawRaider = function (ctx, col, n, now, o) {
+    o = o || NO;
+    var obj = { side: 'enemy', kind: 'grunt', n: n, max: n, fixedLabel: true, raider: true }, x = col * CW + (o.dx || 0), i;
+    if (!gnaw) { gnaw = S.newTrack(obj); gnaw.plays.push({ t0: 0, anim: 'strike', gap: 110 }); }
+    ctx.save();
+    ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+    ctx.strokeStyle = 'rgba(150,30,30,0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + 14 + i * 4, ENT_Y + 3);
+      ctx.lineTo(x + 20 + i * 4, ENT_Y + 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawEnemy(ctx, obj, x, ENT_Y - 6, { track: gnaw, ms: now % 900, alpha: o.alpha }, now);
+  };
+
+  /* a flyer: the sprite hovers above the lane, its shadow on the ground below */
+  S.drawAir = function (ctx, obj, x, y, o, now) {
+    var cx = x + CW / 2 + (o.dx || 0), gy = y + LANE_H - 4 + (o.dy || 0), al = o.alpha === undefined ? 1 : o.alpha, o2;
+    ctx.save();
+    ctx.globalAlpha = al;
+    A.drawShadow(ctx, cx, gy, 34, 1);
+    ctx.restore();
+    o2 = Object.assign({}, o, { grounded: true, noShadow: true, dy: (o.dy || 0) - 20 + Math.sin(now / 210 + x * 0.1) * 2.5 });
+    S.drawGroup(ctx, obj, x, y, o2, now);
+  };
 
   function stakePath(ctx, x, y, w, h) {
     ctx.beginPath();
@@ -471,140 +471,6 @@ LF.stage = (function () {
     ctx.stroke();
   }
 
-  function rockPath(ctx, x, y, r) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, r, r * 0.82, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#b9b09d';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(x - r * 0.25, y - r * 0.3, r * 0.4, r * 0.25, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,247,220,0.5)';
-    ctx.fill();
-  }
-
-  /* one small picture of a bundle of stakes or a pile of rocks, centred on (x, y) */
-  S.drawBaseIcon = function (ctx, kind, x, y, size) {
-    var w = size * 0.26, b = y + size * 0.45;
-    if (kind === 'stakes') {
-      stakePath(ctx, x - size * 0.3, b, w, size * 0.8);
-      stakePath(ctx, x + size * 0.3, b, w, size * 0.8);
-      stakePath(ctx, x, b, w, size);
-    } else {
-      rockPath(ctx, x - size * 0.26, b - size * 0.16, size * 0.27);
-      rockPath(ctx, x + size * 0.26, b - size * 0.16, size * 0.27);
-      rockPath(ctx, x, b - size * 0.5, size * 0.27);
-    }
-  };
-
-  /* the lane's base square: a cluster of stakes (left) and a pile of rocks (right), each sized by its count (1, 2-3, 4-6, 7+) with a small number.
-     o.k below 1 scales the newest stake and rock in (planting) */
-  S.drawBase = function (ctx, col, stakes, rocks, o) {
-    o = o || NO;
-    var x0 = col * CW, yb = ENT_Y + ENT_H - 2, k = o.k === undefined ? 1 : o.k, ts = tier(stakes), tr = tier(rocks), n, i, r, cx, rows, j, rr, px;
-    if (ts > 0 || tr > 0) {
-      ctx.fillStyle = 'rgba(20,12,6,0.55)';
-      ctx.fillRect(x0 + 2, ENT_Y + 17, CW - 4, ENT_H - 19);
-    }
-    if (ts > 0) {
-      n = [0, 1, 3, 5, 7][ts];
-      for (i = 0; i < n; i++) {
-        px = x0 + 5 + i * 3.3;
-        ctx.save();
-        if (i === n - 1 && k < 1) { ctx.translate(px, yb); ctx.scale(1, Math.max(0.05, k)); ctx.translate(-px, -yb); }
-        stakePath(ctx, px, yb, 3.2, 6 + ts * 1.3 + (i % 2) * 1.5);
-        ctx.restore();
-      }
-      S.text(ctx, String(stakes), x0 + 9 + n * 3.3, yb - 0.5, 8, '#ffe9a8');
-    }
-    if (tr > 0) {
-      cx = x0 + 42;
-      rr = tr >= 4 ? 3.4 : 3;
-      rows = tr === 1 ? [1] : (tr === 2 ? [2, 1] : (tr === 3 ? [3, 2, 1] : [3, 3, 2]));
-      for (j = 0; j < rows.length; j++) {
-        for (i = 0; i < rows[j]; i++) {
-          ctx.save();
-          px = cx + (i - (rows[j] - 1) / 2) * rr * 1.9;
-          if (j === rows.length - 1 && k < 1) { ctx.translate(px, yb); ctx.scale(Math.max(0.05, k), Math.max(0.05, k)); ctx.translate(-px, -yb); }
-          rockPath(ctx, px, yb - rr * 0.8 - j * rr * 1.2, rr);
-          ctx.restore();
-        }
-      }
-      S.text(ctx, String(rocks), x0 + 55, yb - 0.5, 8, '#e8e2d2');
-    }
-  };
-
-  /* a raider on the base square: a red-washed group gnawing at the ground, claw marks in front of it */
-  var gnaw = null;
-  S.drawRaider = function (ctx, col, n, now, o) {
-    o = o || NO;
-    var obj = { side: 'enemy', kind: 'grunt', n: n, max: n, tintRed: true, fixedLabel: true, raider: true }, x = col * CW + (o.dx || 0), i;
-    if (!gnaw) { gnaw = S.newTrack(obj); gnaw.plays.push({ t0: 0, anim: 'strike', gap: 110 }); }
-    ctx.save();
-    ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
-    ctx.strokeStyle = 'rgba(150,30,30,0.85)';
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = 'round';
-    for (i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.moveTo(x + 14 + i * 4, ENT_Y + 3);
-      ctx.lineTo(x + 20 + i * 4, ENT_Y + 12);
-      ctx.stroke();
-    }
-    ctx.restore();
-    drawGroupBody(ctx, obj, x, ENT_Y - 6, { track: gnaw, ms: now % 900 }, now);
-  };
-
-  /* a flyer: drawn above the lane with its shadow on the ground below */
-  S.drawAir = function (ctx, obj, x, y, o, now) {
-    var cx = x + CW / 2 + (o.dx || 0), gy = y + LANE_H - 4 + (o.dy || 0), al = o.alpha === undefined ? 1 : o.alpha, o2;
-    ctx.save();
-    ctx.globalAlpha = 0.32 * al;
-    ctx.fillStyle = '#1c120a';
-    ctx.beginPath();
-    ctx.ellipse(cx, gy, 16, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    o2 = Object.assign({}, o, { grounded: true, dy: (o.dy || 0) - 20 + Math.sin(now / 210 + x * 0.1) * 2.5 });
-    S.drawGroup(ctx, obj, x, y, o2, now);
-  };
-
-  /* an enemy kind with sprite files (assets/enemies/<faction>/<kind>-idle|attack|hit.png): one sprite, animated in code */
-  function drawSpriteObj(ctx, obj, spr, x, y, o, now) {
-    var track = o.track, ms = o.ms || 0, st = figState(track, 0, { figure: 'goblin', held: 'none' }, ms, now, 1), im = spr.idle, dx = 0, dy = 0, sx = 1, sy = 1;
-    var alpha = (o.alpha === undefined ? 1 : o.alpha) * st.alpha * (obj.stun ? 0.7 : 1), size = spr.size * (o.s || 1), n = numAt(track, ms, obj.n), aspect, cx = x + CW / 2 + (o.dx || 0), fy = y + LANE_H - 3 + (o.dy || 0);
-    if (st.dead) {
-      sy = 1 - 0.85 * st.t;
-      sx = 1 + 0.45 * st.t;
-      alpha *= 1 - 0.6 * st.t;
-      if (spr.hit && spr.hit.complete && spr.hit.naturalWidth > 0) im = spr.hit;
-    } else if (st.anim === 'strike' || st.anim === 'bash' || st.anim === 'thrust') {
-      if (spr.attack && spr.attack.complete && spr.attack.naturalWidth > 0) im = spr.attack;
-      dy = 7 * Math.sin(st.t * Math.PI);
-    } else if (st.anim === 'flinch') {
-      if (spr.hit && spr.hit.complete && spr.hit.naturalWidth > 0) im = spr.hit;
-      dx = Math.sin(st.t * Math.PI * 4) * 3 * (1 - st.t);
-      dy = -2 * Math.sin(st.t * Math.PI);
-    } else {
-      dy = Math.sin((now + x) / 300) * 1.5;
-      if (o.moving) dy -= Math.abs(Math.sin(now / 110)) * 3;
-    }
-    if (alpha <= 0) return;
-    aspect = im.naturalWidth / im.naturalHeight;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(cx + dx, fy + dy);
-    ctx.scale(sx, sy);
-    ctx.drawImage(im, -size * aspect / 2, -size, size * aspect, size);
-    ctx.restore();
-    if (o.noNumber) return;
-    S.plate(ctx, x + CW - 25, y + LANE_H - 15, 24, 15, 0.8);
-    S.text(ctx, String(Math.max(0, n)), x + CW - 13, y + LANE_H - 3.5, 11, '#fff7dc');
-    if (obj.stun) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
-    if (typeof obj.hold === 'number' && o.row === LF.ROWS - 1) drawHeld(ctx, x, y, obj.hold);
-  }
   /* ---------- effects, keyed by kind: each entry draws one effect at progress u (0..1) ---------- */
   S.FX = {
     piece: function (ctx, f, u) { try { PP.effect(ctx, f.name, u, f.x, f.y, f.size, f.angle || 0); } catch (e) { /* skip */ } },

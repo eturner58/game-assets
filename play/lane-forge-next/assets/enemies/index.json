@@ -1,1 +1,337 @@
-{}
+{
+ "grunt": {
+  "files": {
+   "idle": "bone/grunt-idle.png",
+   "attack": "bone/grunt-attack.png",
+   "hit": "bone/grunt-hit.png"
+  },
+  "size": {
+   "idle": [
+    147,
+    192
+   ],
+   "attack": [
+    248,
+    187
+   ],
+   "hit": [
+    211,
+    192
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    72,
+    192
+   ],
+   "attack": [
+    160,
+    187
+   ],
+   "hit": [
+    83,
+    192
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "bone"
+ },
+ "archer": {
+  "files": {
+   "idle": "bone/archer-idle.png",
+   "attack": "bone/archer-attack.png",
+   "hit": "bone/archer-hit.png"
+  },
+  "size": {
+   "idle": [
+    145,
+    230
+   ],
+   "attack": [
+    195,
+    230
+   ],
+   "hit": [
+    239,
+    228
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    70,
+    230
+   ],
+   "attack": [
+    118,
+    230
+   ],
+   "hit": [
+    132,
+    227
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "bone"
+ },
+ "shieldgob": {
+  "files": {
+   "idle": "bone/shieldgob-idle.png",
+   "attack": "bone/shieldgob-attack.png",
+   "hit": "bone/shieldgob-hit.png"
+  },
+  "size": {
+   "idle": [
+    138,
+    192
+   ],
+   "attack": [
+    176,
+    185
+   ],
+   "hit": [
+    194,
+    188
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    71,
+    191
+   ],
+   "attack": [
+    96,
+    185
+   ],
+   "hit": [
+    80,
+    187
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "bone"
+ },
+ "rubbler": {
+  "files": {
+   "idle": "bone/rubbler-idle.png",
+   "attack": "bone/rubbler-attack.png",
+   "hit": "bone/rubbler-hit.png"
+  },
+  "size": {
+   "idle": [
+    137,
+    192
+   ],
+   "attack": [
+    137,
+    271
+   ],
+   "hit": [
+    166,
+    189
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    70,
+    192
+   ],
+   "attack": [
+    67,
+    271
+   ],
+   "hit": [
+    69,
+    188
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "bone"
+ },
+ "brute": {
+  "files": {
+   "idle": "bone/brute-idle.png",
+   "attack": "bone/brute-attack.png",
+   "hit": "bone/brute-hit.png"
+  },
+  "size": {
+   "idle": [
+    333,
+    420
+   ],
+   "attack": [
+    395,
+    446
+   ],
+   "hit": [
+    513,
+    399
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    174,
+    419
+   ],
+   "attack": [
+    230,
+    446
+   ],
+   "hit": [
+    265,
+    398
+   ]
+  },
+  "draw_height": 2.2,
+  "faction": "bone"
+ },
+ "imp": {
+  "files": {
+   "idle": "imp/imp-idle.png",
+   "attack": "imp/imp-attack.png",
+   "hit": "imp/imp-hit.png"
+  },
+  "size": {
+   "idle": [
+    188,
+    192
+   ],
+   "attack": [
+    243,
+    184
+   ],
+   "hit": [
+    220,
+    194
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    91,
+    192
+   ],
+   "attack": [
+    118,
+    184
+   ],
+   "hit": [
+    95,
+    194
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "imp"
+ },
+ "runner": {
+  "files": {
+   "idle": "imp/runner-idle.png",
+   "attack": "imp/runner-attack.png",
+   "hit": "imp/runner-hit.png"
+  },
+  "size": {
+   "idle": [
+    188,
+    150
+   ],
+   "attack": [
+    216,
+    147
+   ],
+   "hit": [
+    188,
+    161
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    94,
+    150
+   ],
+   "attack": [
+    97,
+    146
+   ],
+   "hit": [
+    73,
+    160
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "imp"
+ },
+ "flyer": {
+  "files": {
+   "idle": "imp/flyer-idle.png",
+   "attack": "imp/flyer-attack.png",
+   "hit": "imp/flyer-hit.png"
+  },
+  "size": {
+   "idle": [
+    281,
+    200
+   ],
+   "attack": [
+    276,
+    188
+   ],
+   "hit": [
+    224,
+    231
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    136,
+    200
+   ],
+   "attack": [
+    152,
+    188
+   ],
+   "hit": [
+    62,
+    231
+   ]
+  },
+  "draw_height": 1.0,
+  "faction": "imp",
+  "airborne": true,
+  "note": "no foot: anchor is bottom-centre of the body"
+ },
+ "demon": {
+  "files": {
+   "idle": "imp/demon-idle.png",
+   "attack": "imp/demon-attack.png",
+   "hit": "imp/demon-hit.png"
+  },
+  "size": {
+   "idle": [
+    406,
+    420
+   ],
+   "attack": [
+    397,
+    511
+   ],
+   "hit": [
+    596,
+    414
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    189,
+    419
+   ],
+   "attack": [
+    188,
+    511
+   ],
+   "hit": [
+    152,
+    413
+   ]
+  },
+  "draw_height": 2.2,
+  "faction": "imp"
+ }
+}

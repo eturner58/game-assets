@@ -38,7 +38,16 @@ LF.botEnemyDanger = function (state) {
 LF.botWall = function (state) {
   var total = 0, c;
   var kill = LF.stakeKillOf(state);
-  for (c = 0; c < LF.COLS; c++) total += state.base[c].stakes * kill + state.base[c].rocks * 2;
+  var r, u, near;
+  for (c = 0; c < LF.COLS; c++) {
+    near = 0;
+    for (r = 0; r < LF.LANE_LEN; r++) {
+      u = state.lanes[c][r];
+      if (u && u.side === 'enemy') near += u.n;
+    }
+    state.telegraphs.forEach(function (t) { if (t.col === c) near += t.n; });
+    total += (state.base[c].stakes * kill + state.base[c].rocks * 2) * Math.min(4, 0.2 + near / 4);
+  }
   return total;
 };
 

@@ -1,0 +1,454 @@
+{
+ "sword": {
+  "files": {
+   "idle": "sword-idle.png",
+   "attack": "sword-attack.png",
+   "hit": "sword-hit.png"
+  },
+  "size": {
+   "idle": [
+    143,
+    192
+   ],
+   "attack": [
+    189,
+    193
+   ],
+   "hit": [
+    187,
+    195
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    76,
+    192
+   ],
+   "attack": [
+    64,
+    192
+   ],
+   "hit": [
+    81,
+    195
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "spear": {
+  "files": {
+   "idle": "spear-idle.png",
+   "attack": "spear-attack.png",
+   "hit": "spear-hit.png"
+  },
+  "size": {
+   "idle": [
+    136,
+    405
+   ],
+   "attack": [
+    321,
+    194
+   ],
+   "hit": [
+    272,
+    199
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    75,
+    405
+   ],
+   "attack": [
+    121,
+    193
+   ],
+   "hit": [
+    188,
+    198
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "bow": {
+  "files": {
+   "idle": "bow-idle.png",
+   "attack": "bow-attack.png",
+   "hit": "bow-hit.png"
+  },
+  "size": {
+   "idle": [
+    172,
+    194
+   ],
+   "attack": [
+    194,
+    194
+   ],
+   "hit": [
+    244,
+    189
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    73,
+    193
+   ],
+   "attack": [
+    85,
+    193
+   ],
+   "hit": [
+    137,
+    189
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "sling": {
+  "files": {
+   "idle": "sling-idle.png",
+   "attack": "sling-attack.png",
+   "hit": "sling-hit.png"
+  },
+  "size": {
+   "idle": [
+    147,
+    193
+   ],
+   "attack": [
+    186,
+    225
+   ],
+   "hit": [
+    227,
+    194
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    77,
+    192
+   ],
+   "attack": [
+    91,
+    225
+   ],
+   "hit": [
+    99,
+    193
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "club": {
+  "files": {
+   "idle": "club-idle.png",
+   "attack": "club-attack.png",
+   "hit": "club-hit.png"
+  },
+  "size": {
+   "idle": [
+    160,
+    193
+   ],
+   "attack": [
+    202,
+    189
+   ],
+   "hit": [
+    163,
+    194
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    97,
+    193
+   ],
+   "attack": [
+    102,
+    189
+   ],
+   "hit": [
+    74,
+    191
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "bare": {
+  "files": {
+   "idle": "bare-idle.png",
+   "attack": "bare-attack.png",
+   "hit": "bare-hit.png"
+  },
+  "size": {
+   "idle": [
+    132,
+    194
+   ],
+   "attack": [
+    168,
+    194
+   ],
+   "hit": [
+    176,
+    189
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    70,
+    194
+   ],
+   "attack": [
+    74,
+    194
+   ],
+   "hit": [
+    98,
+    189
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "shield": {
+  "files": {
+   "idle": "shield-idle.png",
+   "attack": "shield-attack.png",
+   "hit": "shield-hit.png"
+  },
+  "size": {
+   "idle": [
+    125,
+    192
+   ],
+   "attack": [
+    181,
+    192
+   ],
+   "hit": [
+    195,
+    192
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    64,
+    192
+   ],
+   "attack": [
+    72,
+    191
+   ],
+   "hit": [
+    90,
+    192
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "sword-shield": {
+  "files": {
+   "idle": "sword-shield-idle.png",
+   "attack": "sword-shield-attack.png",
+   "hit": "sword-shield-hit.png"
+  },
+  "size": {
+   "idle": [
+    164,
+    193
+   ],
+   "attack": [
+    209,
+    193
+   ],
+   "hit": [
+    252,
+    193
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    87,
+    193
+   ],
+   "attack": [
+    82,
+    193
+   ],
+   "hit": [
+    121,
+    192
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "spear-shield": {
+  "files": {
+   "idle": "spear-shield-idle.png",
+   "attack": "spear-shield-attack.png",
+   "hit": "spear-shield-hit.png"
+  },
+  "size": {
+   "idle": [
+    143,
+    238
+   ],
+   "attack": [
+    262,
+    204
+   ],
+   "hit": [
+    258,
+    231
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    71,
+    238
+   ],
+   "attack": [
+    83,
+    204
+   ],
+   "hit": [
+    144,
+    229
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "club-shield": {
+  "files": {
+   "idle": "club-shield-idle.png",
+   "attack": "club-shield-attack.png",
+   "hit": "club-shield-hit.png"
+  },
+  "size": {
+   "idle": [
+    177,
+    194
+   ],
+   "attack": [
+    217,
+    188
+   ],
+   "hit": [
+    212,
+    191
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    100,
+    193
+   ],
+   "attack": [
+    101,
+    187
+   ],
+   "hit": [
+    95,
+    189
+   ]
+  },
+  "draw_height": 1.0,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "hero": {
+  "files": {
+   "idle": "hero-idle.png",
+   "attack": "hero-attack.png",
+   "hit": "hero-hit.png"
+  },
+  "size": {
+   "idle": [
+    222,
+    302
+   ],
+   "attack": [
+    355,
+    302
+   ],
+   "hit": [
+    289,
+    285
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    109,
+    302
+   ],
+   "attack": [
+    127,
+    301
+   ],
+   "hit": [
+    129,
+    284
+   ]
+  },
+  "draw_height": 1.6,
+  "note": "height scaled to the figure body; spear/bow/crest extend above it"
+ },
+ "rider": {
+  "files": {
+   "idle": "rider-idle.png",
+   "gallop1": "rider-gallop1.png",
+   "gallop2": "rider-gallop2.png",
+   "hit": "rider-hit.png"
+  },
+  "size": {
+   "idle": [
+    194,
+    230
+   ],
+   "gallop1": [
+    220,
+    212
+   ],
+   "gallop2": [
+    204,
+    215
+   ],
+   "hit": [
+    202,
+    247
+   ]
+  },
+  "foot_anchor": {
+   "idle": [
+    94,
+    230
+   ],
+   "gallop1": [
+    105,
+    205
+   ],
+   "gallop2": [
+    103,
+    211
+   ],
+   "hit": [
+    87,
+    247
+   ]
+  },
+  "draw_height": 1.2
+ }
+}

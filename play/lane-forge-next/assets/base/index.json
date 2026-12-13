@@ -1,0 +1,158 @@
+{
+ "stakes-1": {
+  "file": "stakes-1.png",
+  "size": [
+   79,
+   129
+  ],
+  "foot_anchor": [
+   39,
+   129
+  ],
+  "count": 1,
+  "upgraded": false
+ },
+ "stakes-3": {
+  "file": "stakes-3.png",
+  "size": [
+   139,
+   133
+  ],
+  "foot_anchor": [
+   69,
+   133
+  ],
+  "count": 3,
+  "upgraded": false
+ },
+ "stakes-6": {
+  "file": "stakes-6.png",
+  "size": [
+   184,
+   137
+  ],
+  "foot_anchor": [
+   92,
+   137
+  ],
+  "count": 6,
+  "upgraded": false
+ },
+ "palisade-1": {
+  "file": "palisade-1.png",
+  "size": [
+   137,
+   126
+  ],
+  "foot_anchor": [
+   68,
+   126
+  ],
+  "count": 1,
+  "upgraded": true
+ },
+ "palisade-3": {
+  "file": "palisade-3.png",
+  "size": [
+   178,
+   126
+  ],
+  "foot_anchor": [
+   89,
+   126
+  ],
+  "count": 3,
+  "upgraded": true
+ },
+ "palisade-6": {
+  "file": "palisade-6.png",
+  "size": [
+   242,
+   126
+  ],
+  "foot_anchor": [
+   121,
+   126
+  ],
+  "count": 6,
+  "upgraded": true
+ },
+ "rocks-1": {
+  "file": "rocks-1.png",
+  "size": [
+   119,
+   83
+  ],
+  "foot_anchor": [
+   59,
+   83
+  ],
+  "count": 1,
+  "upgraded": false
+ },
+ "rocks-3": {
+  "file": "rocks-3.png",
+  "size": [
+   150,
+   87
+  ],
+  "foot_anchor": [
+   75,
+   87
+  ],
+  "count": 3,
+  "upgraded": false
+ },
+ "rocks-6": {
+  "file": "rocks-6.png",
+  "size": [
+   226,
+   116
+  ],
+  "foot_anchor": [
+   113,
+   116
+  ],
+  "count": 6,
+  "upgraded": false
+ },
+ "wall-1": {
+  "file": "wall-1.png",
+  "size": [
+   111,
+   67
+  ],
+  "foot_anchor": [
+   55,
+   67
+  ],
+  "count": 1,
+  "upgraded": true
+ },
+ "wall-3": {
+  "file": "wall-3.png",
+  "size": [
+   171,
+   68
+  ],
+  "foot_anchor": [
+   85,
+   68
+  ],
+  "count": 3,
+  "upgraded": true
+ },
+ "wall-6": {
+  "file": "wall-6.png",
+  "size": [
+   254,
+   69
+  ],
+  "foot_anchor": [
+   127,
+   69
+  ],
+  "count": 6,
+  "upgraded": true
+ }
+}

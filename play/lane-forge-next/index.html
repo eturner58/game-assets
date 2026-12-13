@@ -107,13 +107,15 @@ canvas { display: block; touch-action: none; }
 #panel .stop.dead { opacity: 0.2; filter: grayscale(1); }
 #panel .stop.elite { background: #f0c9bd; border-color: #8c2f1f; }
 #panel .stop.camp { background: #cfe3bd; border-color: #3d6b2a; }
-#panel .stop:disabled { opacity: 0.55; cursor: default; }
+#panel .stop[aria-disabled] { opacity: 0.55; cursor: default; }
+#panel .stop.open { width: 58px; height: 58px; margin-top: -3px; }
+#panel .stop.open img { width: 44px; height: 44px; }
 #panel .stop.open { opacity: 1; box-shadow: 0 0 0 4px #f2b705, 0 0 14px 4px rgba(242, 183, 5, 0.9); animation: pulse 1s ease-in-out infinite alternate; }
 #panel .stop.done { opacity: 0.9; filter: saturate(0.5); }
 #panel .stop.dark { opacity: 1; background: #14100c; border-color: #2b221a; filter: none; cursor: default; }
 #panel .stop.dark.dead { opacity: 0.4; }
 #panel .stop.here { opacity: 1; background: #3b2f22; border-color: #f2b705; filter: none; box-shadow: 0 0 0 3px #fff7dc; }
-@keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.12); } }
+@keyframes pulse { from { box-shadow: 0 0 0 4px #f2b705, 0 0 8px 2px rgba(242, 183, 5, 0.6); } to { box-shadow: 0 0 0 4px #f2b705, 0 0 16px 6px rgba(242, 183, 5, 0.95); } }
 @media (prefers-reduced-motion: reduce) { #panel .stop.open { animation: none; } }
 
 #panel .yard { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 24px; }
@@ -127,11 +129,10 @@ canvas { display: block; touch-action: none; }
 #panel .stats .yard .ybar { width: 16px; height: 32px; }
 #panel .stats .yard b { font-size: 22px; }
 #panel .stats .lost { color: #9c2f1f; }
-#panel .emark { position: relative; display: block; width: 26px; height: 26px; box-sizing: border-box; padding: 2px; border-radius: 50%; background: #f5ecd2; border: 2px solid #3b2f22; }
-#panel .emark img { width: 100%; height: 100%; object-fit: contain; }
-#panel .emark.imp { background: #e8b5ad; border-color: #7a1f1a; }
-#panel .emark.imp img { filter: sepia(1) saturate(5) hue-rotate(-35deg); }
-#panel .icard .emark.ans { position: absolute; left: 3px; bottom: 26px; width: 26px; height: 26px; background: #fff3c4; border-color: #b0381f; box-shadow: 0 0 0 2px #fff7dc; }
+#panel .emark { position: relative; display: block; width: 26px; height: 26px; box-sizing: border-box; padding: 2px; border-radius: 50%; background-color: #f5ecd2; background-repeat: no-repeat; background-size: contain; background-position: center bottom; background-origin: content-box; border: 2px solid #3b2f22; }
+#panel .emark.head { background-size: 150% auto; background-position: 50% 0; }
+#panel .emark.imp { background-color: #e8b5ad; border-color: #7a1f1a; }
+#panel .icard .emark.ans { position: absolute; left: 3px; bottom: 26px; width: 34px; height: 34px; background-color: #fff3c4; border-color: #b0381f; box-shadow: 0 0 0 2px #fff7dc; }
 #panel .icard.answer { box-shadow: 0 4px 0 rgba(59, 47, 34, 0.55), 0 0 0 2px #e0553a; }
 #panel .btn.skip { display: flex; align-items: center; gap: 6px; margin: 0 auto; min-height: 36px; padding: 2px 12px; font-size: 14px; }
 #panel .btn.skip .skiplabel { font-size: 14px; }
@@ -144,19 +145,23 @@ canvas { display: block; touch-action: none; }
 #panel .camp-pair.three .camp-btn { width: 104px; height: 130px; }
 #panel .camp-pair.three .camp-btn img.big { width: 68px; height: 68px; }
 #panel .camp-pair.three .camp-btn .sym { width: 30px; height: 30px; }
-#panel .map .sfaction { position: absolute; display: flex; gap: 1px; width: 22px; height: 22px; pointer-events: none; flex-wrap: wrap; align-content: center; justify-content: center; }
-#panel .map .sfaction img { width: 18px; height: 18px; object-fit: contain; }
-#panel .map .sfaction:has(img + img) img { width: 11px; height: 11px; }
-#panel .map .sreward { position: absolute; width: 22px; height: 22px; box-sizing: border-box; padding: 2px; border-radius: 50%; background: #fbf4e0; border: 2px solid #3b2f22; pointer-events: none; }
-#panel .map .sreward img { width: 100%; height: 100%; object-fit: contain; }
-#panel .map .sreward.relic { background: #e8d6f0; border-color: #6b3a8a; }
-#panel .map .sthreat { position: absolute; display: flex; gap: 3px; transform: translateX(-50%); pointer-events: none; }
-#panel .map .sthreat .tmark { width: 20px; height: 20px; padding: 1px; border-width: 1.5px; overflow: visible; }
-#panel .map .sthreat .tmark u { position: absolute; bottom: -4px; width: 3px; height: 3px; border-radius: 50%; background: #3b2f22; text-decoration: none; }
-#panel .map .sthreat .tmark u:nth-of-type(1) { left: calc(50% - 6px); }
-#panel .map .sthreat .tmark u:nth-of-type(2) { left: calc(50% - 1px); }
-#panel .map .sthreat .tmark u:nth-of-type(3) { left: calc(50% + 4px); }
-#panel .map .sthreat .tmark.rub { position: relative; background: #d7ccb6; }
+#panel .map .sfaction, #panel .map .sreward { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 0; height: 28px; min-width: 28px; box-sizing: border-box; border-radius: 14px; border: 2px solid #3b2f22; pointer-events: none; }
+#panel .map .sfaction { background: #f5ecd2; }
+#panel .map .sfaction.fc-imp { border-color: #7a1f1a; }
+#panel .map .sfaction.fc-mixed { border-color: #7a1f1a; }
+#panel .map .sfaction img, #panel .map .sreward img { width: 22px; height: 22px; object-fit: contain; }
+#panel .map .sreward { background: #fbf4e0; }
+#panel .map .sreward.rw-relic { background: #e8d6f0; border-color: #6b3a8a; }
+#panel .map .sreward.rw-camp { background: #cfe3bd; border-color: #3d6b2a; }
+#panel .map .emark.tmark { position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px; padding: 0; border-width: 2px; pointer-events: none; }
+#panel .map .emark.tmark.head { background-size: 160% auto; }
+#panel .inspect { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 20; min-width: 200px; padding: 8px 12px 10px; border: 3px solid #3b2f22; border-radius: 12px; background: #fbf4e0; box-shadow: 0 6px 0 rgba(59, 47, 34, 0.5); pointer-events: none; }
+#panel .inspect b { display: block; margin-bottom: 4px; font-size: 14px; color: #3b2f22; }
+#panel .inspect .irow { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+#panel .inspect .emark { flex: 0 0 auto; width: 34px; height: 34px; }
+#panel .inspect .nm { flex: 1 1 auto; font-size: 14px; color: #3b2f22; }
+#panel .inspect .dots { display: flex; gap: 3px; }
+#panel .inspect .dots u { width: 7px; height: 7px; border-radius: 50%; background: #3b2f22; }
 </style>
 </head>
 <body>

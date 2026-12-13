@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Art kit demo</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #2a2118; }
+  body { font: 14px/1.3 system-ui, sans-serif; color: #f4ecd8; -webkit-text-size-adjust: 100%; }
+  #wrap { width: 360px; margin: 0 auto; }
+  canvas { display: block; width: 360px; }
+  h2 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin: 10px 0 4px; opacity: .7; }
+  #buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 8px 0; }
+  button { min-height: 44px; font: 600 15px system-ui, sans-serif; color: #3b2f22; background: #e6d7ae;
+           border: 0; border-radius: 10px; touch-action: manipulation; }
+  button:active { background: #d4c08a; }
+  button.on { background: #f0b84a; }
+  #cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .card { position: relative; background: #f4ecd8; border-radius: 14px; box-shadow: 0 3px 0 #b9a574, 0 6px 10px rgba(0,0,0,.35);
+          padding: 10px 6px 8px; text-align: center; color: #3b2f22; }
+  .card img.big { width: 88px; height: 88px; display: block; margin: 4px auto 2px; }
+  .card img.sym { position: absolute; left: -6px; top: -8px; width: 34px; height: 34px; }
+  .card b { font-size: 14px; }
+  #stops { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px 0 24px; }
+  #stops img { width: 52px; height: 52px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h2>Battle field - true size, 6 x 6 cells of 60 x 36</h2>
+  <canvas id="battle"></canvas>
+  <div id="buttons">
+    <button id="b-clash">Clash</button>
+    <button id="b-volley">Volley</button>
+    <button id="b-charge">Charge</button>
+    <button id="b-wall">Spear wall</button>
+    <button id="b-loop">Loop all</button>
+  </div>
+  <h2>Tile grid - 6 x 6 of 60 x 58</h2>
+  <canvas id="board"></canvas>
+  <h2>Upgrade cards - icon first</h2>
+  <div id="cards"></div>
+  <h2>Map stops</h2>
+  <div id="stops"></div>
+  <h2>Figures at 4x</h2>
+  <canvas id="big"></canvas>
+</div>
+<script src="src/puppets.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

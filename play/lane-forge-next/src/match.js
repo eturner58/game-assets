@@ -164,7 +164,7 @@ LF.match = (function () {
 
   /* the product: grows with an overshoot, holds, flies in an arc to the lane, lands with a puff */
   function product(t0, m, T, o) {
-    var grow = T.pop, hold = o.hold, fly = T.fly, puff = T.puff, tx = m.col * CW + CW / 2, ty = m.base ? ENT_Y + ENT_H - 12 : ENT_Y + ENT_H / 2;
+    var grow = T.pop, hold = o.hold, fly = T.fly, puff = T.puff, tx = m.col * CW + CW / 2, ty = m.base ? ENT_Y + 2 : ENT_Y + ENT_H / 2;
     var end = t0 + grow + hold + fly + puff;
     add(t0, end, function (ctx, k, now) {
       var e = now - t0, u, s, x = m.cx, y = m.cy, size, a = 1;

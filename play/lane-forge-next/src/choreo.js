@@ -739,10 +739,10 @@ LF.choreo = (function () {
     var col = ev.col, old = B.cur.base[col] || { stakes: 0, rocks: 0 }, t0 = B.lag(col) + 40, x = cx(col), gainS = ev.stakes - old.stakes, gainR = ev.rocks - old.rocks;
     B.baseSet(col, t0, ev.stakes, ev.rocks, 220);
     if (gainS > 0) {
-      B.float('+' + gainS, t0 + 60, x - 14, S.ENT_Y - 2, '#ffe9a8', 11);
+      B.float('+' + gainS, t0 + 60, x - 14, S.ENT_Y - 24, '#ffe9a8', 11);
     }
     if (gainR > 0) {
-      B.float('+' + gainR, t0 + 60, x + 14, S.ENT_Y - 2, '#e8e2d2', 11);
+      B.float('+' + gainR, t0 + 60, x + 14, S.ENT_Y + 2, '#e8e2d2', 11);
     }
     B.endAt(t0 + 340);
   };
@@ -775,7 +775,7 @@ LF.choreo = (function () {
     B.piece('spark', t0 + 150, 220, x, y + LH * 0.45, 22);
     B.piece('pow', t0 + 170, 320, x + 6, y + 10, 24);
     B.float('-' + ev.dmg, t0 + 190, x, y + 4, '#ffe9a8', 14);
-    B.float('-' + ev.used, t0 + 120, x - 14, S.ENT_Y + 12, '#e0b878', 9);
+    B.float('-' + ev.used, t0 + 120, x - 14, S.ENT_Y - 14, '#e0b878', 9);
     if (tgt) {
       tr = B.track(col, row);
       nAfter = tgt.n - ev.dmg;
@@ -798,10 +798,10 @@ LF.choreo = (function () {
     if (ev.fresh) {
       B.baseSet(col, t0 + 40, now.stakes, ev.rocks, 0);
       splinter(B, col, 'rocks', now.rocks, ev.rocks, t0 + 60, { colour: '#a89b86', colour2: '#d7ccb6' });
-      B.addFx({ kind: 'bit', t0: t0 + 60, dur: 260, x0: x + 8, y0: S.ENT_Y + 18, x1: x, y1: y + LH * 0.72, size: 22, what: 'rocks', arc: 30, spin: 3 });
+      B.addFx({ kind: 'bit', t0: t0 + 60, dur: 260, x0: x + 8, y0: S.ENT_Y + 4, x1: x, y1: y + LH * 0.72, size: 22, what: 'rocks', arc: 30, spin: 3 });
       B.addFx({ kind: 'chips', t0: land, dur: 420, x: x, y: y + LH - 8, n: 7, size: 4.5, speed: 26, spread: 3, colour: '#a89b86', colour2: '#d7ccb6' });
       B.piece('dust', land, 380, x + 6, y + LH - 4, 20);
-      B.float('-1 rock', t0 + 60, x + 14, S.ENT_Y + 12, '#e8e2d2', 9);
+      B.float('-1 rock', t0 + 60, x + 14, S.ENT_Y + 2, '#e8e2d2', 9);
     }
     B.acts.push(function (list, ms) {
       if (ms < land) return;

@@ -449,14 +449,28 @@ LF.ui = {};
     drawTelegraphs(snap.telegraphs, beat);
   }
 
+  /* the defensive line: trodden earth under the base, fading up into the grass, resting on the board's edge */
+  function drawGround() {
+    var y0 = ENT_Y - 30, y1 = ENT_Y + ENT_H, g = ctx.createLinearGradient(0, y0, 0, y1), c, i;
+    g.addColorStop(0, 'rgba(112,86,52,0)');
+    g.addColorStop(0.3, 'rgba(112,86,52,0.9)');
+    g.addColorStop(1, '#6a4f2e');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, W, y1 - y0);
+    ctx.fillStyle = 'rgba(60,40,22,0.22)';
+    for (i = 0; i < 46; i++) ctx.fillRect(((i * 97) % 351) + 3, ENT_Y - 14 + ((i * 53) % 40), 2 + (i % 3), 1.2);
+    ctx.fillStyle = 'rgba(176,146,98,0.2)';
+    for (i = 0; i < 34; i++) ctx.fillRect(((i * 61) % 349) + 5, ENT_Y - 12 + ((i * 37) % 38), 3, 1);
+    ctx.fillStyle = 'rgba(50,34,18,0.16)';
+    for (c = 1; c < LF.COLS; c++) ctx.fillRect(c * CW - 0.5, ENT_Y - 18, 1, ENT_H + 18);
+    ctx.fillStyle = 'rgba(30,20,10,0.5)';
+    ctx.fillRect(0, y1 - 1.5, W, 1.5);
+  }
+
   function drawEntrance(ent, beat, popK, popCols, now, ms) {
     var c, x, y = ENT_Y, e, body, spares, i, sx, sy;
-    ctx.fillStyle = 'rgba(40,28,18,0.88)';
-    ctx.fillRect(0, y, W, ENT_H);
     for (c = 0; c < LF.COLS; c++) {
       x = c * CW;
-      ctx.fillStyle = 'rgba(255,247,220,0.12)';
-      ctx.fillRect(x + 2, y + 2, CW - 4, ENT_H - 4);
       e = ent[c];
       body = beat && beat.hideEnt[c] ? null : e.body;
       if (body) {
@@ -606,6 +620,7 @@ LF.ui = {};
     } else vb = { grid: G.grid };
     vb.raiders = v.snap.raiders;
     drawBoss(now, hudValues(v).gate);
+    drawGround();
     drawLanes(v, now);
     drawHud(v);
     ctx.fillStyle = '#5b3d24';

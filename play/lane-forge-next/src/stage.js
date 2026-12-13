@@ -417,23 +417,38 @@ LF.stage = (function () {
   /* ---------- the lane's edge: stakes (upper row) and rocks (lower row), drawn in groups of five ---------- */
   /* a full five is one roped bundle of posts or one pyramid of stones (3 under 2); the rest stand loose to the right.
      Up to 15 are drawn literally; past 15 three groups stay and a count plate sits beside them. */
-  var STAKE_BASE = ENT_Y - 14, ROCK_BASE = ENT_Y - 0.5, SHOW = 15, X0 = 0.5, GW = 12.2, GGAP = 1.6, SS = 4, PLATE_H = 12;
+  var STAKE_BASE = ENT_Y - 10, ROCK_BASE = ENT_Y + 8, SHOW = 15, X0 = 1, FIT = 58, SS = 4, PLATE_H = 12;
   var shapes = {};
   S.baseLimit = SHOW;
 
-  function postStyle() {
+  /* style at scale f (1 = full size: stake 20 px tall, stone 9.6 px wide); gw is one five-bundle's width */
+  function postStyle(f) {
     var c = S.cfg || {}, st;
-    if (c.palisade) st = { form: 'palisade', h: 16, w: 3.8 };
-    else if (c.sharpStakes) st = { form: 'sharp', h: 18, w: 3.4 };
-    else st = { form: 'stakes', h: 15, w: 3.6 };
-    st.pitch = (GW - st.w) / 4;
-    st.lp = 5.2;
+    if (c.palisade) st = { form: 'palisade', h: 21, w: 5 };
+    else if (c.sharpStakes) st = { form: 'sharp', h: 22, w: 4.5 };
+    else st = { form: 'stakes', h: 20, w: 4.8 };
+    st.h *= f; st.w *= f; st.gw = 16.3 * f; st.gap = 2.1 * f; st.lp = 6.9 * f; st.f = f;
+    st.pitch = (st.gw - st.w) / 4;
     return st;
   }
 
-  function stoneStyle() {
-    var c = S.cfg || {}, form = c.bricks ? 'bricks' : (c.stoneWall ? 'wall' : 'pile'), w = form === 'bricks' ? 4.6 : 4.4;
-    return { form: form, w: w, h: form === 'bricks' ? 3.7 : (form === 'wall' ? 4.2 : 4.6), pitch: (GW - w) / 2, lp: 5.4 };
+  function stoneStyle(f) {
+    var c = S.cfg || {}, form = c.bricks ? 'bricks' : (c.stoneWall ? 'wall' : 'pile'), w = (form === 'bricks' ? 10.2 : 9.6) * f,
+      h = w * (form === 'bricks' ? 0.8 : (form === 'wall' ? 0.95 : 1.045)), pitch = w * 0.88;
+    return { form: form, w: w, h: h, pitch: pitch, gw: w + 2 * pitch, gap: 2.1 * f, lp: w * 0.8, f: f };
+  }
+
+  function styleAt(kind, f) { return kind === 'stakes' ? postStyle(f) : stoneStyle(f); }
+
+  function rowWidth(st, m) {
+    var G = Math.floor(m / 5), L = m - G * 5;
+    return G * st.gw + Math.max(0, G - 1) * st.gap + (L > 0 ? (G > 0 ? st.gap : 0) + (L - 1) * st.lp + st.w : 0);
+  }
+
+  /* the style a row of n uses: full size while it fits the lane, shrunk (not below half) as the count grows */
+  function rowStyle(kind, n) {
+    var m = Math.min(n, SHOW), w1 = rowWidth(styleAt(kind, 1), m), f = Math.max(0.5, Math.min(1, FIT / w1));
+    return styleAt(kind, Math.round(f * 50) / 50);
   }
 
   /* pre-render one shape (feet at the origin) into an offscreen canvas, once per key */
@@ -471,13 +486,13 @@ LF.stage = (function () {
   }
 
   function stakeShape(st, bundle) {
-    var img = A.img('base/post-tall'), w = bundle ? GW + 2 : st.w + 2, i;
+    var img = A.img('base/post-tall'), w = bundle ? st.gw + 2 : st.w + 2, i;
     if (!img) return null;
-    return shape('stake-' + st.form + (bundle ? '-b' : '-l'), w, st.h, function (g) {
+    return shape('stake-' + st.form + st.f + (bundle ? '-b' : '-l'), w, st.h, function (g) {
       if (bundle) {
         for (i = 0; i < 5; i++) g.drawImage(img, i * st.pitch, -st.h, st.w, st.h);
-        rope(g, 0, GW, -st.h * 0.4);
-        if (st.form === 'palisade') rope(g, 0, GW, -st.h * 0.78);
+        rope(g, 0, st.gw, -st.h * 0.4);
+        if (st.form === 'palisade') rope(g, 0, st.gw, -st.h * 0.78);
       } else {
         g.drawImage(img, 0, -st.h, st.w, st.h);
         if (st.form === 'palisade') rope(g, 0, st.w, -st.h * 0.45);
@@ -503,8 +518,8 @@ LF.stage = (function () {
   }
 
   function stoneShape(st, pyramid) {
-    var w = pyramid ? GW : st.w;
-    return shape('stone-' + st.form + (pyramid ? '-b' : '-l'), w, st.h * 2, function (g) {
+    var w = pyramid ? st.gw : st.w;
+    return shape('stone-' + st.form + st.f + (pyramid ? '-b' : '-l'), w, st.h * 2, function (g) {
       var i;
       if (pyramid) {
         for (i = 0; i < 3; i++) drawStone(g, st.w / 2 + i * st.pitch, 0, st.w, st.h, st.form, i);
@@ -515,18 +530,18 @@ LF.stage = (function () {
 
   /* centre of item i (0-based, groups first then loose) in a row of n; past 15 the row shows 15 */
   S.baseItemPos = function (col, kind, n, i) {
-    var m = Math.min(n, SHOW), G = Math.floor(m / 5), x0 = col * CW + X0, st = kind === 'stakes' ? postStyle() : stoneStyle(), x, j;
+    var m = Math.min(n, SHOW), G = Math.floor(m / 5), x0 = col * CW + X0, st = rowStyle(kind, n), x, j;
     i = Math.max(0, Math.min(i, m - 1));
     if (i < G * 5) {
       j = i % 5;
-      x = x0 + Math.floor(i / 5) * (GW + GGAP) + (kind === 'stakes' ? st.w / 2 + j * st.pitch : (j < 3 ? st.w / 2 + j * st.pitch : st.w / 2 + st.pitch / 2 + (j - 3) * st.pitch));
-    } else x = x0 + G * (GW + GGAP) + (i - G * 5) * st.lp + st.w / 2;
-    return { x: x, y: kind === 'stakes' ? STAKE_BASE - 6 : ROCK_BASE - 5 };
+      x = x0 + Math.floor(i / 5) * (st.gw + st.gap) + (kind === 'stakes' ? st.w / 2 + j * st.pitch : (j < 3 ? st.w / 2 + j * st.pitch : st.w / 2 + st.pitch / 2 + (j - 3) * st.pitch));
+    } else x = x0 + G * (st.gw + st.gap) + (i - G * 5) * st.lp + st.w / 2;
+    return { x: x, y: kind === 'stakes' ? STAKE_BASE - st.h * 0.35 : ROCK_BASE - st.h * 0.6 };
   };
 
-  function countPlate(ctx, col, n, yMid, yAbove) {
+  function countPlate(ctx, col, n, yMid, yAbove, st) {
     var txt = String(n), pw = Math.max(18, txt.length * 7.8 + 3), px = col * CW + CW - 0.5 - pw, py = yMid - PLATE_H / 2;
-    if (px < col * CW + X0 + 3 * GW + 2 * GGAP + 0.5) py = yAbove - PLATE_H - 1;
+    if (px < col * CW + X0 + 3 * st.gw + 2 * st.gap + 0.5) py = yAbove - PLATE_H - 1;
     S.plate(ctx, px, py, pw, PLATE_H, 0.95);
     ctx.font = 'bold 11px Verdana, sans-serif';
     ctx.textAlign = 'center';
@@ -535,12 +550,12 @@ LF.stage = (function () {
   }
 
   function drawRow(ctx, col, n, k, kind) {
-    var st = kind === 'stakes' ? postStyle() : stoneStyle(), base = kind === 'stakes' ? STAKE_BASE : ROCK_BASE, m = Math.min(n, SHOW), G = Math.floor(m / 5), L = m - G * 5,
+    var st = rowStyle(kind, n), base = kind === 'stakes' ? STAKE_BASE : ROCK_BASE, m = Math.min(n, SHOW), G = Math.floor(m / 5), L = m - G * 5,
       x0 = col * CW + X0, gs = kind === 'stakes' ? stakeShape(st, true) : stoneShape(st, true), ls = kind === 'stakes' ? stakeShape(st, false) : stoneShape(st, false), i;
     if (!gs || !ls) return;
-    for (i = 0; i < G; i++) drawShape(ctx, gs, x0 + i * (GW + GGAP), base, k);
-    for (i = 0; i < L; i++) drawShape(ctx, ls, x0 + G * (GW + GGAP) + i * st.lp, base, k);
-    if (n > SHOW) countPlate(ctx, col, n, kind === 'stakes' ? STAKE_BASE - 6 : ROCK_BASE - 5.5, kind === 'stakes' ? STAKE_BASE - st.h : ROCK_BASE - st.h * 2);
+    for (i = 0; i < G; i++) drawShape(ctx, gs, x0 + i * (st.gw + st.gap), base, k);
+    for (i = 0; i < L; i++) drawShape(ctx, ls, x0 + G * (st.gw + st.gap) + i * st.lp, base, k);
+    if (n > SHOW) countPlate(ctx, col, n, kind === 'stakes' ? STAKE_BASE - st.h * 0.35 : ROCK_BASE - st.h * 0.6, kind === 'stakes' ? STAKE_BASE - st.h : ROCK_BASE - st.h * 2, st);
   }
 
   /* the lane's two rows. o.k below 1 scales the items in (planting) */

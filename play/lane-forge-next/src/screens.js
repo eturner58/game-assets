@@ -360,19 +360,18 @@
     return b;
   }
 
-  /* what the badges on the stops pay; shown once on the first map view of a run, a tap closes it */
-  function mapLegend() {
-    var g = el('button', 'maplegend');
-    g.id = 'map-legend';
-    g.type = 'button';
-    [['reward-card', 'Card'], ['relic-medal', 'Relic'], ['campfire', 'Camp']].forEach(function (d) {
-      var item = el('span', 'lg');
-      item.appendChild(icon(d[0]));
-      item.appendChild(el('span', '', d[1]));
-      g.appendChild(item);
+  /* one line under the map for the stops that can be chosen now (at most three, left to right): a word and up to two small icons */
+  var CAP_WORD = { gate: 'Battle', survive: 'Hold', elite: 'Elite', camp: 'Camp', boss: 'Boss' };
+  function mapCaptions(open) {
+    var bar = el('div', 'mapcaps');
+    open.slice().sort(function (a, b) { return stopCentre(a) - stopCentre(b); }).slice(0, 3).forEach(function (st) {
+      var cap = el('span', 'cap ' + st.type);
+      cap.appendChild(el('b', '', CAP_WORD[st.type] || st.type));
+      if (st.faction && st.type !== 'camp') cap.appendChild(factionMark(st));
+      if (st.reward) cap.appendChild(img(A.REWARD_ICON[st.reward], 'rw'));
+      bar.appendChild(cap);
     });
-    g.addEventListener('click', function () { g.remove(); });
-    return g;
+    return bar;
   }
 
   function glideMap(view, target, factor) {
@@ -397,7 +396,7 @@
 
   function showMap() {
     var M = LF.MAP, reach = {}, trail = {}, height = MAP_PAD + M.steps * ROW_H - (ROW_H - STOP_H) + 70 + MAP_TAIL, openNode = null, dist = mapDistances();
-    var openTops = [], view, wrap, shown = [];
+    var openTops = [], view, wrap, openStops = [];
     LF.nextStops(RUN).forEach(function (s) { reach[s.id] = true; });
     RUN.trail.forEach(function (id) { trail[id] = true; });
     function look(stop) {
@@ -439,11 +438,12 @@
         if (!dark) b.appendChild(icon(stopIcon(stop)));
         b.style.top = stopTop(stop) + 'px';
         b.style.left = stopCentre(stop) + '%';
-        if (!dark) { shown.push(stop); holdToInspect(b, stop); }
+        if (!dark) holdToInspect(b, stop);
         if (reach[stop.id]) {
           b.addEventListener('click', function () { if (b.dataset.held) { delete b.dataset.held; return; } pickStop(stop.id); });
           if (!openNode) openNode = b;
           openTops.push(stopTop(stop));
+          openStops.push(stop);
         } else {
           b.setAttribute('aria-disabled', 'true');
         }
@@ -477,9 +477,8 @@
     wrap = el('div', 'mapwrap');
     wrap.appendChild(view);
     wrap.appendChild(bossHeader());
-    if (!RUN.legendSeen) { RUN.legendSeen = true; wrap.appendChild(mapLegend()); }
+    if (openStops.length) wrap.appendChild(mapCaptions(openStops));
     showCard([bar, wrap], 'map-card');
-    placeMarks(box, shown, box.clientWidth || MAP_W, reach);
     var maxTop = height - view.clientHeight, here = RUN.pos ? stopTop(RUN.map.byId[RUN.pos]) + STOP_H / 2 : MAP_PAD + M.steps * ROW_H + 14;
     var target = Math.max(0, Math.min(maxTop, here - view.clientHeight * 0.75));
     if (!RUN.pos && !RUN.mapGlided && !auto) {
@@ -491,101 +490,13 @@
     }
   }
 
-  /* what a visible stop tells you before you go: faction mark (skull or horns) upper left, reward badge upper right, and its two heaviest
-     threats as sprite faces. Each mark sits on a ring round the stop at the free angle nearest where it belongs: clear of the lines
-     leaving the stop, the other stops and the other marks. */
   var THREAT_ORDER = ['demon', 'flyer', 'runner', 'brute', 'shieldgob', 'archer', 'imp', 'rubble'];
-  var MARK = 28;
-  function stopRadius(stop, reach) { return stop.type === 'boss' ? 31 : (reach[stop.id] ? 29 : 26); }
-
-  function stopThreats(stop) {
-    if (!stop.threat) return [];
-    return THREAT_ORDER.filter(function (k) { return stop.threat[k] > 0; }).sort(function (a, b) { return stop.threat[b] - stop.threat[a]; }).slice(0, 2);
-  }
 
   function factionMark(stop) {
     var fac = el('span', 'sfaction fc-' + stop.faction);
     if (stop.faction === 'bone' || stop.faction === 'mixed') fac.appendChild(icon('mark-bone'));
     if (stop.faction === 'imp' || stop.faction === 'mixed') fac.appendChild(icon('mark-imp'));
     return fac;
-  }
-
-  function placeMarks(box, stops, W, reach) {
-    var ctr = {}, placed = [], all = [];
-    RUN.map.steps.forEach(function (row) {
-      row.forEach(function (st) { ctr[st.id] = { x: stopCentre(st) * W / 100, y: stopTop(st) + STOP_H / 2, r: stopRadius(st, reach) }; all.push(st); });
-    });
-    function rays(st) {
-      var c = ctr[st.id], out = [];
-      all.forEach(function (o) {
-        var linked = st.next.indexOf(o.id) >= 0 || o.next.indexOf(st.id) >= 0, dx, dy, d;
-        if (!linked) return;
-        dx = ctr[o.id].x - c.x; dy = ctr[o.id].y - c.y; d = Math.sqrt(dx * dx + dy * dy);
-        out.push({ x: dx / d, y: dy / d, len: d });
-      });
-      return out;
-    }
-    function clear(st, px, py, m, rs) {
-      var c = ctr[st.id], best = 1e9, ok = true;
-      if (px - m < 2 || px + m > W - 2 || py - m < MAP_PAD - 4) return -1;
-      rs.forEach(function (r) {
-        var vx = px - c.x, vy = py - c.y, t = vx * r.x + vy * r.y, d;
-        t = Math.max(0, Math.min(r.len, t));
-        d = Math.sqrt((vx - r.x * t) * (vx - r.x * t) + (vy - r.y * t) * (vy - r.y * t)) - m;
-        best = Math.min(best, d);
-      });
-      all.forEach(function (o) {
-        var q = ctr[o.id], d;
-        if (o.id === st.id) return;
-        d = Math.sqrt((px - q.x) * (px - q.x) + (py - q.y) * (py - q.y)) - q.r - m;
-        best = Math.min(best, d);
-      });
-      placed.forEach(function (q) {
-        var d = Math.sqrt((px - q.x) * (px - q.x) + (py - q.y) * (py - q.y)) - q.m - m;
-        best = Math.min(best, d);
-      });
-      return ok ? best : -1;
-    }
-    /* pref: angle in degrees on screen (0 right, 90 down, 225 upper left); returns { x, y } */
-    function spot(st, pref, m, rs) {
-      var c = ctr[st.id], best = null, bestScore = -1e9, off, side, a, rr, px, py, cl, score, ringMin = c.r + m + 2;
-      for (off = 0; off <= 150; off += 5) {
-        for (side = -1; side <= 1; side += 2) {
-          if (off === 0 && side === 1) continue;
-          a = (pref + side * off) * Math.PI / 180;
-          for (rr = ringMin; rr <= ringMin + 8; rr += 4) {
-            px = c.x + Math.cos(a) * rr;
-            py = c.y + Math.sin(a) * rr;
-            cl = clear(st, px, py, m, rs);
-            score = Math.min(cl, 4) * 10 - off * 0.05 - (rr - ringMin) * 0.2;
-            if (cl >= 2 && best === null) return { x: px, y: py };
-            if (score > bestScore) { bestScore = score; best = { x: px, y: py }; }
-          }
-        }
-      }
-      return best;
-    }
-    function put(node, st, pref, m, rs, mark) {
-      var pt = spot(st, pref, m, rs);
-      placed.push({ x: pt.x, y: pt.y, m: m });
-      node.style.left = pt.x + 'px';
-      node.style.top = pt.y + 'px';
-      box.appendChild(node);
-      return pt;
-    }
-    stops.forEach(function (st) {
-      var rs = rays(st), fm = factionMark(st), m = st.faction === 'mixed' ? 17 : 14, rw, th;
-      put(fm, st, 225, m, rs);
-      if (st.reward) {
-        rw = el('span', 'sreward rw-' + st.reward);
-        rw.appendChild(img(A.REWARD_ICON[st.reward]));
-        put(rw, st, 315, 14, rs);
-      }
-      stopThreats(st).forEach(function (k, i) {
-        th = enemyMark(k, 'tmark');
-        put(th, st, i === 0 ? 170 : 125, 14, rs);
-      });
-    });
   }
 
   /* press and hold a stop: a small panel names its enemy kinds with their sprites, until the finger lifts */
@@ -618,6 +529,12 @@
       timer = setTimeout(function () { b.dataset.held = '1'; show(); }, 420);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, hide); });
+    b.addEventListener('click', function () {
+      if (b.classList.contains('open')) return;
+      hide();
+      show();
+      timer = setTimeout(hide, 2600);
+    });
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   function stopThreatsAll(stop) {

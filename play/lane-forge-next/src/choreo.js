@@ -207,7 +207,7 @@ LF.choreo = (function () {
     this.cur = snap;
     this.moveOnly = moveOnly;
     this.hide = {}; this.hideEnt = {}; this.hideTel = {}; this.hideBase = {}; this.hideRaider = {}; this.moved = {};
-    this.tracks = {}; this.acts = []; this.overs = []; this.fx = []; this.marks = []; this.pend = [];
+    this.tracks = {}; this.acts = []; this.overs = []; this.fx = []; this.marks = []; this.pend = []; this.weedHits = [];
     this.baseTl = {}; this.raiderTl = {};
     this.end = 0; this.shooters = {}; this.skip = {}; this.hudT = null;
   }
@@ -363,9 +363,13 @@ LF.choreo = (function () {
 
   var ACTS = C.ACTS = {};
 
+  /* a figure reaches a lane cell: any weed standing there is trodden (the view layer plays its death) */
+  function weedPass(B, col, row, t0) { B.weedHits.push({ col: col, row: row, t0: t0 }); }
+
   ACTS.step = function (B, ev) {
-    var obj = clone(B, ev.col, ev.from), dist = ev.to - ev.from, t0 = B.lag(ev.col), fast = obj && obj.kind === 'runner' && dist > 1, x = cx(ev.col);
+    var obj = clone(B, ev.col, ev.from), dist = ev.to - ev.from, t0 = B.lag(ev.col), fast = obj && obj.kind === 'runner' && dist > 1, x = cx(ev.col), wr;
     if (!obj) return;
+    for (wr = Math.min(ev.from, ev.to); wr <= Math.max(ev.from, ev.to); wr++) if (wr !== ev.from) weedPass(B, ev.col, wr, t0 + 90 * Math.abs(wr - ev.from) / Math.max(1, Math.abs(dist)));
     B.hideCell(ev.col, ev.from);
     mover(B, obj, ev.col, { t0: t0, dur: fast ? 250 : 180, yA: S.rowY(ev.from), yB: S.rowY(ev.to), toRow: ev.to });
     if (fast) {
@@ -399,6 +403,7 @@ LF.choreo = (function () {
     var ent = B.cur.entrance[ev.col], obj = ent && cloneObj(ent.body);
     if (!obj) return;
     B.hideEnt[ev.col] = true;
+    weedPass(B, ev.col, LF.ROWS - 1, B.lag(ev.col) + 120);
     mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 180, yA: S.ENT_Y + 4, yB: S.rowY(LF.ROWS - 1), s0: 0.5, s1: 1, dx0: -15, dx1: 0, toRow: LF.ROWS - 1 });
   };
 
@@ -409,6 +414,7 @@ LF.choreo = (function () {
     if (tel.throws) obj.throws = tel.throws;
     if (tel.curse) obj.curse = tel.curse;
     B.hideTel[ev.col] = true;
+    weedPass(B, ev.col, 0, B.lag(ev.col) + 120);
     mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 180, yA: S.rowY(-1) + 2, yB: S.rowY(0), s0: 0.8, s1: 1, a0: 0.4, a1: 1, toRow: 0 });
   };
 
@@ -698,7 +704,7 @@ LF.choreo = (function () {
 
   /* a horse charge: the rider streaks the whole lane, enemies are knocked aside */
   ACTS.charge = function (B, ev) {
-    var t0 = B.chargeLag[ev.col] || 0, dur = 520, col = ev.col, hits = ev.hits || [], x = cx(col), side = 1;
+    var t0 = B.chargeLag[ev.col] || 0, dur = 520, col = ev.col, hits = ev.hits || [], x = cx(col), side = 1, i;
     B.chargeLag[col] = t0 + dur + 40;
     B.endAt(t0 + dur);
     hits.forEach(function (h, idx) {
@@ -724,6 +730,7 @@ LF.choreo = (function () {
       if (ev.rider && h.dmg > 0) B.float('-' + h.dmg, tH + 40, x, S.rowY(h.row) + 6, '#ffe9a8', 13);
       B.endAt(tH + 460);
     });
+    for (i = ROWS - 1; i >= 0; i--) weedPass(B, ev.col, i, t0 + dur * (ROWS - i + 0.3) / (ROWS + 0.5));
     [-9, -3, 4, 10].forEach(function (lx, i) {
       B.addFx({ kind: 'streak', t0: t0 + 40 + i * 80, dur: 200, x: x + lx, y: S.rowY(ROWS - 1) + LH, dx: 0, dy: 16 });
     });
@@ -948,6 +955,7 @@ LF.choreo = (function () {
   ACTS.fuse = function (B, ev) {
     var to = tileXY(ev.col, ev.row), t0 = B.lag(ev.col) + 20;
     B.topFx({ kind: 'ring', t0: t0, dur: 360, x: to.x, y: to.y + 8, r: 28, colour: ev.kind === 'ember' ? '#f2a03a' : '#8fe08a' });
+    B.pend.push({ kind: 'pip', col: ev.col, row: ev.row, after: ev.turns, t0: t0 + 120 });
     B.endAt(t0 + 360);
   };
 
@@ -973,6 +981,7 @@ LF.choreo = (function () {
     var a = tileXY(ev.from.col, ev.from.row), b = tileXY(ev.to.col, ev.to.row), t0 = B.lag(ev.from.col) + 20, land = t0 + 320;
     B.topFx({ kind: 'bit', t0: t0, dur: 320, x0: a.x, y0: a.y, x1: b.x, y1: b.y, size: 26, what: 'img', name: 'fx/ember-wisp', arc: 20, spin: 0 });
     B.topFx({ kind: 'chips', t0: land, dur: 400, x: b.x, y: b.y, n: 6, size: 4, speed: 22, spread: 3, colour: '#e0652a', colour2: '#f2b705' });
+    B.pend.push({ kind: 'pip', col: ev.from.col, row: ev.from.row, after: LF.POWER.curseFuse, t0: land });
     if (curGridPre) B.pend.push({ kind: 'ember', col: ev.to.col, row: ev.to.row, was: curGridPre[ev.to.row][ev.to.col], t0: land });
     B.endAt(land + 300);
   };
@@ -1047,19 +1056,19 @@ LF.choreo = (function () {
   function beatFrom(B, snapAfter, minDur) {
     return {
       before: B.before, after: cloneSnap(snapAfter), hide: B.hide, hideEnt: B.hideEnt, hideTel: B.hideTel, hideBase: B.hideBase, hideRaider: B.hideRaider,
-      tracks: B.tracks, acts: B.acts, overs: B.overs, fx: B.fx, marks: B.marks, pend: B.pend, hudT: B.hudT,
+      tracks: B.tracks, acts: B.acts, overs: B.overs, fx: B.fx, marks: B.marks, pend: B.pend, weedHits: B.weedHits, hudT: B.hudT,
       dur: Math.max(minDur, B.end), fixed: false
     };
   }
 
   function fixedBeat(before, after, dur, extra) {
-    var b = { before: before, after: after, hide: {}, hideEnt: {}, hideTel: {}, hideBase: {}, hideRaider: {}, tracks: {}, acts: [], overs: [], fx: [], marks: [], pend: [], hudT: null, dur: dur, fixed: true };
+    var b = { before: before, after: after, hide: {}, hideEnt: {}, hideTel: {}, hideBase: {}, hideRaider: {}, tracks: {}, acts: [], overs: [], fx: [], marks: [], pend: [], weedHits: [], hudT: null, dur: dur, fixed: true };
     return Object.assign(b, extra || {});
   }
 
   /* pre: snapshot before the move; events: from LF.applyMove; entFinal: the entrance spares after the move */
-  C.build = function (pre, events, entFinal) {
-    var snap = cloneSnap(pre), beats = [], units = {}, heroCols = {}, heroFx = [], i, before, any = false, evs, groups, cur, fixedSum, scalable, scale, start, pend = [], freezes = [], gridPre = null;
+  C.build = function (pre, events, entFinal, opts) {
+    var staged = !!(opts && opts.staged), fin = null, snap = cloneSnap(pre), beats = [], units = {}, heroCols = {}, heroFx = [], i, before, any = false, evs, groups, cur, fixedSum, scalable, scale, start, pend = [], weedHits = [], freezes = [], gridPre = null;
     events.forEach(function (ev) {
       if (ev.type === 'fall') gridPre = ev.grid;
       if (ev.type === 'reshuffle') gridPre = null;
@@ -1081,6 +1090,17 @@ LF.choreo = (function () {
       if (e.S !== f.S || e.B !== f.B || e.H !== f.H || e.L !== f.L) any = true;
       e.S = f.S; e.B = f.B; e.H = f.H; e.L = f.L;
     });
+    if (staged) {
+      events.forEach(function (ev) { if (ev.type === 'base') replay(snap, ev); });
+      fin = cloneSnap(snap);
+      fin = { entrance: fin.entrance, base: fin.base };
+      beats[0].before.base = beats[0].after.base = before.base = fin.base.map(function (b) { return { stakes: b.stakes, rocks: b.rocks }; });
+      fin.entrance.forEach(function (e, c) {
+        if (heroCols[c]) return;
+        beats[0].before.entrance[c] = Object.assign({}, e, { body: cloneObj(e.body) });
+        beats[0].after.entrance[c] = Object.assign({}, e, { body: cloneObj(e.body) });
+      });
+    }
     Object.keys(heroCols).forEach(function (c) {
       var x = cx(+c);
       heroFx.push({ kind: 'ring', t0: T.heroDrop, dur: 420, x: x, y: S.ENT_Y + 24, r: 34, colour: '#f2b705' });
@@ -1088,9 +1108,9 @@ LF.choreo = (function () {
       heroFx.push({ kind: 'piece', name: 'dust', t0: T.heroDrop + 40, dur: 440, x: x + 10, y: S.ENT_Y + 26, size: 20, angle: 0 });
       heroFx.push({ kind: 'text', t0: T.heroDrop + 30, dur: 650, x: x, y: S.ENT_Y - 4, str: 'HERO', fill: '#ffe27a', size: 15 });
     });
-    if (any) beats.push(fixedBeat(before, cloneSnap(snap), heroFx.length ? T.heroBeat : T.form, { pop: units, heroCols: heroCols, fx: heroFx }));
+    if (any && !(staged && !heroFx.length)) beats.push(fixedBeat(before, cloneSnap(snap), heroFx.length ? T.heroBeat : T.form, { pop: staged ? heroCols : units, heroCols: heroCols, fx: heroFx }));
 
-    evs = events.filter(function (ev) { return ev.type === 'base' || ev.type === 'heroHeal'; });
+    evs = events.filter(function (ev) { return (ev.type === 'base' && !staged) || ev.type === 'heroHeal'; });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, T.build));
@@ -1130,12 +1150,13 @@ LF.choreo = (function () {
       b.start = start;
       b.span = b.dur * b.scale;
       start += b.span;
-      b.pend.forEach(function (p) { pend.push({ kind: p.kind, col: p.col, row: p.row, was: p.was, at: b.start + p.t0 * b.scale }); });
+      b.weedHits.forEach(function (h) { weedHits.push({ col: h.col, row: h.row, at: b.start + h.t0 * b.scale, done: false }); });
+      b.pend.forEach(function (p) { pend.push({ kind: p.kind, col: p.col, row: p.row, was: p.was, after: p.after, at: b.start + p.t0 * b.scale }); });
       b.marks.forEach(function (m) { if (m.kind === 'freeze') freezes.push({ at: b.start + m.t0 * b.scale, dur: m.dur }); });
     });
     pend.sort(function (a, b) { return a.at - b.at; });
     freezes.sort(function (a, b) { return a.at - b.at; });
-    return { beats: beats, total: start, tail: 520, pend: pend, freezes: freezes, gridPre: curGridPre };
+    return { beats: beats, total: start, tail: 520, pend: pend, weedHits: weedHits, freezes: freezes, gridPre: curGridPre, fin: fin, heroCols: heroCols };
   };
 
   /* which beat is on stage at lt ms into the lane timeline; ms is that beat's own unscaled clock */

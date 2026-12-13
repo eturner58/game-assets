@@ -78,5 +78,33 @@
  "curse-lifted": {
   "file": "curse-lifted.png",
   "desc": "curse lifted burst, pale rays and cyan sparkles"
+ },
+ "weed-idle": {
+  "file": "weed-idle.png",
+  "desc": "dandelion weed, yellow flower up, perky"
+ },
+ "weed-sprout": {
+  "file": "weed-sprout.png",
+  "desc": "small weed popping out of a dirt mound"
+ },
+ "weed-gasp": {
+  "file": "weed-gasp.png",
+  "desc": "weed rearing back in shock, leaves thrown up"
+ },
+ "weed-squashed": {
+  "file": "weed-squashed.png",
+  "desc": "weed flattened, flower bent sideways, loose petals"
+ },
+ "weed-death-1": {
+  "file": "weed-death-1.png",
+  "desc": "weed swooning, stalk arched back, leaf to forehead"
+ },
+ "weed-death-2": {
+  "file": "weed-death-2.png",
+  "desc": "weed collapsed full length on the ground"
+ },
+ "petal-burst": {
+  "file": "petal-burst.png",
+  "desc": "burst of yellow petals and green leaf bits"
  }
 }

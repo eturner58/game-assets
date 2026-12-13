@@ -9,7 +9,7 @@ LF.ui = {};
   var G = null;
 
   var bBusy = false, bsteps = [], bIdx = 0, bT0 = 0, bStart = 0, bClears = 0, bItem = null, gv = 0, lastNow = 0, sel = null, drag = null;
-  var laneQ = [], tails = [], endPending = false, boss = null, masteries = [];
+  var laneQ = [], tails = [], endPending = false, boss = null, masteries = [], weeds = [];
   LF.ui.turnLog = [];
   LF.ui.gridLog = [];
 
@@ -18,7 +18,7 @@ LF.ui = {};
     G = game;
     M.reset();
     bItem = null; lastNow = 0;
-    bBusy = false; bsteps = []; laneQ = []; tails = []; sel = null; drag = null; endPending = false;
+    bBusy = false; bsteps = []; laneQ = []; tails = []; sel = null; drag = null; endPending = false; weeds = [];
     S.cfg = G.config;
     masteries = Object.keys(LF.FAMILIES).filter(function (f) { return G.config.mastery && G.config.mastery[f]; });
     boss = stop && stop.type === 'boss' ? (A.BOSS[LF.bossOf(stop.boss).id] || { icon: 'stop-boss' }) : null;
@@ -28,20 +28,155 @@ LF.ui = {};
   function lerp(a, b, k) { return a + (b - a) * k; }
 
   /* ---------- starting a move: board steps now, lane beats queued behind any still playing ---------- */
+  /* ---------- field weeds: scenery that sprouts where weeds are matched and swoons when anything walks over it.
+     State lives here, seeded from the move (run seed, turn, match, tile), so a replay of the same log puts the same weeds in the same spots. ---------- */
+  var WEED_K = 0.2, WEED_CELL_CAP = 4, WEED_FIELD_CAP = 12;
+  function weedImg(name) { return A.img('fx/' + name); }
+  function weedFast() { return T.laneSpeed >= 4; }
+
+  function sproutWeeds(rng, pre, cells, bornAt) {
+    cells.forEach(function (x) {
+      var col = x.c, rows = [], r, row, n, w;
+      if (weeds.length >= WEED_FIELD_CAP) return;
+      for (r = 0; r < LF.LANE_LEN; r++) {
+        n = weeds.filter(function (q) { return q.col === col && q.row === r; }).length;
+        if (!pre.lanes[col][r] && n < WEED_CELL_CAP) rows.push(r);
+      }
+      if (!rows.length) return;
+      row = rows[Math.floor(rng() * rows.length)];
+      w = { col: col, row: row, x: col * CW + 9 + rng() * (CW - 18), y: S.rowY(row) + LH * (0.55 + rng() * 0.4), born: bornAt, phase: rng() * 6.28, abrupt: rng() < 0.25, side: rng() < 0.5 ? -1 : 1, jitter: rng(), die: null };
+      weeds.push(w);
+    });
+  }
+
+  function stompWeeds(col, row, now) {
+    var k = 0;
+    weeds.forEach(function (w) {
+      if (w.col !== col || w.row !== row || w.die !== null) return;
+      if (weedFast()) { w.gone = true; return; }
+      w.die = now + (k * 110 + w.jitter * 90) / T.laneSpeed;
+      k++;
+    });
+  }
+
+  function weedTick(now) {
+    var head = laneQ[0];
+    if (head && head.gridDone) {
+      head.turn.weedHits.forEach(function (p) {
+        if (!p.done && p.at <= head.lt) { p.done = true; stompWeeds(p.col, p.row, now); }
+      });
+    }
+    weeds = weeds.filter(function (w) { return !w.gone && !(w.die !== null && (now - w.die) * T.laneSpeed > 1250); });
+  }
+
+  function weedPart(name, x, y, sx, sy, rot, alpha) {
+    var im = weedImg(name), w, h;
+    if (!im) return;
+    w = im.naturalWidth * WEED_K;
+    h = im.naturalHeight * WEED_K;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(sx, sy);
+    ctx.drawImage(im, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+
+  function drawWeed(w, now) {
+    var age = now - w.born, e, u, s, x = w.x, y = w.y;
+    if (age < 0) return;
+    if (w.die === null || now < w.die) {
+      if (age < 300) {
+        u = age / 300;
+        s = 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
+        weedPart('weed-sprout', x, y, s, s, 0, 1);
+      } else weedPart('weed-idle', x, y, 1, 1, Math.sin(now / 650 + w.phase) * 0.07, 1);
+      return;
+    }
+    e = (now - w.die) * T.laneSpeed;
+    if (e < 180) {
+      u = e / 180;
+      weedPart('weed-gasp', x + Math.sin(e / 14) * 1.3, y, 1, 1 + 0.18 * Math.sin(u * Math.PI / 2), 0, 1);
+    } else if (w.abrupt) {
+      u = (e - 180) / 380;
+      weedPart('weed-squashed', x, y, 1, 1, 0, e > 800 ? Math.max(0, 1 - (e - 800) / 450) : 1);
+      if (u < 1) PP.effect(ctx, 'dust', u, x, y - 3, 16, 0);
+    } else if (e < 530) {
+      u = (e - 180) / 350;
+      weedPart('weed-death-1', x, y, 1, 1, w.side * 0.6 * S.ease(u), 1);
+    } else if (e < 750) {
+      u = (e - 530) / 220;
+      weedPart('weed-death-2', x, y, 1, 1 + 0.25 * Math.sin(u * Math.PI) * (1 - u), 0, 1);
+      if (u < 0.4) weedPart('weed-death-1', x, y, 1, 1, w.side * 0.6, 1 - u / 0.4);
+    } else {
+      u = (e - 750) / 300;
+      weedPart('weed-death-2', x, y, 1, 1, 0, e > 900 ? Math.max(0, 1 - (e - 900) / 350) : 1);
+      if (u < 1) {
+        ctx.save();
+        ctx.globalAlpha = 1 - u;
+        s = 0.5 + 0.6 * S.easeOut(u);
+        weedPart('petal-burst', x, y + 4, s, s, 0, 1);
+        ctx.restore();
+      }
+    }
+  }
+
+  var STAGE_KINDS = { person: 1, sword: 1, bow: 1, dragon: 1, shield: 1, spear: 1, hero: 1 };
+
+  function mix(a, b, f) { return Math.round(a + (b - a) * f); }
+
+  /* the band under the lanes while the grid is still resolving: each match's gain is in as its product lands, so the picture
+     reaches the final state with the last step. Null when the move is not staged (an earlier turn is still playing) or the grid is done. */
+  function stagedBand() {
+    var st = bItem && bItem.stage, accE = [0, 0, 0, 0, 0, 0], accB = [0, 0, 0, 0, 0, 0], ent = [], base = [], c, p, q, e, pb, qb, n, fe, fb, ps, qs;
+    if (!st || bItem.gridDone) return null;
+    st.ev.forEach(function (x) { if (x.t <= gv) (x.b ? accB : accE)[x.lane] += x.w; });
+    for (c = 0; c < LF.COLS; c++) {
+      p = st.pre.entrance[c];
+      q = st.fin.entrance[c];
+      fe = st.totE[c] > 0 ? Math.min(1, accE[c] / st.totE[c]) : 1;
+      if (st.hero[c]) ent.push(p);
+      else {
+        e = { S: mix(p.S, q.S, fe), B: mix(p.B, q.B, fe), H: mix(p.H, q.H, fe), L: mix(p.L, q.L, fe), body: p.body };
+        pb = p.body;
+        qb = q.body;
+        if (qb) {
+          n = mix(pb ? pb.n : 0, qb.n, fe);
+          if (n > 0) e.body = Object.assign({}, qb, { n: n, S: mix(pb ? pb.S : 0, qb.S, fe), B: mix(pb ? pb.B : 0, qb.B, fe), H: mix(pb ? pb.H : 0, qb.H, fe), L: mix(pb ? pb.L : 0, qb.L, fe) });
+        }
+        ent.push(e);
+      }
+      ps = st.pre.base[c];
+      qs = st.fin.base[c];
+      fb = st.totB[c] > 0 ? Math.min(1, accB[c] / st.totB[c]) : 1;
+      base.push({ stakes: mix(ps.stakes, qs.stakes, fb), rocks: mix(ps.rocks, qs.rocks, fb) });
+    }
+    return { entrance: ent, base: base };
+  }
+
   function startMove(r1, c1, r2, c2) {
     var now = performance.now();
     var pre = C.cloneSnap(G);
     var preGrid = LF.copyGrid(G.grid);
+    var nextNow = G.next ? G.next.slice() : null, turn0 = G.turn, fuseNow = turnsOf(G.fuse);
     var events = LF.applyMove(G, r1, c1, r2, c2);
     window.G = G;
     if (G.over) endPending = true;
     var entFinal = G.entrance.map(function (e) { return { S: e.S, B: e.B, H: e.H || 0, L: e.L || 0 }; });
     var cur = LF.copyGrid(preGrid), tmp = cur[r1][c1], step = 0, list = [], turn, at = gv;
     var fire = T.gridSpeed < 2, holdMs = fire ? T.hold : T.holdFast;
+    var staged = laneQ.length === 0 && !bBusy, stageEv = [], totE = [0, 0, 0, 0, 0, 0], totB = [0, 0, 0, 0, 0, 0];
     var clears = events.filter(function (ev) { return ev.type === 'clear'; }).length;
     cur[r1][c1] = cur[r2][c2];
     cur[r2][c2] = tmp;
-    function push(ms, view) { if (ms <= 0) return; list.push({ dur: ms, view: view }); at += ms; }
+    function push(ms, view) {
+      var nx = nextNow;
+      if (ms <= 0) return;
+      var fz = fuseNow;
+      list.push({ dur: ms, view: function (t, e) { var v = view(t, e); v.next = nx; v.fuse = fz; return v; } });
+      at += ms;
+    }
     M.reset();
     push(T.swap, function (t) { return { grid: preGrid, swap: { r1: r1, c1: c1, r2: r2, c2: c2, k: S.ease(t) } }; });
     events.forEach(function (ev, i) {
@@ -59,10 +194,29 @@ LF.ui = {};
         push(T.flash * f, function (t) { return { grid: before, swell: { keys: keys, k: t } }; });
         popAt = at;
         M.spawnStep(matches, step, flashAt, popAt, popAt + (T.pop + holdMs + maxDist * T.fallPerCell + T.bounce + T.settle) * f, T, { hold: holdMs * f, fire: fire });
+        matches.forEach(function (m) {
+          if (m.kind === 'weeds' && !m.shatter) sproutWeeds(LF.makeRng(((window.RUN ? window.RUN.seed : 1) * 977 + turn0 * 131 + step * 17 + m.cells[0].c * 7 + m.cells[0].r * 13 + 1) >>> 0), pre, m.cells, performance.now() + Math.max(0, popAt + T.pop - gv) / T.gridSpeed);
+        });
+        matches.forEach(function (m) {
+          var land = popAt + T.pop + holdMs * f + T.fly, lane;
+          if (m.shatter) return;
+          if (m.base) {
+            lane = LF.groupLane(m);
+            stageEv.push({ t: land, b: true, lane: lane, w: m.cells.length });
+            totB[lane] += m.cells.length;
+          } else if (STAGE_KINDS[m.kind]) {
+            m.cells.forEach(function (x) {
+              stageEv.push({ t: land, b: false, lane: x.c, w: 1 });
+              totE[x.c] += 1;
+            });
+          }
+        });
         push(T.pop * f, function (t) { return { grid: before, skip: keys, bursting: { cells: ev.cells, k: t } }; });
         push(holdMs * f, function () { return { grid: before, skip: keys }; });
         ev.stepF = f;
       } else if (ev.type === 'fall') {
+        if (ev.next) nextNow = ev.next.slice();
+        fuseNow = fallFuse(fuseNow, ev.moves);
         f = events[i - 1] && events[i - 1].stepF || 1;
         maxDist = ev.moves.reduce(function (m, x) { return Math.max(m, x.to - x.from); }, 0);
         (function (moves, fall, bounce, dist) {
@@ -76,9 +230,11 @@ LF.ui = {};
         push(T.reshuffle, function (t) { return { grid: G.grid, pop: t }; });
       }
     });
-    list.push({ dur: 1, view: function () { return { grid: G.grid }; } });
-    turn = C.build(pre, events, entFinal);
-    bItem = { turn: turn, lt: 0, began: now, gridDone: false, fi: 0, freeze: 0 };
+    var fuseGrid = fuseNow;
+    list.push({ dur: 1, view: function () { return { grid: G.grid, next: G.next, fuse: fuseGrid }; } });
+    turn = C.build(pre, events, entFinal, { staged: staged });
+    bItem = { turn: turn, lt: 0, began: now, gridDone: false, fi: 0, freeze: 0, fuseGrid: fuseGrid };
+    if (staged && turn.fin) bItem.stage = { pre: pre, fin: turn.fin, hero: turn.heroCols, ev: stageEv, totE: totE, totB: totB };
     laneQ.push(bItem);
     bsteps = list;
     bIdx = 0;
@@ -167,6 +323,43 @@ LF.ui = {};
     ctx.globalAlpha = 1;
   }
 
+  /* the Spyglass: the next tile of each column, small and faint, peeking over the board's top edge (the board is painted over its lower part) */
+  function drawPeek(next) {
+    var c;
+    if (!next) return;
+    ctx.save();
+    for (c = 0; c < LF.COLS; c++) {
+      if (!next[c]) continue;
+      ctx.globalAlpha = 0.7;
+      drawTile(next[c], c * CW, GRID_Y - 6 - CH / 2, 0.7, 0.4);
+    }
+    ctx.restore();
+  }
+
+  /* the fuse countdowns as plain numbers by cell, and how a fall carries them (the same rule as LF.moveFuse) */
+  function turnsOf(fz) {
+    return fz.map(function (row) { return row.map(function (f) { return f ? f.turns : null; }); });
+  }
+  function fallFuse(old, moves) {
+    var nf = old.map(function (row) { return row.map(function () { return null; }); });
+    moves.forEach(function (m) { if (m.from >= 0 && old[m.from][m.c] !== null) nf[m.to][m.c] = old[m.from][m.c]; });
+    return nf;
+  }
+
+  /* the countdowns on the lane clock: the grid's values until each fuse event, new curse or lifted curse plays, so a pip changes on its own beat */
+  function laneFuse() {
+    var head = laneQ[0], arr;
+    if (!head || !head.fuseGrid) return turnsOf(G.fuse);
+    arr = head.fuseGrid.map(function (row) { return row.slice(); });
+    head.turn.pend.forEach(function (p) {
+      if (p.at > head.lt) return;
+      if (p.kind === 'pip') arr[p.row][p.col] = p.after;
+      else if (p.kind === 'grave' || p.kind === 'ember') arr[p.row][p.col] = LF.POWER.curseFuse;
+      else if (p.kind === 'restore') arr[p.row][p.col] = null;
+    });
+    return arr;
+  }
+
   /* the countdown badge on a cursed tile: how many turns until it goes off */
   function drawFuse(x, y, turns) {
     A.draw(ctx, 'fx/fuse-' + Math.max(1, Math.min(3, turns)), x + CW - 30, y + 1, 29, 29, '#f2b705');
@@ -190,6 +383,7 @@ LF.ui = {};
       if (!t.turn.gridPre) continue;
       for (j = 0; j < t.turn.pend.length; j++) {
         p = t.turn.pend[j];
+        if (p.kind === 'pip') continue;
         key = p.row + ',' + p.col;
         if (!(key in o)) o[key] = t.turn.gridPre[p.row][p.col];
         if (p.at <= lt) o[key] = p.kind === 'raid' ? null : (p.kind === 'restore' ? undefined : p.kind);
@@ -245,7 +439,7 @@ LF.ui = {};
   }
 
   function drawGrid(v) {
-    var g = v.grid, r, c, key, k, moving = {}, skip = v.skip || {}, ov = over.cells, anyOv = false;
+    var g = v.grid, r, c, key, k, moving = {}, skip = v.skip || {}, ov = over.cells, anyOv = false, pips = v.fuse || laneFuse();
     for (key in ov) { anyOv = true; break; }
     if (anyOv && !v.fallMoves) {
       g = g.map(function (row) { return row.slice(); });
@@ -289,7 +483,7 @@ LF.ui = {};
         if (moving[key] || skip[key] || g[r][c] === null) continue;
         if (v.swell && v.swell.keys[key]) { drawSwell(g[r][c], c, r, v.swell.k); continue; }
         drawTile(g[r][c], c * CW, GRID_Y + r * CH, v.pop === undefined ? 1 : v.pop, v.pop === undefined ? 1 : 0.7 + 0.3 * v.pop);
-        if (LF.isCurse(g[r][c]) && G.fuse && G.fuse[r][c]) drawFuse(c * CW, GRID_Y + r * CH, G.fuse[r][c].turns);
+        if (LF.isCurse(g[r][c]) && pips[r][c]) drawFuse(c * CW, GRID_Y + r * CH, pips[r][c]);
       }
     }
     if (v.raiders) {
@@ -421,7 +615,7 @@ LF.ui = {};
   }
 
   function drawLanes(v, now) {
-    var snap = v.snap, beat = v.beat, list = [], c, r, u, key, pop, ent;
+    var snap = v.snap, beat = v.beat, list = [], c, r, u, key, pop, ent, band = stagedBand(), baseNow = band ? band.base : (snap.base || []);
     for (c = 0; c < LF.COLS; c++) {
       for (r = 0; r < LF.LANE_LEN; r++) {
         u = snap.lanes[c][r];
@@ -440,9 +634,10 @@ LF.ui = {};
         })(u, c, r, beat ? beat.tracks[key] : null);
       }
     }
+    weeds.forEach(function (w) { list.push({ y: w.y, fn: function () { drawWeed(w, now); } }); });
     if (beat) beat.acts.forEach(function (a) { a(list, v.ms, now); });
     list.sort(function (a, b) { return a.y - b.y; });
-    (snap.base || []).forEach(function (b, col) {
+    baseNow.forEach(function (b, col) {
       if (!(beat && beat.hideBase && beat.hideBase[col])) list.unshift({ y: -1000, fn: function () { S.drawBase(ctx, col, b.stakes, b.rocks, {}); } });
     });
     list.sort(function (a, b) { return a.y - b.y; });
@@ -451,7 +646,7 @@ LF.ui = {};
     S.flushPlates();
     ctx.globalAlpha = 1;
 
-    ent = snap.entrance;
+    ent = band ? band.entrance : snap.entrance;
     pop = beat && beat.pop ? beat : null;
     if (pop) ent = beat.after.entrance;
     drawEntrance(ent, beat, pop ? S.ease(v.ms / beat.dur) : 1, pop ? pop.pop : null, now, v.ms);
@@ -663,6 +858,7 @@ LF.ui = {};
       return;
     }
     advance(now);
+    weedTick(now);
     var v = snapView(now), vb;
     var sh = M.shake(gv), ls = laneShake(v);
     boardState();
@@ -682,6 +878,7 @@ LF.ui = {};
     drawGround();
     drawLanes(v, now);
     drawHud(v);
+    drawPeek(vb.next || G.next);
     ctx.fillStyle = '#5b3d24';
     ctx.fillRect(0, GRID_Y, W, H - GRID_Y);
     A.draw(ctx, 'bg-board', 0, GRID_Y, W, 348, '#5b3d24');

@@ -70,7 +70,7 @@ LF.art = (function () {
 
   A.RELIC_ICON = {
     sharp: 'relic-sharpening-stone', longbows: 'relic-longbow', warhorses: 'relic-war-saddle', veterans: 'relic-medal',
-    hearth: 'relic-hearth', ram: 'relic-battering-ram', mud: 'relic-muddy-boots', scouts: 'relic-spyglass',
+    hearth: 'relic-hearth', spyglass: 'relic-spyglass', ram: 'relic-battering-ram', mud: 'relic-muddy-boots', scouts: 'goblin-skull',
     watch: 'relic-hourglass', muster: 'relic-drum', crossguard: 'relic-crossguard', shieldwall: 'relic-shield-wall',
     pike: 'relic-pike-wall', stampede: 'relic-stampede', volley: 'relic-volley', phalanx: 'relic-phalanx', horde: 'relic-horde',
     /* no exact art for these: the nearest fitting icon stands in (listed in A.RELIC_ICON_NEAREST) */
@@ -112,7 +112,7 @@ LF.art = (function () {
   };
   A.RELIC_WORD = {
     sharp: 'Sharp', longbows: 'Longbows', warhorses: 'War horses', veterans: 'Veterans', hearth: 'Hearth', ram: 'Ram',
-    mud: 'Muddy road', scouts: 'Scouts', watch: 'Short watch', muster: 'Slow muster', crossguard: 'Crossguard',
+    mud: 'Muddy road', spyglass: 'Spyglass', scouts: 'Scouts', watch: 'Short watch', muster: 'Slow muster', crossguard: 'Crossguard',
     shieldwall: 'Shield wall', pike: 'Pike', stampede: 'Stampede', volley: 'Volley', phalanx: 'Phalanx', horde: 'Horde',
     steadyaim: 'Steady aim', bulwark: 'Bulwark', lancers: 'Lancers', quiver: 'Quiver', warband: 'Warband',
     battlements: 'Battlements', mason: 'Mason', banner: 'Banner', legend: 'Legend'
@@ -380,7 +380,7 @@ LF.art = (function () {
 
   function manifest() {
     var names = ['bg-battle', 'bg-board', 'bg-map', 'title'], k;
-    ['fuse-3', 'fuse-2', 'fuse-1', 'curse-bolt', 'ember-wisp', 'curse-lifted'].forEach(function (n) { names.push('fx/' + n); });
+    ['fuse-3', 'fuse-2', 'fuse-1', 'curse-bolt', 'ember-wisp', 'curse-lifted', 'weed-idle', 'weed-sprout', 'weed-gasp', 'weed-squashed', 'weed-death-1', 'weed-death-2', 'petal-burst'].forEach(function (n) { names.push('fx/' + n); });
     ['starburst', 'ribbon', 'confetti-streamer', 'spark-star', 'confetti-chip-blue', 'confetti-chip-green', 'confetti-curl-pink', 'confetti-dot-gold', 'confetti-star-gold', 'spark-burst'].forEach(function (n) { names.push('fx/' + n); });
     Object.keys(A.TIER).forEach(function (f) {
       if (A.generated('tiles/' + f + '-t' + A.TIER[f]) || (A.OPTIONAL_TILES[f] && A.PRESENT_TILES.indexOf(f) < 0)) return;

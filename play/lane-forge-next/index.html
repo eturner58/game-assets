@@ -95,9 +95,11 @@ canvas { display: block; touch-action: none; }
 #panel .bosshead { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 2px 12px 2px 4px; border: 2px solid #6b1f1f; border-radius: 22px; background: rgba(251, 244, 224, 0.94); pointer-events: none; white-space: nowrap; }
 #panel .bosshead .bossimg { width: 34px; height: 34px; object-fit: contain; }
 #panel .bosshead b { font-family: Impact, Haettenschweiler, 'Arial Black', sans-serif; font-size: 16px; letter-spacing: 1px; color: #6b1f1f; }
-#panel .maplegend { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-around; align-items: center; padding: 6px 4px; border: 2px solid #3b2f22; border-radius: 12px; background: rgba(251, 244, 224, 0.96); color: #3b2f22; font: bold 14px Verdana, sans-serif; cursor: pointer; }
-#panel .maplegend .lg { display: flex; align-items: center; gap: 5px; }
-#panel .maplegend img { width: 26px; height: 26px; object-fit: contain; }
+#panel .mapcaps { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; justify-content: space-around; align-items: center; gap: 4px; padding: 5px 4px; border: 2px solid #3b2f22; border-radius: 12px; background: rgba(251, 244, 224, 0.96); pointer-events: none; }
+#panel .mapcaps .cap { display: flex; align-items: center; gap: 4px; color: #3b2f22; font-size: 13px; }
+#panel .mapcaps .cap.elite b { color: #8c2f1f; }
+#panel .mapcaps .sfaction { display: flex; align-items: center; }
+#panel .mapcaps .sfaction img, #panel .mapcaps img.rw { width: 22px; height: 22px; object-fit: contain; }
 #panel .start { position: absolute; left: 50%; width: 44px; height: 44px; margin-left: -22px; display: flex; align-items: center; justify-content: center; border: 3px solid #3b2f22; border-radius: 50%; background: #e9d9b4; }
 #panel .start img { width: 32px; height: 32px; }
 #panel .start.here { background: #3b2f22; border-color: #f2b705; }
@@ -149,16 +151,6 @@ canvas { display: block; touch-action: none; }
 #panel .camp-pair.three .camp-btn { width: 104px; height: 130px; }
 #panel .camp-pair.three .camp-btn img.big { width: 68px; height: 68px; }
 #panel .camp-pair.three .camp-btn .sym { width: 30px; height: 30px; }
-#panel .map .sfaction, #panel .map .sreward { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 0; height: 28px; min-width: 28px; box-sizing: border-box; border-radius: 14px; border: 2px solid #3b2f22; pointer-events: none; }
-#panel .map .sfaction { background: #f5ecd2; }
-#panel .map .sfaction.fc-imp { border-color: #7a1f1a; }
-#panel .map .sfaction.fc-mixed { border-color: #7a1f1a; }
-#panel .map .sfaction img, #panel .map .sreward img { width: 22px; height: 22px; object-fit: contain; }
-#panel .map .sreward { background: #fbf4e0; }
-#panel .map .sreward.rw-relic { background: #e8d6f0; border-color: #6b3a8a; }
-#panel .map .sreward.rw-camp { background: #cfe3bd; border-color: #3d6b2a; }
-#panel .map .emark.tmark { position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px; padding: 0; border-width: 2px; pointer-events: none; }
-#panel .map .emark.tmark.head { background-size: 160% auto; }
 #panel .inspect { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 20; min-width: 200px; padding: 8px 12px 10px; border: 3px solid #3b2f22; border-radius: 12px; background: #fbf4e0; box-shadow: 0 6px 0 rgba(59, 47, 34, 0.5); pointer-events: none; }
 #panel .inspect b { display: block; margin-bottom: 4px; font-size: 14px; color: #3b2f22; }
 #panel .inspect .irow { display: flex; align-items: center; gap: 8px; margin-top: 4px; }

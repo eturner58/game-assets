@@ -20,11 +20,11 @@ LF.art = (function () {
   };
 
   /* starter tile kinds whose -t1 art may be absent: named in PRESENT_TILES once the file is in assets/tiles, otherwise the bright-tile / disc fallback draws */
-  A.OPTIONAL_TILES = { weeds: 1, scrap: 1, bread: 1 };
-  A.PRESENT_TILES = ['weeds', 'scrap', 'bread'];
+  A.OPTIONAL_TILES = { weeds: 1, scrap: 1, mud: 1 };
+  A.PRESENT_TILES = ['weeds', 'scrap'];
 
   /* strength tier of each tile form (1 quiet, 2 middle, 3 better); a form with no tier file falls back to the bright tile */
-  A.TIER = { weeds: 1, scrap: 1, bread: 1, stick: 1, rock: 1, soldier: 1, rubble: 1, club: 2, sling: 2, shield: 2, spear: 2, horse: 2, stakes: 2, palisade: 2, wall: 2, bricks: 3, sword: 3, bow: 3, hero: 3 };
+  A.TIER = { weeds: 1, scrap: 1, mud: 1, stick: 1, rock: 1, soldier: 1, rubble: 1, club: 2, sling: 2, shield: 2, spear: 2, horse: 2, stakes: 2, palisade: 2, wall: 2, bricks: 3, sword: 3, bow: 3, hero: 3 };
   /* tile kinds that go up to their elite (-t3) art when the run holds the kind's mastery or a relic that boosts the kind */
   A.ELITE_KINDS = { person: 1, shield: 1, spear: 1, dragon: 1 };
   A.MASTERY_KINDS = { wall: ['shield', 'spear'], horde: ['person'], cavalry: ['dragon'], skirmish: ['bow'], fort: ['sword', 'bow'], champion: ['hero'] };

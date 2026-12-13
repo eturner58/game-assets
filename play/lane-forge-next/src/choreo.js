@@ -38,7 +38,7 @@ LF.choreo = (function () {
     unit: 'form', heroHeal: 'act', heroArrive: 'act (with its hit and kill)', base: 'act',
     charge: 'act', hit: 'act', kill: 'act', clash: 'act', volley: 'act', passThrough: 'act',
     step: 'act', enemyStep: 'act', enter: 'act', spawn: 'act', leave: 'act', gateHit: 'act', airStep: 'act',
-    stakes: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
+    stakes: 'act', mud: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
     unstun: 'replay'
   };
 
@@ -243,10 +243,7 @@ LF.choreo = (function () {
       var cur = now(ms), k = cur.pop ? S.clamp((ms - cur.t0) / cur.pop, 0, 1) : 1;
       list.push({ y: -1000, fn: function (ctx) { S.drawBase(ctx, col, cur.stakes, cur.rocks, { k: k }); } });
     });
-    this.overs.push(function (ctx, ms) {
-      var cur = now(ms);
-      S.drawBasePlates(ctx, col, cur.stakes, cur.rocks);
-    });
+
     return tl;
   };
   Builder.prototype.baseSet = function (col, t0, stakes, rocks, pop) {
@@ -750,11 +747,30 @@ LF.choreo = (function () {
     B.endAt(t0 + 340);
   };
 
+  /* a small burst at each item that is used up (the last ones drawn; a compact pile bursts at its icon) */
+  function splinter(B, col, kind, from, to, t, o) {
+    var i, p;
+    for (i = Math.max(to, from - 3); i < from; i++) {
+      p = S.baseItemPos(col, kind, from, i);
+      B.addFx({ kind: 'chips', t0: t, dur: 380, x: p.x, y: p.y, n: 5, size: 3, speed: 16, spread: 3, colour: o.colour, colour2: o.colour2 });
+    }
+  }
+
+  /* a group bogged down in mud: a brown splash under it and a small mark (the event's exact fields are read tolerantly) */
+  ACTS.mud = function (B, ev) {
+    var col = ev.col, row = ev.row, t0, x, y;
+    if (typeof col !== 'number' || typeof row !== 'number' || !B.lag) return;
+    t0 = B.lag(col) + 40; x = cx(col); y = S.rowY(row);
+    B.addFx({ kind: 'chips', t0: t0, dur: 420, x: x, y: y + LH - 6, n: 8, size: 4, speed: 22, spread: 3, colour: '#6b4a2a', colour2: '#8a6238' });
+    B.float('stuck', t0 + 80, x, y + 8, '#e8c9a0', 10);
+    B.endAt(t0 + 460);
+  };
+
   /* stakes fire as a group steps onto the base square: spikes jump up at it, it loses strength, the used stakes are gone */
   ACTS.stakes = function (B, ev) {
     var col = ev.col, row = ev.row, tgt = clone(B, col, row), t0 = B.lag(col) + 40, x = cx(col), y = S.rowY(row), tr, nAfter, now = B.baseNow(col);
     B.baseSet(col, t0 + 140, ev.stakes, now.rocks, 0);
-    B.addFx({ kind: 'chips', t0: t0 + 140, dur: 420, x: x, y: S.ENT_Y - 8, n: 8, size: 4, speed: 30, spread: 3.2, colour: '#a85d1f', colour2: '#e9b26a' });
+    splinter(B, col, 'stakes', now.stakes, ev.stakes, t0 + 140, { colour: '#a85d1f', colour2: '#e9b26a' });
     B.addFx({ kind: 'spikes', t0: t0 + 60, dur: 520, x: x, y: y + LH * 0.62, n: Math.max(2, Math.min(6, ev.used)), h: 20 });
     B.piece('spark', t0 + 150, 220, x, y + LH * 0.45, 22);
     B.piece('pow', t0 + 170, 320, x + 6, y + 10, 24);
@@ -781,6 +797,7 @@ LF.choreo = (function () {
     tr.plays.push({ t0: land - 60, anim: 'strike', gap: 30, lunge: { dy: 5, dur: 260 } });
     if (ev.fresh) {
       B.baseSet(col, t0 + 40, now.stakes, ev.rocks, 0);
+      splinter(B, col, 'rocks', now.rocks, ev.rocks, t0 + 60, { colour: '#a89b86', colour2: '#d7ccb6' });
       B.addFx({ kind: 'bit', t0: t0 + 60, dur: 260, x0: x + 8, y0: S.ENT_Y + 18, x1: x, y1: y + LH * 0.72, size: 22, what: 'rocks', arc: 30, spin: 3 });
       B.addFx({ kind: 'chips', t0: land, dur: 420, x: x, y: y + LH - 8, n: 7, size: 4.5, speed: 26, spread: 3, colour: '#a89b86', colour2: '#d7ccb6' });
       B.piece('dust', land, 380, x + 6, y + LH - 4, 20);

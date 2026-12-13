@@ -438,7 +438,6 @@ LF.ui = {};
     if (pop) ent = beat.after.entrance;
     drawEntrance(ent, beat, pop ? S.ease(v.ms / beat.dur) : 1, pop ? pop.pop : null, now, v.ms);
     (snap.base || []).forEach(function (b, col) {
-      if (!(beat && beat.hideBase && beat.hideBase[col])) S.drawBasePlates(ctx, col, b.stakes, b.rocks);
     });
     (snap.raiders || []).forEach(function (n, col) {
       if (n > 0 && !(beat && beat.hideRaider && beat.hideRaider[col])) S.drawRaider(ctx, col, n, now, {});

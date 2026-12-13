@@ -4,7 +4,7 @@ LF.stage = (function () {
   var S = {};
   var PP = LF.puppets;
   var A = LF.art;
-  var CW = 60, LANE_TOP = 50, LANE_H = (264 - 50) / 6, ENT_Y = 264, ENT_H = 28;
+  var CW = 60, LANE_TOP = 50, LANE_H = (234 - 50) / 6, ENT_Y = 264, ENT_H = 28;
   var MAXFIG = 3, H_SOLDIER = 31, INK = '#3b2f22';
   S.CW = CW; S.LANE_TOP = LANE_TOP; S.LANE_H = LANE_H; S.ENT_Y = ENT_Y; S.ENT_H = ENT_H; S.INK = INK;
   S.MAXFIG = MAXFIG;
@@ -151,7 +151,7 @@ LF.stage = (function () {
   /* slot position inside a cell: x from the cell's left edge, y of the feet from its top */
   S.slot = function (i, cnt, enemy) {
     var step = cnt <= 2 ? 22 : 19, w = (cnt - 1) * step;
-    return { x: CW / 2 - w / 2 + i * step, y: cnt === 3 && i === 1 ? 29.5 : 32 };
+    return { x: CW / 2 - w / 2 + i * step, y: cnt === 3 && i === 1 ? 28.5 : 31 };
   };
 
   var NO = {};
@@ -300,7 +300,6 @@ LF.stage = (function () {
     if (n === 0 && !hero) return;
     fs = (n >= 3 ? 0.9 : 1) * (o.rear ? 0.84 : 1);
     if (o.rear) alpha *= 0.78;
-    if (o.row === LF.LANE_LEN - 1) y -= 3;
     if (!o.noNumber) {
       ctx.globalAlpha = alpha * 0.16;
       ctx.fillStyle = '#1f5fa8';
@@ -361,6 +360,16 @@ LF.stage = (function () {
     if (alpha <= 0) return;
     ctx.save();
     ctx.globalAlpha = alpha;
+    if (obj.mud > 0 || obj.bogged) {
+      ctx.fillStyle = '#6b4a2a';
+      ctx.beginPath();
+      ctx.ellipse(cx, fy - 1, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8a6238';
+      ctx.beginPath();
+      ctx.ellipse(cx - 3, fy - 2, 9, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (!spr || !drawFigure(ctx, spr, { anim: st.anim, t: st.t, dead: dead, dx: st.dx, dy: st.dy }, cx, fy, H_SOLDIER * (o.s || 1), { enemy: true, moving: o.moving, noShadow: o.noShadow }, now, x)) blockFig(ctx, cx, fy, H_SOLDIER * (o.s || 1), true);
     ctx.restore();
     if (o.noNumber) return;
@@ -372,6 +381,7 @@ LF.stage = (function () {
       });
     }
     if (obj.stun) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
+    if (obj.mud > 0 || obj.bogged) S.text(ctx, 'stuck', x + 17, y + 9, 8, '#e8c9a0');
     if (obj.fixedLabel && n > 0) {
       S.plate(ctx, x + 2, y + 6, 24, 15, 0.82);
       S.text(ctx, String(n), x + 14, y + 17.5, 11, '#ffb0a0');
@@ -404,95 +414,110 @@ LF.stage = (function () {
     ctx.drawImage(p.im, x - p.ax * k, y + size * 0.5 - p.ay * k, p.w * k, p.h * k);
   };
 
-  /* ---------- the lane's edge: wooden posts on the ground line, a rock wall just in front of them ---------- */
-  var GROUND = ENT_Y;
-  var COURSES = { pile: [5, 4, 3], wall: [4, 4, 4], bricks: [5, 5, 5] };
+  /* ---------- the lane's edge: two rows under the lanes, stakes (upper) and rocks (lower), one item per count ---------- */
+  var GROUND = ENT_Y, STAKE_BASE = ENT_Y - 14, ROCK_BASE = ENT_Y - 0.5, LIMIT = 6, SPAN = CW - 4;
 
   function postStyle() {
     var c = S.cfg || {};
-    if (c.palisade) return { h: 30, w: 21, tall: true, rope: true };
-    if (c.sharpStakes) return { h: 24, w: 17, tall: true, rope: false };
-    return { h: 17, w: 13, tall: false, rope: false };
+    if (c.palisade) return { h: 16, w: 9.2, rope: true };
+    if (c.sharpStakes) return { h: 18, w: 7.6, rope: false };
+    return { h: 15, w: 8.8, rope: false };
   }
 
-  /* one lane's posts: as many as the lane holds, spread across its width (they overlap when crowded); k below 1 plants them */
-  function drawPosts(ctx, x0, n, k) {
-    var st = postStyle(), i, span = CW - 6, gap = n <= 1 ? 0 : Math.min(st.w + 1, (span - st.w) / (n - 1)), left = x0 + CW / 2 - (gap * (n - 1) + st.w) / 2, h = st.h * Math.max(0.05, k), px, name, rr;
-    for (i = 0; i < n; i++) {
-      px = left + i * gap;
-      name = st.tall || i % 2 === 0 ? 'base/post-tall' : 'base/post-short';
-      rr = name === 'base/post-tall' ? 1 : 0.85;
-      A.draw(ctx, name, px, GROUND - h * rr, st.w, h * rr, '#b8702c');
+  function rockStyle() {
+    var c = S.cfg || {};
+    return c.bricks ? 'bricks' : (c.stoneWall ? 'wall' : 'pile');
+  }
+
+  /* where item i of n sits in the lane: evenly spaced, centred */
+  function itemX(col, n, i) {
+    var pitch = Math.min(16, SPAN / n);
+    return col * CW + CW / 2 + (i - (n - 1) / 2) * pitch;
+  }
+  S.baseItemPos = function (col, kind, n, i) {
+    var x = n > LIMIT ? col * CW + 15 : itemX(col, n, i);
+    return { x: x, y: kind === 'stakes' ? STAKE_BASE - 6 : ROCK_BASE - 5 };
+  };
+  S.baseLimit = LIMIT;
+
+  function scaled(ctx, x, yb, k, fn) {
+    ctx.save();
+    ctx.translate(x, yb);
+    ctx.scale(1, Math.max(0.05, k));
+    fn();
+    ctx.restore();
+  }
+
+  /* one wooden post, feet at (x, yb) */
+  function drawPost(ctx, x, yb, w, h, k) {
+    scaled(ctx, x, yb, k, function () { A.draw(ctx, 'base/post-tall', -w / 2, -h, w, h, '#b8702c'); });
+  }
+
+  /* one stone, feet at (x, yb), w wide */
+  function drawStone(ctx, x, yb, w, h, form, j, k) {
+    var pile = ['#a39d90', '#b6b0a2', '#938d81'], wall = ['#8794a2', '#98a4b0', '#7a8693'], brick = ['#c99f70', '#d6b084', '#bb9162'], cols = form === 'pile' ? pile : (form === 'wall' ? wall : brick), r = form === 'pile' ? h * 0.42 : (form === 'wall' ? 1.2 : 0.8);
+    scaled(ctx, x, yb, k, function () {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-w / 2, -h, w, h, r); else ctx.rect(-w / 2, -h, w, h);
+      ctx.fillStyle = cols[j % 3];
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.fillStyle = form === 'bricks' ? 'rgba(255,240,205,0.65)' : 'rgba(255,255,255,0.4)';
+      ctx.fillRect(-w / 2 + 1.5, -h + 1.2, w * 0.5, form === 'pile' ? 1.5 : 1.8);
+      if (form === 'wall') { ctx.fillStyle = 'rgba(40,28,18,0.45)'; ctx.fillRect(-0.4, -h + 3, 0.8, h - 3.6); }
+      if (form === 'bricks') { ctx.fillStyle = 'rgba(70,45,20,0.55)'; ctx.fillRect(-w / 2 + 1, -h * 0.52, w - 2, 0.9); }
+    });
+  }
+
+  function drawPlate(ctx, x0, yTop, n, tint) {
+    var pw = String(n).length > 1 ? 18 : 13, px = x0 + CW - 2 - pw;
+    S.plate(ctx, px, yTop, pw, 12, 0.9);
+    S.text(ctx, String(n), px + pw / 2, yTop + 10.4, 11, tint);
+  }
+
+  function drawStakeRow(ctx, col, n, k) {
+    var st = postStyle(), i, x, xs, x0 = col * CW, h = st.h;
+    if (n > LIMIT) {
+      x = x0 + 15;
+      drawPost(ctx, x - 5.5, STAKE_BASE, st.w, h - 2, k);
+      drawPost(ctx, x + 5.5, STAKE_BASE, st.w, h - 2, k);
+      drawPost(ctx, x, STAKE_BASE, st.w, h + 1, k);
+      drawPlate(ctx, x0, STAKE_BASE - 12.5, n, '#ffe9a8');
+      return;
     }
+    for (i = 0; i < n; i++) drawPost(ctx, itemX(col, n, i), STAKE_BASE, st.w, h, k);
     if (st.rope && n > 1) {
-      ctx.fillStyle = '#4a2c14';
-      ctx.fillRect(left, GROUND - h * 0.42, gap * (n - 1) + st.w, 2.4);
-      ctx.fillRect(left, GROUND - h * 0.78, gap * (n - 1) + st.w, 2.4);
-      ctx.fillStyle = '#c98a4a';
-      ctx.fillRect(left, GROUND - h * 0.42, gap * (n - 1) + st.w, 0.8);
-      ctx.fillRect(left, GROUND - h * 0.78, gap * (n - 1) + st.w, 0.8);
+      xs = [itemX(col, n, 0) - st.w / 2, itemX(col, n, n - 1) + st.w / 2];
+      ctx.fillStyle = '#3f2410';
+      ctx.fillRect(xs[0], STAKE_BASE - h * 0.5, xs[1] - xs[0], 2.2 * Math.max(0.3, k));
+      ctx.fillStyle = '#d9a05a';
+      ctx.fillRect(xs[0], STAKE_BASE - h * 0.5, xs[1] - xs[0], 0.7);
     }
   }
 
-  function stone(ctx, x, y, w, h, fill, hi, j) {
-    var r = Math.min(3, h / 2.4);
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle = hi;
-    ctx.fillRect(x + 1.5, y + 1.2, w * (0.35 + 0.15 * j), 1.6);
-  }
-
-  /* the rock wall: 1 = a couple of stones, 2 = a low row, 3 = a wall across the lane, more stack a second and third course.
-     A stone wall has bigger, squarer stones; bricks are cut blocks in running bond. */
-  function drawRocks(ctx, x0, n, base, k) {
-    var c = S.cfg || {}, form = c.bricks ? 'bricks' : (c.stoneWall ? 'wall' : 'pile'), cap = COURSES[form], rest = n - 3, per = [], i, j, row, cnt, sw, sh, left, y, fill, hi, cols;
-    per[0] = n === 1 ? 2 : (n === 2 ? cap[0] - 1 : cap[0]);
-    per[1] = rest > 0 ? Math.min(cap[1], rest) : 0;
-    per[2] = rest > per[1] ? Math.min(cap[2], rest - per[1]) : 0;
-    sh = form === 'bricks' ? 6.5 : (form === 'wall' ? 8.5 : 7.5);
-    cols = form === 'pile' ? ['#9d978a', '#b3ad9f', '#8f897d'] : (form === 'wall' ? ['#8c97a4', '#9faab6', '#7f8a97'] : ['#c79d6e', '#d4ae82', '#b98f60']);
-    hi = form === 'bricks' ? '#ecd0a8' : '#d9d3c4';
-    for (row = 0; row < 3; row++) {
-      cnt = per[row];
-      if (!cnt) continue;
-      sw = form === 'pile' ? 10.5 : (form === 'wall' ? 13 : 10.5);
-      left = x0 + CW / 2 - cnt * sw / 2;
-      y = base - (row + 1) * (sh - 0.8) * Math.max(0.05, k);
-      for (i = 0; i < cnt; i++) {
-        j = (i * 3 + row * 2) % 3;
-        fill = cols[j];
-        stone(ctx, left + i * sw + (form === 'pile' ? ((i + row) % 2) * 0.8 - 0.4 : 0), y, sw, sh * Math.max(0.05, k) + (form === 'pile' ? (j - 1) * 0.5 : 0), fill, hi, j);
-      }
+  function drawRockRow(ctx, col, n, k) {
+    var form = rockStyle(), h = form === 'bricks' ? 8.5 : 10, i, pitch, w, x0 = col * CW, x;
+    if (n > LIMIT) {
+      x = x0 + 15;
+      drawStone(ctx, x - 4.8, ROCK_BASE, 9.4, 6.4, form, 0, k);
+      drawStone(ctx, x + 4.8, ROCK_BASE, 9.4, 6.4, form, 1, k);
+      drawStone(ctx, x, ROCK_BASE - 6, 9.4, 6.4, form, 2, k);
+      drawPlate(ctx, x0, ROCK_BASE - 11.5, n, '#e8e2d2');
+      return;
     }
+    pitch = Math.min(16, SPAN / n);
+    w = Math.min(10.5, pitch - 0.6);
+    for (i = 0; i < n; i++) drawStone(ctx, itemX(col, n, i), ROCK_BASE, w, h, form, i, k);
   }
 
-  /* the lane's props on the field edge, drawn under the figures: stakes on the ground line, rocks just in front of them (field side).
-     o.k below 1 scales them in (planting) */
+  /* the lane's two rows. o.k below 1 scales the items in (planting) */
   S.drawBase = function (ctx, col, stakes, rocks, o) {
     o = o || NO;
-    var x0 = col * CW, k = o.k === undefined ? 1 : o.k, st = postStyle();
-    if (stakes > 0) drawPosts(ctx, x0, stakes, k);
-    if (rocks > 0) drawRocks(ctx, x0, rocks, GROUND - (stakes > 0 ? st.h - 5 : 1), k);
-  };
-
-  /* the numbers, on dark plates at the lane's bottom corners: stakes left, rocks right; drawn over the figures, only above 0 */
-  S.drawBasePlates = function (ctx, col, stakes, rocks) {
-    var x0 = col * CW, pw;
-    if (stakes > 0) {
-      pw = String(stakes).length > 1 ? 18 : 13;
-      S.plate(ctx, x0 + 2, GROUND, pw, 14, 0.88);
-      S.text(ctx, String(stakes), x0 + 2 + pw / 2, GROUND + 11.5, 11, '#ffe9a8');
-    }
-    if (rocks > 0) {
-      pw = String(rocks).length > 1 ? 18 : 13;
-      S.plate(ctx, x0 + CW - 2 - pw, GROUND, pw, 14, 0.88);
-      S.text(ctx, String(rocks), x0 + CW - 2 - pw / 2, GROUND + 11.5, 11, '#e8e2d2');
-    }
+    var k = o.k === undefined ? 1 : o.k;
+    if (stakes > 0) drawStakeRow(ctx, col, stakes, k);
+    if (rocks > 0) drawRockRow(ctx, col, rocks, k);
   };
 
   /* a raider on the base square: a bone group gnawing at the ground, claw marks in front of it */

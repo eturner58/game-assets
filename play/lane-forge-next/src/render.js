@@ -26,18 +26,11 @@ LF.ui = {};
   LF.ui.idle = function () { return !bBusy && laneQ.length === 0; };
 
   function lerp(a, b, k) { return a + (b - a) * k; }
-  function cloneLanes(lanes) { return lanes.map(function (col) { return col.map(function (u) { return u ? Object.assign({}, u) : null; }); }); }
-  function cloneEnt(ent) {
-    return ent.map(function (e) { return { S: e.S, B: e.B, H: e.H || 0, L: e.L || 0, body: e.body ? Object.assign({}, e.body) : null }; });
-  }
 
   /* ---------- starting a move: board steps now, lane beats queued behind any still playing ---------- */
   function startMove(r1, c1, r2, c2) {
     var now = performance.now();
-    var pre = {
-      lanes: cloneLanes(G.lanes), entrance: cloneEnt(G.entrance), telegraphs: G.telegraphs.map(function (t) { return Object.assign({}, t); }),
-      lives: G.lives, gateHp: G.gateHp, base: G.base.map(function (b) { return { wall: b.wall, trap: !!b.trap }; })
-    };
+    var pre = C.cloneSnap(G);
     var preGrid = LF.copyGrid(G.grid);
     var events = LF.applyMove(G, r1, c1, r2, c2);
     window.G = G;
@@ -85,7 +78,7 @@ LF.ui = {};
     });
     list.push({ dur: 1, view: function () { return { grid: G.grid }; } });
     turn = C.build(pre, events, entFinal);
-    bItem = { turn: turn, lt: 0, began: now, gridDone: false };
+    bItem = { turn: turn, lt: 0, began: now, gridDone: false, fi: 0, freeze: 0 };
     laneQ.push(bItem);
     bsteps = list;
     bIdx = 0;
@@ -116,7 +109,7 @@ LF.ui = {};
 
   /* two virtual clocks: the grid clock and the lane clock each run at the speed setting's rate, so a change applies at once */
   function advance(now) {
-    var dt = lastNow ? Math.min(250, Math.max(0, now - lastNow)) : 0, head, i;
+    var dt = lastNow ? Math.min(250, Math.max(0, now - lastNow)) : 0, head, i, step, fz;
     lastNow = now;
     gv += dt * T.gridSpeed;
     while (bBusy && gv - bT0 >= bsteps[bIdx].dur) {
@@ -132,8 +125,17 @@ LF.ui = {};
     }
     head = laneQ[0];
     if (head && head.gridDone) {
-      head.lt += dt * T.laneSpeed;
-      if (head.lt >= head.turn.total) {
+      if (head.freeze > 0) head.freeze -= dt;
+      else {
+        step = dt * T.laneSpeed;
+        fz = head.turn.freezes[head.fi];
+        if (fz && fz.at <= head.lt + step) {
+          head.lt = Math.max(head.lt, fz.at);
+          head.freeze = fz.dur / Math.min(2, T.laneSpeed);
+          head.fi += 1;
+        } else head.lt += step;
+      }
+      if (head.lt >= head.turn.total && head.freeze <= 0) {
         laneQ.shift();
         tails.push({ turn: head.turn, age: 0 });
         LF.ui.turnLog.push({ own: now - head.began, total: now - head.began });
@@ -172,8 +174,87 @@ LF.ui = {};
     ctx.fillRect(c * CW + CW * (1 - s) / 2 + 4, GRID_Y + r * CH + CH * (1 - s) / 2 + 4, CW * s - 8, CH * s - 8);
   }
 
+  /* the board as the lane beats have played it so far: raids and thrown rubble that have not happened yet still show the old tile.
+     Returns the per-cell override, the number of raids still to land per column, and whether a cell shows live. */
+  var over = { cells: {}, raids: [0, 0, 0, 0, 0, 0] };
+  function boardState() {
+    var i, j, t, lt, p, key, o = {}, raids = [0, 0, 0, 0, 0, 0];
+    for (i = 0; i < laneQ.length; i++) {
+      t = laneQ[i];
+      lt = i === 0 ? t.lt : -1;
+      if (!t.turn.gridPre) continue;
+      for (j = 0; j < t.turn.pend.length; j++) {
+        p = t.turn.pend[j];
+        key = p.row + ',' + p.col;
+        if (!(key in o)) o[key] = t.turn.gridPre[p.row][p.col];
+        if (p.at <= lt) o[key] = p.kind === 'raid' ? null : 'rubble';
+        else if (p.kind === 'raid') raids[p.col] += 1;
+      }
+    }
+    over.cells = o;
+    over.raids = raids;
+  }
+
+  function viewHeights() {
+    return G.heights.map(function (h, c) { return h + over.raids[c]; });
+  }
+
+  /* a lost space of the yard: scorched bare ground with a mark, never a tile */
+  function drawLost(c, r) {
+    var x = c * CW, y = GRID_Y + r * CH, gr = ctx.createRadialGradient(x + CW / 2, y + CH / 2, 3, x + CW / 2, y + CH / 2, CW * 0.7), i;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 2, CW - 4, CH - 4, 5);
+    gr.addColorStop(0, 'rgba(82,36,16,0.96)');
+    gr.addColorStop(1, 'rgba(16,8,4,0.97)');
+    ctx.fillStyle = gr;
+    ctx.fill();
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(150,50,30,0.7)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(214,84,36,0.75)';
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+    for (i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + 10 + i * 11, y + 46 - (i % 2) * 6);
+      ctx.lineTo(x + 14 + i * 11, y + 38 - (i % 2) * 4);
+      ctx.stroke();
+    }
+    if ((c + r) % 2) {
+      ctx.strokeStyle = '#9c9484';
+      ctx.lineWidth = 2.6;
+      for (i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + 21 + i * 8, y + 14);
+        ctx.quadraticCurveTo(x + 24 + i * 8, y + 26, x + 20 + i * 8, y + 38);
+        ctx.stroke();
+      }
+    } else {
+      ctx.globalAlpha = 0.7;
+      A.draw(ctx, 'icons/goblin-skull', x + CW / 2 - 13, y + CH / 2 - 17, 26, 26, '#9c9484');
+    }
+    ctx.restore();
+  }
+
   function drawGrid(v) {
-    var g = v.grid, r, c, key, k, moving = {}, skip = v.skip || {};
+    var g = v.grid, r, c, key, k, moving = {}, skip = v.skip || {}, ov = over.cells, anyOv = false;
+    for (key in ov) { anyOv = true; break; }
+    if (anyOv && !v.fallMoves) {
+      g = g.map(function (row) { return row.slice(); });
+      for (key in ov) {
+        r = +key.split(',')[0];
+        c = +key.split(',')[1];
+        if (g[r][c] === null || g[r][c] === 'rubble') g[r][c] = ov[key];
+      }
+    }
+    for (r = 0; r < LF.ROWS; r++) {
+      for (c = 0; c < LF.COLS; c++) {
+        if (G.grid[r][c] === null && !(ov[r + ',' + c] !== undefined && ov[r + ',' + c] !== null)) drawLost(c, r);
+      }
+    }
     if (v.fallMoves) {
       ctx.save();
       ctx.beginPath();
@@ -200,10 +281,21 @@ LF.ui = {};
     for (r = 0; r < LF.ROWS; r++) {
       for (c = 0; c < LF.COLS; c++) {
         key = r + ',' + c;
-        if (moving[key] || skip[key]) continue;
+        if (moving[key] || skip[key] || g[r][c] === null) continue;
         if (v.swell && v.swell.keys[key]) { drawSwell(g[r][c], c, r, v.swell.k); continue; }
         drawTile(g[r][c], c * CW, GRID_Y + r * CH, v.pop === undefined ? 1 : v.pop, v.pop === undefined ? 1 : 0.7 + 0.3 * v.pop);
       }
+    }
+    if (v.raiders) {
+      v.raiders.forEach(function (n, col) {
+        var top = LF.ROWS - viewHeights()[col], pulse;
+        if (n > 0 && top < LF.ROWS) {
+          pulse = 0.55 + 0.45 * Math.sin(performance.now() / 160);
+          ctx.strokeStyle = 'rgba(230,50,40,' + pulse.toFixed(2) + ')';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(col * CW + 2, GRID_Y + top * CH + 2, CW - 4, CH - 4);
+        }
+      });
     }
     if (v.bursting) {
       k = v.bursting.k;
@@ -242,30 +334,58 @@ LF.ui = {};
   function snapView(now) {
     var head = laneQ[0], lt, info;
     if (!head) {
-      return { snap: { lanes: G.lanes, entrance: G.entrance, telegraphs: G.telegraphs, lives: G.lives, gateHp: G.gateHp, base: G.base }, beat: null, ms: 0, turn: null, lt: 0 };
+      return { snap: C.cloneSnap(G), beat: null, ms: 0, turn: null, lt: 0 };
     }
     lt = Math.max(0, head.lt);
     info = C.at(head.turn, lt);
     return { snap: info.beat.before, beat: info.beat, ms: info.ms, turn: head.turn, lt: lt };
   }
 
-  function drawFxOf(turn, lt) {
+  function drawFxOf(turn, lt, top) {
     turn.beats.forEach(function (b) {
       var ms;
       if (lt < b.start) return;
       ms = (lt - b.start) / b.scale;
-      b.fx.forEach(function (f) { S.drawFx(ctx, f, ms); });
+      b.fx.forEach(function (f) { if (!!f.top === !!top) S.drawFx(ctx, f, ms); });
     });
   }
 
+  /* the camera shake of the beat on stage (counter hits, raids, the hero's smash) */
+  function laneShake(v) {
+    var x = 0, y = 0;
+    if (!v.turn) return { x: 0, y: 0 };
+    v.turn.beats.forEach(function (b) {
+      b.marks.forEach(function (m) {
+        var ml = (v.lt - b.start) / b.scale - m.t0, k;
+        if (m.kind !== 'shake' || ml < 0 || ml >= m.dur) return;
+        k = 1 - ml / m.dur;
+        x += m.v * k * Math.sin(ml * 0.09);
+        y += m.v * k * Math.cos(ml * 0.11);
+      });
+    });
+    return { x: x, y: y };
+  }
+
+  function activeMark(v, kind) {
+    var out = null;
+    if (!v.turn) return null;
+    v.turn.beats.forEach(function (b) {
+      b.marks.forEach(function (m) {
+        var ml = (v.lt - b.start) / b.scale - m.t0;
+        if (m.kind === kind && ml >= 0 && ml < m.dur) out = { amp: 1 - ml / m.dur, v: m.v };
+      });
+    });
+    return out;
+  }
+
   function hudValues(v) {
-    var out = { lives: v.snap.lives, gate: v.snap.gateHp }, i, b, at;
+    var out = { gate: v.snap.gateHp }, i, b, at;
     if (!v.turn) return out;
     for (i = 0; i < v.turn.beats.length; i++) {
       b = v.turn.beats[i];
       at = b.start + (b.hudT !== null && b.hudT !== undefined ? b.hudT * b.scale : b.span);
       if (v.lt < at) break;
-      out = { lives: b.after.lives, gate: b.after.gateHp };
+      out = { gate: b.after.gateHp };
     }
     return out;
   }
@@ -284,19 +404,21 @@ LF.ui = {};
 
   function drawLanes(v, now) {
     var snap = v.snap, beat = v.beat, list = [], c, r, u, key, pop, ent;
-    (snap.base || []).forEach(function (b, col) {
-      if (b.trap && !(beat && beat.hideTrap && beat.hideTrap[col])) S.drawTrap(ctx, col, {});
-    });
-    (snap.base || []).forEach(function (b, col) {
-      if (b.wall > 0 && !(beat && beat.hideWall && beat.hideWall[col])) S.drawWall(ctx, col, b.wall, { layer: 'body' });
-    });
     for (c = 0; c < LF.COLS; c++) {
       for (r = 0; r < LF.LANE_LEN; r++) {
         u = snap.lanes[c][r];
         key = c + ',' + r;
         if (!u || (beat && beat.hide[key])) continue;
         (function (obj, col, row, track) {
-          list.push({ y: S.rowY(row) + LH, fn: function () { S.drawGroup(ctx, obj, col * CW, S.rowY(row), { track: track, ms: v.ms }, now); } });
+          list.push({ y: S.rowY(row) + LH, fn: function () { S.drawGroup(ctx, obj, col * CW, S.rowY(row), { track: track, ms: v.ms, row: row }, now); } });
+        })(u, c, r, beat ? beat.tracks[key] : null);
+      }
+      for (r = 0; r < LF.LANE_LEN; r++) {
+        u = snap.air && snap.air[c][r];
+        key = 'a' + c + ',' + r;
+        if (!u || (beat && beat.hide[key])) continue;
+        (function (obj, col, row, track) {
+          list.push({ y: S.rowY(row) + LH + 400, fn: function () { S.drawGroup(ctx, obj, col * CW, S.rowY(row), { track: track, ms: v.ms, row: row }, now); } });
         })(u, c, r, beat ? beat.tracks[key] : null);
       }
     }
@@ -304,16 +426,21 @@ LF.ui = {};
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (it) { it.fn(ctx); });
     ctx.globalAlpha = 1;
-    (snap.base || []).forEach(function (b, col) {
-      if (b.wall > 0 && !(beat && beat.hideWall && beat.hideWall[col])) S.drawWall(ctx, col, b.wall, { layer: 'number' });
-    });
-    if (v.turn) drawFxOf(v.turn, v.lt);
-    tails.forEach(function (t) { drawFxOf(t.turn, t.turn.total + t.age); });
 
     ent = snap.entrance;
     pop = beat && beat.pop ? beat : null;
     if (pop) ent = beat.after.entrance;
     drawEntrance(ent, beat, pop ? S.ease(v.ms / beat.dur) : 1, pop ? pop.pop : null, now, v.ms);
+    (snap.base || []).forEach(function (b, col) {
+      if (!(beat && beat.hideBase && beat.hideBase[col])) S.drawBase(ctx, col, b.stakes, b.rocks, {});
+    });
+    (snap.raiders || []).forEach(function (n, col) {
+      if (n > 0 && !(beat && beat.hideRaider && beat.hideRaider[col])) S.drawRaider(ctx, col, n, now, {});
+    });
+    if (beat && beat.overs) beat.overs.forEach(function (fn) { fn(ctx, v.ms, now); });
+    ctx.globalAlpha = 1;
+    if (v.turn) drawFxOf(v.turn, v.lt, false);
+    tails.forEach(function (t) { drawFxOf(t.turn, t.turn.total + t.age, false); });
     drawTelegraphs(snap.telegraphs, beat);
   }
 
@@ -334,20 +461,20 @@ LF.ui = {};
           drop = ms < T.heroDrop ? -34 * (1 - S.easeOut(ms / T.heroDrop)) : -5 * Math.sin(S.clamp((ms - T.heroDrop) / 150, 0, 1) * Math.PI);
         }
         ctx.globalAlpha = k;
-        S.drawGroup(ctx, body, x - 15, y + 9, { s: 0.5 * (0.6 + 0.4 * k), noNumber: true, noHero: true }, now);
+        S.drawGroup(ctx, body, x - 15, y + 4, { s: 0.5 * (0.6 + 0.4 * k), noNumber: true, noHero: true }, now);
         if ((body.G || 0) > 0) {
-          S.drawHeroFig(ctx, body, x + 15, y + 26 + drop, 38, { alpha: k }, now, null, 0);
-          S.drawHeroHp(ctx, x + 32, y + 14, body.G);
+          S.drawHeroFig(ctx, body, x + 15, y + 21 + drop, 38, { alpha: k }, now, null, 0);
+          S.drawHeroHp(ctx, x + 32, y + 8, body.G);
         }
         ctx.globalAlpha = 1;
-        if (body.n > S.MAXFIG) S.text(ctx, String(body.n), x + 15, y + 26, 10, '#fff7dc');
+        if (body.n > S.MAXFIG) S.text(ctx, String(body.n), x + 15, y + 21, 10, '#fff7dc');
       }
       spares = [['H', e.H || 0], ['S', e.S || 0], ['L', e.L || 0], ['B', e.B || 0]].filter(function (sp) { return sp[1] > 0; });
       spares.forEach(function (sp, j) {
         var kind = { H: 'shield', S: 'sword', L: 'spear', B: 'bow' }[sp[0]];
         sx = x + 32 + (j % 2) * 14;
         sy = y + 2 + Math.floor(j / 2) * 13;
-        A.draw(ctx, 'icons/' + A.tileName(kind, window.RUN), sx, sy, 12, 12, A.tileColour(kind));
+        A.draw(ctx, 'icons/' + A.iconName(A.tileName(kind, window.RUN)), sx, sy, 12, 12, A.tileColour(kind));
         S.text(ctx, String(sp[1]), sx + 10, sy + 12, 8.5, '#fff7dc');
       });
     }
@@ -355,16 +482,22 @@ LF.ui = {};
 
   function drawTelegraphs(tels, beat) {
     tels.forEach(function (t) {
-      var x0 = t.col * CW, art = A.enemyOf(t.kind);
+      var x0 = t.col * CW, art = A.enemyOf(t.kind), imp = LF.ENEMIES[t.kind] && LF.ENEMIES[t.kind].faction === 'imp';
       if (beat && beat.hideTel[t.col]) return;
-      S.plate(ctx, x0 + 3, LANE_TOP - 28, CW - 6, 24, 0.6);
+      ctx.fillStyle = imp ? 'rgba(120,24,24,0.78)' : 'rgba(40,28,18,0.6)';
+      ctx.beginPath();
+      ctx.roundRect(x0 + 3, LANE_TOP - 28, CW - 6, 24, 6);
+      ctx.fill();
       A.draw(ctx, 'icons/' + art.icon, x0 + 5, LANE_TOP - 27, 22, 22, '#c23b3b');
+      if (imp) A.draw(ctx, 'icons/horns', x0 + CW - 14, LANE_TOP - 31, 12, 12, '#d9443a');
+      if (art.wings) S.text(ctx, '^ ^', x0 + 16, LANE_TOP - 28, 8, '#ffb0a0');
+      if (t.throws) A.draw(ctx, 'tiles/rubble-t1', x0 + 4, LANE_TOP - 16, 12, 12, '#a89b86');
       S.text(ctx, String(t.n), x0 + 44, LANE_TOP - 11, 13, '#fff7dc');
     });
   }
 
   function drawHud(v) {
-    var i, vals = hudValues(v), shown = Math.min(9, G.config.lives), run = window.RUN, shake = markAmp(v, 'gate'), pulse = markAmp(v, 'life');
+    var i, vals = hudValues(v), run = window.RUN, shake = markAmp(v, 'gate'), yard = activeMark(v, 'yard'), hts = viewHeights(), bx, bh, col;
     var turnsLeft, gx = 124;
     S.plate(ctx, 3, 3, 116, 18, 0.7);
     S.text(ctx, run.step + '/' + LF.MAP.steps + ' · Turn ' + G.turn, 61, 16, 11, '#fff7dc');
@@ -385,13 +518,24 @@ LF.ui = {};
       A.draw(ctx, 'icons/relic-hourglass', gx + 22, 3, 16, 16, '#cfa13a');
       S.text(ctx, String(Math.max(0, G.config.turns - G.turn)), gx + 52, 16.5, 12, '#fff7dc');
     }
+    /* the yard: one small bar per column, how many of its six spaces are left */
     S.plate(ctx, 247, 3, 110, 18, 0.7);
-    for (i = 0; i < shown; i++) {
-      ctx.globalAlpha = i < vals.lives ? 1 : 0.25;
-      var sz = 12 + (i === vals.lives - 1 || i === vals.lives ? pulse * 4 : 0);
-      A.draw(ctx, 'icons/heart', 345 - i * 12 - sz / 2 + 6 - 6, 12 - sz / 2, sz, sz, '#d94a4a');
+    S.text(ctx, 'YARD', 263, 16, 8, '#e8d9b0');
+    for (i = 0; i < LF.COLS; i++) {
+      bx = 283 + i * 12.5;
+      bh = 12 * hts[i] / 6;
+      col = hts[i] >= 4 ? '#7cc04a' : (hts[i] >= 2 ? '#e6b030' : '#e0553a');
+      ctx.fillStyle = '#4a3b2c';
+      ctx.fillRect(bx, 6, 9, 12);
+      ctx.fillStyle = col;
+      ctx.fillRect(bx, 18 - bh, 9, bh);
+      if (yard && yard.v === i) {
+        ctx.strokeStyle = 'rgba(255,90,70,' + yard.amp.toFixed(2) + ')';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - 1.5, 4.5, 12, 15);
+      }
+      if (hts[i] <= 0) S.text(ctx, 'x', bx + 4.5, 16, 9, '#fff7dc');
     }
-    ctx.globalAlpha = 1;
   }
 
   function drawLoadout() {
@@ -444,7 +588,9 @@ LF.ui = {};
     if (!G) { requestAnimationFrame(tick); return; }
     advance(now);
     var v = snapView(now), vb;
-    var sh = M.shake(gv);
+    var sh = M.shake(gv), ls = laneShake(v);
+    boardState();
+    sh = { x: sh.x + ls.x, y: sh.y + ls.y };
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, sh.x * canvas.width / W, sh.y * canvas.height / H);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -455,6 +601,7 @@ LF.ui = {};
       var st = bsteps[bIdx];
       vb = st.view(Math.min(1, (now - bT0) / st.dur), now - bT0);
     } else vb = { grid: G.grid };
+    vb.raiders = v.snap.raiders;
     drawBoss(now, hudValues(v).gate);
     drawLanes(v, now);
     drawHud(v);
@@ -465,6 +612,8 @@ LF.ui = {};
     drawLoadout();
     drawSpeedButton();
     M.draw(ctx, gv);
+    if (v.turn) drawFxOf(v.turn, v.lt, true);
+    tails.forEach(function (t) { drawFxOf(t.turn, t.turn.total + t.age, true); });
     requestAnimationFrame(tick);
   }
 
@@ -500,7 +649,7 @@ LF.ui = {};
     if (p.x >= BTN.x - 6 && p.y >= BTN.y - 8) { C.setMode((T.mode + 1) % T.modes.length); return; }
     if (locked()) return;
     cell = cellAt(p);
-    if (!cell) return;
+    if (!cell || G.grid[cell.r][cell.c] === null) return;
     drag = { r: cell.r, c: cell.c, x0: p.x, y0: p.y, done: false };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -512,7 +661,7 @@ LF.ui = {};
     if (Math.abs(dx) > Math.abs(dy)) nc += dx > 0 ? 1 : -1;
     else nr += dy > 0 ? 1 : -1;
     drag.done = true;
-    if (nr < 0 || nr >= LF.ROWS || nc < 0 || nc >= LF.COLS) return;
+    if (nr < 0 || nr >= LF.ROWS || nc < 0 || nc >= LF.COLS || G.grid[nr][nc] === null) return;
     sel = null;
     attemptSwap(drag.r, drag.c, nr, nc);
   });

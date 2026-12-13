@@ -90,14 +90,34 @@
     return s;
   }
 
-  function heartsRow(lives, cap) {
-    var row = el('div', 'chips'), i, h;
-    for (i = 0; i < cap; i++) {
-      h = icon('heart');
-      if (i >= lives) h.style.opacity = '0.25';
-      row.appendChild(h);
-    }
+  /* the yard: six small column bars, one per lane, each as tall as the spaces it has left; hot marks the column that was lost */
+  function yardRow(heights, hot) {
+    var row = el('div', 'yard');
+    heights.forEach(function (h, i) {
+      var bar = el('span', 'ybar' + (h <= 0 ? ' zero' : (h <= 2 ? ' low' : '')) + (i === hot ? ' hot' : '')), fill = el('i');
+      fill.style.height = Math.max(0, Math.min(100, h / LF.YARD_MAX * 100)) + '%';
+      bar.appendChild(fill);
+      row.appendChild(bar);
+    });
+    row.appendChild(el('b', '', String(LF.yardTotal(heights))));
     return row;
+  }
+
+  var IMP_KINDS = { imp: 1, flyer: 1, runner: 1, demon: 1 };
+  /* the enemy kind a card answers: the weakness this seed presses that lists the card as a patch */
+  function answerKind(card) {
+    var pressed = LF.pressedWeaknesses(RUN), found = null;
+    Object.keys(LF.WEAKNESS).forEach(function (b) {
+      var w = LF.WEAKNESS[b];
+      if (w.patches.indexOf(card.id) < 0) return;
+      if (!found || pressed.indexOf(w.id) >= 0) found = w.id;
+    });
+    return found;
+  }
+  function enemyMark(kind, cls) {
+    var m = el('span', 'emark ' + (cls || '') + (IMP_KINDS[kind] ? ' imp' : ''));
+    m.appendChild(icon(A.enemyOf(kind).icon));
+    return m;
   }
 
   /* ---------- mastery: a family switches on when two of its relics are held and the board matches its core ---------- */
@@ -208,17 +228,18 @@
     return g;
   }
 
-  function pickCard(card, id, onTap) {
-    var v = cardView(card), b = el('button', 'icard ' + v.kind), held = false, timer = null, why, tip;
+  function pickCard(card, id, onTap, answers) {
+    var v = cardView(card), b = el('button', 'icard ' + v.kind + (answers ? ' answer' : '')), held = false, timer = null, why, tip;
     b.id = id;
     b.type = 'button';
     b.appendChild(img(v.iconName, 'big'));
     if (v.sym) b.appendChild(icon(v.sym, 'sym'));
     b.appendChild(el('span', 'word', v.word));
     if (v.shape) b.appendChild(shapeNode(v.shape));
+    if (answers) b.appendChild(enemyMark(answers, 'ans'));
     why = el('span', 'why', '?');
     why.setAttribute('role', 'button');
-    tip = el('div', 'tip', v.text);
+    tip = el('div', 'tip', answers ? v.text + ' Answers: ' + ((LF.ENEMIES[answers] && LF.ENEMIES[answers].label) || answers) + '.' : v.text);
     b.appendChild(why);
     b.appendChild(tip);
     function hideTip() { b.classList.remove('tipping'); }
@@ -251,6 +272,7 @@
   /* fork cards of one weapon line sit together as a pair under a signpost */
   function offerRow(choices, idOf, onPick) {
     var row = el('div', 'icards'), done = {};
+    function ans(i) { return choices.roles && choices.roles[i] === 'answer' ? answerKind(choices[i]) : null; }
     choices.forEach(function (card, i) {
       var mate, pair;
       if (done[i]) return;
@@ -261,13 +283,13 @@
           done[mate] = true;
           pair = el('div', 'pair');
           pair.appendChild(icon('card-fork', 'sign'));
-          pair.appendChild(pickCard(card, idOf(i), function () { onPick(card); }));
-          pair.appendChild(pickCard(choices[mate], idOf(mate), function () { onPick(choices[mate]); }));
+          pair.appendChild(pickCard(card, idOf(i), function () { onPick(card); }, ans(i)));
+          pair.appendChild(pickCard(choices[mate], idOf(mate), function () { onPick(choices[mate]); }, ans(mate)));
           row.appendChild(pair);
           return;
         }
       }
-      row.appendChild(pickCard(card, idOf(i), function () { onPick(card); }));
+      row.appendChild(pickCard(card, idOf(i), function () { onPick(card); }, ans(i)));
     });
     return row;
   }
@@ -401,6 +423,7 @@
         if (!dark) b.appendChild(icon(stopIcon(stop)));
         b.style.top = stopTop(stop) + 'px';
         b.style.left = stopCentre(stop) + '%';
+        if (!dark) stopMarks(box, stop);
         if (reach[stop.id]) {
           b.addEventListener('click', function () { pickStop(stop.id); });
           if (!openNode) openNode = b;
@@ -429,7 +452,7 @@
       return chip;
     });
     var bar = el('div', 'mapbar');
-    bar.appendChild(heartsRow(RUN.lives, RUN.maxLives));
+    bar.appendChild(yardRow(RUN.yard));
     if (badges.length) bar.appendChild(chipsRow('mastery', badges));
     if (held.length) bar.appendChild(chipsRow('relics', held));
     bar.appendChild(chipsRow('tiles', tiles));
@@ -444,6 +467,42 @@
     } else {
       RUN.mapGlided = true;
       view.scrollTop = target;
+    }
+  }
+
+  /* what a visible stop tells you before you go: faction (skull or horns), its heaviest threats, and what winning gives */
+  var THREAT_ORDER = ['demon', 'flyer', 'runner', 'brute', 'shieldgob', 'archer', 'imp', 'rubble'];
+  function stopMarks(box, stop) {
+    var left = stopCentre(stop) + '%', top = stopTop(stop), bar, kinds, fac, rw;
+    fac = el('span', 'sfaction');
+    if (stop.faction === 'bone' || stop.faction === 'mixed') fac.appendChild(icon('goblin-skull'));
+    if (stop.faction === 'imp' || stop.faction === 'mixed') fac.appendChild(img('icons/horns'));
+    fac.style.left = left;
+    fac.style.top = (top - 7) + 'px';
+    fac.style.marginLeft = (stop.type === 'boss' ? -48 : -42) + 'px';
+    box.appendChild(fac);
+    if (stop.reward) {
+      rw = el('span', 'sreward ' + stop.reward);
+      rw.appendChild(img(A.REWARD_ICON[stop.reward]));
+      rw.style.left = left;
+      rw.style.top = (top - 7) + 'px';
+      rw.style.marginLeft = (stop.type === 'boss' ? 26 : 20) + 'px';
+      box.appendChild(rw);
+    }
+    if (stop.threat) {
+      kinds = THREAT_ORDER.filter(function (k) { return stop.threat[k] > 0; }).sort(function (a, b) { return stop.threat[b] - stop.threat[a]; }).slice(0, 3);
+      if (kinds.length) {
+        bar = el('div', 'sthreat');
+        bar.style.left = left;
+        bar.style.top = (top + (stop.type === 'boss' ? 64 : 54)) + 'px';
+        kinds.forEach(function (k) {
+          var t = k === 'rubble' ? el('span', 'tmark rub') : enemyMark(k, 'tmark'), i;
+          if (k === 'rubble') t.appendChild(img(A.tileArt('rubble', RUN)));
+          for (i = 0; i < stop.threat[k]; i++) t.appendChild(el('u'));
+          bar.appendChild(t);
+        });
+        box.appendChild(bar);
+      }
     }
   }
 
@@ -470,17 +529,36 @@
   function runAuto() {
     var res = LF.botBattle(G, auto), stats = el('div', 'stats');
     stats.appendChild(stat('relic-hourglass', String(res.turns)));
-    stats.appendChild(stat('heart', '-' + res.livesLost));
+    stats.appendChild(yardRow(G.heights));
+    if (res.yardLost > 0) stats.appendChild(el('span', 'stat lost', '-' + res.yardLost));
     showCard([head(res.won ? 'trophy' : 'goblin-skull'), stats, goButton('result-continue', onBattleEnd)]);
   }
 
   function showReward() {
-    var choices = LF.rewardChoices(RUN, LF.makeRng(RUN.seed * 31 + RUN.battle + 1));
-    showCard([head(choices[0].relic ? 'relic-medal' : 'trophy'), offerRow(choices, function (i) { return 'reward-' + i; }, function (choice) {
+    var choices = LF.rewardChoices(RUN, LF.makeRng(RUN.seed * 31 + RUN.battle + 1)), nodes = [head(choices[0].relic ? 'relic-medal' : 'trophy'), offerRow(choices, function (i) { return 'reward-' + i; }, function (choice) {
       var before = masterySet(), art0 = artSnapshot();
       LF.applyReward(RUN, choice.id);
       afterPick(before, art0);
-    })]);
+    })];
+    if (!choices[0].relic && LF.canSkip(RUN)) nodes.push(skipButton());
+    showCard(nodes);
+  }
+
+  /* skip the offer: restores one yard space, or two soldiers on the board when the yard is whole */
+  function skipButton() {
+    var b = el('button', 'btn small skip'), whole = RUN.yard.every(function (h) { return h >= LF.YARD_MAX; });
+    b.id = 'skip-reward';
+    b.type = 'button';
+    b.appendChild(el('span', 'skiplabel', 'Skip'));
+    if (whole) {
+      b.appendChild(tileIcon('person'));
+      b.appendChild(el('span', 'num', '+' + LF.SKIP_SOLDIERS));
+    } else {
+      b.appendChild(yardRow(RUN.yard.map(function (h, i) { return i === RUN.yard.indexOf(Math.min.apply(null, RUN.yard)) ? h + 1 : h; })));
+      b.appendChild(el('span', 'num', '+1'));
+    }
+    b.addEventListener('click', function () { LF.skipReward(RUN); showMap(); });
+    return b;
   }
 
   /* ---------- camp ---------- */
@@ -501,12 +579,30 @@
   }
 
   function showCamp() {
-    var pair = el('div', 'camp-pair'), drill;
-    pair.appendChild(campButton('camp-mend', 'heart', 'card-plus', '+' + LF.MAP.campMend, function () { leaveCamp('mend'); }));
-    drill = campButton('camp-drill', 'hero-helmet', 'card-minus', '', showDrill);
-    if (LF.drillKinds(RUN).length === 0) drill.disabled = true;
-    pair.appendChild(drill);
-    showCard([head('campfire'), heartsRow(RUN.lives, RUN.maxLives), pair]);
+    var pair = el('div', 'camp-pair'), choices = LF.campChoices(RUN);
+    if (choices.length > 2) pair.className += ' three';
+    choices.slice(0, 3).forEach(function (c) {
+      if (c === 'mend') pair.appendChild(campButton('camp-mend', 'relic-hearth', 'card-plus', '+' + (LF.MAP.campMend + RUN.campBonus), function () { leaveCamp('mend'); }));
+      else if (c === 'drill') pair.appendChild(campButton('camp-drill', 'hero-helmet', 'card-minus', '', showDrill));
+      else pair.appendChild(campButton('camp-drop', 'card-lock', 'card-minus', '', showDrop));
+    });
+    showCard([head('campfire'), yardRow(RUN.yard), pair]);
+  }
+
+  /* drop a tile kind for good (or clear the run-long rubble): at most three shown, rubble first */
+  function showDrop() {
+    var all = LF.dropKinds(RUN), rng = LF.makeRng(RUN.seed * 23 + RUN.battle + 1), kinds = all.filter(function (k) { return k === 'rubble'; }), rest = all.filter(function (k) { return k !== 'rubble'; }), row = el('div', 'icards'), i;
+    while (kinds.length < 3 && rest.length) { i = Math.floor(rng() * rest.length); kinds.push(rest.splice(i, 1)[0]); }
+    kinds.forEach(function (kind) {
+      var card = { id: 'drop-' + kind, kind: 'trim', tile: kind, title: '', text: kind === 'rubble' ? 'Clear the rubble that is placed on every board.' : 'Remove this tile from the board for good; soldiers take its place.' };
+      var b = pickCard(card, 'drop-' + kind, function () { leaveCamp('drop', kind); });
+      b.querySelector('.word').textContent = kind === 'rubble' ? 'No rubble' : 'Drop';
+      row.appendChild(b);
+    });
+    var back = button('drop-back', '', showCamp, 'small');
+    back.setAttribute('aria-label', 'Back');
+    back.appendChild(el('span', 'go back'));
+    showCard([head('campfire'), row, back]);
   }
 
   function showDrill() {
@@ -533,12 +629,13 @@
   function showLost() {
     var stats = el('div', 'stats');
     stats.appendChild(stat('stop-battle', RUN.step + '/' + LF.MAP.steps));
+    stats.appendChild(yardRow(G.heights, G.heights.indexOf(0)));
     showCard([head('goblin-skull'), stats, button('new-run', 'Again', newRun)]);
   }
 
   function showWon() {
     var stats = el('div', 'stats');
-    stats.appendChild(stat('heart', String(RUN.lives)));
+    stats.appendChild(yardRow(RUN.yard));
     showCard([head('trophy'), stats, button('new-run', 'Again', newRun)]);
   }
 

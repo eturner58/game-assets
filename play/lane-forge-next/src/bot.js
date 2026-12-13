@@ -3,7 +3,8 @@ if (typeof globalThis !== 'undefined') globalThis.LF = LF;
 
 LF.BOT_TURN_CAP = 200;
 
-LF.botLevels = ['random', 'greedy'];
+// greedy: lane-aware (scores enemy strength removed, gate damage, yard kept, soldiers and base built). cascade: takes the move that clears the most tiles. random: any legal move.
+LF.botLevels = ['random', 'greedy', 'cascade'];
 
 LF.botCloneState = function (state, rngSeed) {
   var c = {}, k;
@@ -13,6 +14,9 @@ LF.botCloneState = function (state, rngSeed) {
   c.entrance = JSON.parse(JSON.stringify(state.entrance));
   c.telegraphs = JSON.parse(JSON.stringify(state.telegraphs));
   c.base = JSON.parse(JSON.stringify(state.base));
+  c.heights = state.heights.slice();
+  c.air = JSON.parse(JSON.stringify(state.air));
+  c.raiders = JSON.parse(JSON.stringify(state.raiders));
   c.rng = LF.makeRng(rngSeed);
   return c;
 };
@@ -23,14 +27,18 @@ LF.botEnemyDanger = function (state) {
     for (r = 0; r < LF.LANE_LEN; r++) {
       u = state.lanes[c][r];
       if (u && u.side === 'enemy') total += u.n * (1 + r / 3);
+      u = state.air && state.air[c][r];
+      if (u) total += u.n * (1 + r / 3);
     }
+    if (state.raiders && state.raiders[c]) total += state.raiders[c].n * 3;
   }
   return total;
 };
 
 LF.botWall = function (state) {
   var total = 0, c;
-  for (c = 0; c < LF.COLS; c++) total += state.base[c].wall + (state.base[c].trap ? 3 : 0);
+  var kill = LF.stakeKillOf(state);
+  for (c = 0; c < LF.COLS; c++) total += state.base[c].stakes * kill + state.base[c].rocks * 2;
   return total;
 };
 
@@ -59,7 +67,7 @@ LF.botSquadStrength = function (state) {
 LF.botScore = function (before, after) {
   var s = LF.botEnemyDanger(before) - LF.botEnemyDanger(after);
   if (before.gateHp !== null) s += before.gateHp - after.gateHp;
-  s += 12 * (after.lives - before.lives);
+  s += 14 * (LF.yardTotal(after.heights) - LF.yardTotal(before.heights));
   s += 0.3 * (LF.botSquadStrength(after) - LF.botSquadStrength(before));
   s += 0.25 * (LF.botWall(after) - LF.botWall(before));
   if (after.over) s += after.won ? 60 : -60;
@@ -71,6 +79,21 @@ LF.botMove = function (state, level) {
   var best = null, bestScore = -Infinity, i, mv, copy, score, seed;
   if (moves.length === 0) return null;
   if (level === 'random') return moves[Math.floor(state.rng() * moves.length)];
+  if (level === 'cascade') {
+    seed = state.seed * 7919 + state.turn;
+    for (i = 0; i < moves.length; i++) {
+      mv = moves[i];
+      if (mv.r1 > mv.r2 || (mv.r1 === mv.r2 && mv.c1 > mv.c2)) continue;
+      copy = LF.botCloneState(state, seed);
+      score = LF.applyMove(copy, mv.r1, mv.c1, mv.r2, mv.c2).filter(function (e) { return e.type === 'clear'; })
+        .reduce(function (n, e) { return n + e.cells.length; }, 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = mv;
+      }
+    }
+    return best;
+  }
   if (level !== 'greedy') throw new Error('unknown bot level ' + level);
   seed = state.seed * 7919 + state.turn;
   for (i = 0; i < moves.length; i++) {
@@ -88,14 +111,14 @@ LF.botMove = function (state, level) {
 };
 
 LF.botBattle = function (state, level, cap) {
-  var limit = cap || LF.BOT_TURN_CAP, startLives = state.lives, turns = 0, mv;
+  var limit = cap || LF.BOT_TURN_CAP, startYard = LF.yardTotal(state.heights), turns = 0, mv;
   while (!state.over && turns < limit) {
     mv = LF.botMove(state, level);
     if (!mv) break;
     LF.applyMove(state, mv.r1, mv.c1, mv.r2, mv.c2);
     turns += 1;
   }
-  return { won: state.won, turns: turns, livesLost: startLives - state.lives };
+  return { won: state.won, turns: turns, yardLost: startYard - LF.yardTotal(state.heights) };
 };
 
 if (typeof module !== 'undefined') module.exports = LF;

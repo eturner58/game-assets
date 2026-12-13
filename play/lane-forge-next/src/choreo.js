@@ -1,8 +1,8 @@
 /* LF.choreo - turns the event log of one move into staged beats for the lane field.
    Pure data plus small draw closures. LF.choreo.ACTS is keyed by event type: one entry stages one kind of event.
-   An event type with no entry is replayed into the picture silently and given no beat of its own. */
+   LF.choreo.EVENTS says, for every event type the rules emit, which part of the front end shows it. */
 LF.choreo = (function () {
-  var C = {}, S = LF.stage, CW = S.CW, LH = S.LANE_H, ROWS = LF.ROWS;
+  var C = {}, S = LF.stage, CW = S.CW, LH = S.LANE_H, ROWS = LF.ROWS, GRID_Y = S.GRID_Y, BCH = S.CH;
   var RELEASE = { bow: 265, rock: 205, sling: 260 };
 
   /* every duration of a turn, in ms at speed 1: the grid steps (read by render.js and match.js) and the lane beats.
@@ -10,7 +10,7 @@ LF.choreo = (function () {
   var T = {
     swap: 180, flash: 250, pop: 200, hold: 30, holdFast: 0, fallPerCell: 80, bounce: 60, settle: 40, fly: 380, puff: 260, shake: 160,
     reshuffle: 220, boost: 0.05, boostMax: 0.1,
-    lanePrefix: 40, form: 100, laneBudget: 2200, heroBeat: 480, heroDrop: 210, build: 280,
+    lanePrefix: 40, form: 100, laneBudget: 2400, heroBeat: 480, heroDrop: 210, build: 280, freeze: 110,
     gridSpeed: 1, laneSpeed: 1, mode: 0,
     modes: [{ name: 'Full', grid: 1, lane: 1 }, { name: 'Quick', grid: 1, lane: 2.2 }, { name: 'Fast', grid: 2.5, lane: 4 }]
   };
@@ -29,7 +29,18 @@ LF.choreo = (function () {
     if (asked && +asked[1] > 0) { T.gridSpeed = T.laneSpeed = Math.min(8, Math.max(0.25, +asked[1])); }
   })();
   C.T = T;
-  var MOVE_ONLY = { step: 1, enemyStep: 1, enter: 1, spawn: 1, leave: 1, unstun: 1 };
+  var MOVE_ONLY = { step: 1, enemyStep: 1, enter: 1, spawn: 1, leave: 1, unstun: 1, airStep: 1 };
+
+  /* every event type the rules emit and where the front end shows it:
+     act = a staged beat (ACTS); grid = the grid playback in render.js; form = the squad-forming beat; replay = applied to the picture silently */
+  C.EVENTS = {
+    swap: 'grid', clear: 'grid', fall: 'grid', reshuffle: 'grid',
+    unit: 'form', heroHeal: 'act', heroArrive: 'act (with its hit and kill)', base: 'act',
+    charge: 'act', hit: 'act', kill: 'act', clash: 'act', volley: 'act', passThrough: 'act',
+    step: 'act', enemyStep: 'act', enter: 'act', spawn: 'act', leave: 'act', gateHit: 'act', airStep: 'act',
+    stakes: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
+    unstun: 'replay'
+  };
 
   function cx(col) { return col * CW + CW / 2; }
 
@@ -38,10 +49,12 @@ LF.choreo = (function () {
   function cloneSnap(s) {
     return {
       lanes: s.lanes.map(function (col) { return col.map(cloneObj); }),
+      air: (s.air || []).map(function (col) { return col.map(function (u) { return u ? Object.assign({}, u, { air: true }) : null; }); }),
       entrance: s.entrance.map(function (e) { return { S: e.S, B: e.B, H: e.H || 0, L: e.L || 0, body: cloneObj(e.body) }; }),
       telegraphs: s.telegraphs.map(function (t) { return Object.assign({}, t); }),
-      lives: s.lives, gateHp: s.gateHp,
-      base: (s.base || []).map(function (b) { return { wall: b.wall, trap: !!b.trap }; })
+      gateHp: s.gateHp,
+      base: (s.base || []).map(function (b) { return { stakes: b.stakes, rocks: b.rocks }; }),
+      raiders: (s.raiders || []).map(function (r) { return r && typeof r === 'object' ? r.n : (r || 0); })
     };
   }
   C.cloneSnap = cloneSnap;
@@ -62,12 +75,6 @@ LF.choreo = (function () {
     return u && (u.G || 0) > 0 ? { obj: u, row: -1 } : null;
   }
 
-  /* what a barricade hit costs the attacker besides the wall: mirrors LF.hitBarricade */
-  function retort(before) {
-    var cfg = S.cfg || {}, fort = cfg.mastery && cfg.mastery.fort;
-    return (cfg.palisade ? 1 : 0) + ((cfg.battlements || fort) ? Math.ceil(before / LF.POWER.retort) : 0);
-  }
-
   /* a squad with a hero: the soldiers shown exclude the hero, and the hero takes the first falls */
   function heroSplit(obj, nAfter, fallen) {
     var g = obj && (obj.G || 0) > 0 ? obj.G : 0, gA = g ? Math.max(0, g - fallen) : 0;
@@ -79,8 +86,11 @@ LF.choreo = (function () {
     t.n = a.n; t.S = a.S; t.B = a.B; t.H = a.H; t.L = a.L;
   }
 
+  function layerOf(snap, air) { return air ? snap.air : snap.lanes; }
+  function keyOf(col, row, air) { return (air ? 'a' : '') + col + ',' + row; }
+
   function replay(snap, ev) {
-    var L = snap.lanes, E = snap.entrance, u, m, t, e, i;
+    var L = snap.lanes, E = snap.entrance, u, m, t, e, i, A = snap.air, lay;
     if (ev.type === 'unit') {
       if (!E[ev.col]) return;
       u = LF.makeUnit(ev.n, ev.S, ev.B, ev.H, ev.L);
@@ -91,19 +101,16 @@ LF.choreo = (function () {
     } else if (ev.type === 'heroHeal') {
       m = findHeroIn(snap, ev.col);
       if (m) { m.obj.G = ev.G; m.obj.GM = ev.G; }
-    } else if (ev.type === 'wall') {
-      if (snap.base[ev.col]) snap.base[ev.col].wall = ev.wall;
-    } else if (ev.type === 'trapLaid') {
-      if (snap.base[ev.col]) snap.base[ev.col].trap = true;
-    } else if (ev.type === 'trap') {
-      if (snap.base[ev.col]) snap.base[ev.col].trap = false;
+    } else if (ev.type === 'base') {
+      if (snap.base[ev.col]) snap.base[ev.col] = { stakes: ev.stakes, rocks: ev.rocks };
+    } else if (ev.type === 'stakes') {
       e = L[ev.col] && L[ev.col][ev.row];
-      if (e) { e.n -= ev.dmg; if (ev.killed) L[ev.col][ev.row] = null; }
-    } else if (ev.type === 'barricade') {
+      if (snap.base[ev.col]) snap.base[ev.col].stakes = ev.stakes;
+      if (e) { e.n = ev.nAfter; if (ev.killed) L[ev.col][ev.row] = null; }
+    } else if (ev.type === 'rockHold') {
       e = L[ev.col] && L[ev.col][ev.row];
-      if (e && snap.base[ev.col]) e.n -= retort(snap.base[ev.col].wall);
-      if (snap.base[ev.col]) snap.base[ev.col].wall = ev.wall;
-      if (e && ev.killed) L[ev.col][ev.row] = null;
+      if (snap.base[ev.col]) snap.base[ev.col].rocks = ev.rocks;
+      if (e) { e.n = ev.nAfter; e.hold = ev.turnsLeft; if (ev.killed) L[ev.col][ev.row] = null; }
     } else if (ev.type === 'enter') {
       if (!E[ev.col] || !L[ev.col]) return;
       L[ev.col][LF.ROWS - 1] = E[ev.col].body;
@@ -112,16 +119,36 @@ LF.choreo = (function () {
       if (!L[ev.col]) return;
       L[ev.col][ev.to] = L[ev.col][ev.from];
       L[ev.col][ev.from] = null;
-    } else if (ev.type === 'leave' || ev.type === 'kill') {
+    } else if (ev.type === 'airStep') {
+      if (!A[ev.col]) return;
+      A[ev.col][ev.to] = A[ev.col][ev.from];
+      A[ev.col][ev.from] = null;
+    } else if (ev.type === 'leave') {
       if (L[ev.col]) L[ev.col][ev.row] = null;
+    } else if (ev.type === 'kill') {
+      lay = layerOf(snap, ev.air);
+      if (lay[ev.col]) lay[ev.col][ev.row] = null;
     } else if (ev.type === 'breach') {
-      if (L[ev.col]) L[ev.col][ev.row] = null;
-      snap.lives = ev.lives;
+      lay = layerOf(snap, ev.flyer);
+      if (lay[ev.col]) lay[ev.col][ev.row] = null;
+      snap.raiders[ev.col] = ev.raider;
+    } else if (ev.type === 'raiderClash') {
+      m = E[ev.col] && E[ev.col].body;
+      if (m) {
+        setSquad(m, ev.squadAfter);
+        if ((m.G || 0) > 0) m.G = Math.max(0, m.G - ev.fallen);
+        if (ev.killedA) E[ev.col].body = null;
+      }
+      if (ev.target === 'raider') snap.raiders[ev.col] = ev.killedB ? 0 : ev.enemyAfter;
+      else {
+        e = L[ev.col] && L[ev.col][ROWS - 1];
+        if (e) { e.n = ev.enemyAfter; if (ev.killedB) L[ev.col][ROWS - 1] = null; }
+      }
     } else if (ev.type === 'gateHit') {
       if (L[ev.col]) L[ev.col][0] = null;
       if (snap.gateHp !== null && snap.gateHp !== undefined) snap.gateHp = Math.max(0, snap.gateHp - ev.dmg);
     } else if (ev.type === 'hit') {
-      t = L[ev.col] && L[ev.col][ev.row];
+      t = layerOf(snap, ev.air)[ev.col] && layerOf(snap, ev.air)[ev.col][ev.row];
       if (t) t.n -= ev.dmg;
     } else if (ev.type === 'clash') {
       if (!L[ev.col]) return;
@@ -132,7 +159,7 @@ LF.choreo = (function () {
       if (e) e.n = ev.enemyAfter;
       if (ev.killedA) L[ev.col][ev.rowA] = null;
       if (ev.killedB) L[ev.col][ev.rowB] = null;
-    } else if (ev.type === 'volley') {
+    } else if (ev.type === 'volley' || ev.type === 'passThrough') {
       t = L[ev.col] && L[ev.col][ev.rowB];
       if (t && (t.G || 0) > 0) t.G = Math.max(0, t.G - ev.fallen);
       setSquad(t, ev.squadAfter);
@@ -145,13 +172,14 @@ LF.choreo = (function () {
         else { e.n -= h.dmg; e.stun = true; }
       });
     } else if (ev.type === 'unstun') {
-      e = L[ev.col] && L[ev.col][ev.row];
+      e = layerOf(snap, ev.air)[ev.col] && layerOf(snap, ev.air)[ev.col][ev.row];
       if (e) e.stun = false;
     } else if (ev.type === 'spawn') {
       for (i = 0; i < snap.telegraphs.length; i++) {
         if (snap.telegraphs[i].col === ev.col) {
           t = snap.telegraphs.splice(i, 1)[0];
-          if (L[ev.col]) L[ev.col][0] = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false };
+          lay = layerOf(snap, ev.air);
+          if (lay[ev.col]) lay[ev.col][0] = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false, air: !!ev.air };
           break;
         }
       }
@@ -160,23 +188,26 @@ LF.choreo = (function () {
   C.replay = replay;
 
   /* ---------- beat builder ---------- */
+  var curGridPre = null;
+
   function Builder(snap, moveOnly) {
     this.before = cloneSnap(snap);
     this.cur = snap;
     this.moveOnly = moveOnly;
-    this.hide = {}; this.hideEnt = {}; this.hideTel = {}; this.hideWall = {}; this.hideTrap = {}; this.moved = {};
-    this.tracks = {}; this.acts = []; this.fx = []; this.marks = [];
+    this.hide = {}; this.hideEnt = {}; this.hideTel = {}; this.hideBase = {}; this.hideRaider = {}; this.moved = {};
+    this.tracks = {}; this.acts = []; this.overs = []; this.fx = []; this.marks = []; this.pend = [];
+    this.baseTl = {}; this.raiderTl = {};
     this.end = 0; this.shooters = {}; this.skip = {}; this.hudT = null;
   }
   Builder.prototype.lag = function (col) { return col * (this.moveOnly ? 18 : 45); };
   Builder.prototype.endAt = function (t) { if (t > this.end) this.end = t; };
-  Builder.prototype.track = function (col, row) {
-    var key = col + ',' + row;
-    if (!this.tracks[key]) this.tracks[key] = S.newTrack(this.before.lanes[col][row] || this.cur.lanes[col][row]);
+  Builder.prototype.track = function (col, row, air) {
+    var key = keyOf(col, row, air);
+    if (!this.tracks[key]) this.tracks[key] = S.newTrack(layerOf(this.before, air)[col][row] || layerOf(this.cur, air)[col][row]);
     return this.tracks[key];
   };
-  Builder.prototype.trackAt = function (col, row) { return this.moved[col + ',' + row] || this.track(col, row); };
-  Builder.prototype.hideCell = function (col, row) { this.hide[col + ',' + row] = true; };
+  Builder.prototype.trackAt = function (col, row, air) { return this.moved[keyOf(col, row, air)] || this.track(col, row, air); };
+  Builder.prototype.hideCell = function (col, row, air) { this.hide[keyOf(col, row, air)] = true; };
   Builder.prototype.addFx = function (f) { this.fx.push(f); this.endAt(f.t0 + Math.min(f.dur, 320)); };
   Builder.prototype.piece = function (name, t0, dur, x, y, size, angle) {
     this.addFx({ kind: 'piece', name: name, t0: t0, dur: dur, x: x, y: y, size: size, angle: angle });
@@ -187,10 +218,62 @@ LF.choreo = (function () {
   Builder.prototype.float = function (str, t0, x, y, fill, size) {
     this.addFx({ kind: 'text', t0: t0, dur: 650, x: x, y: y, str: str, fill: fill, size: size });
   };
+  /* effects that must show over the grid (they cross the board): flagged top */
+  Builder.prototype.topFx = function (f) { f.top = true; this.addFx(f); };
   Builder.prototype.mark = function (kind, t0, dur, extra) {
     this.marks.push({ kind: kind, t0: t0, dur: dur, v: extra });
-    if (this.hudT === null || t0 < this.hudT) this.hudT = t0 + dur * 0.4;
+    if ((kind === 'gate' || kind === 'yard') && (this.hudT === null || t0 < this.hudT)) this.hudT = t0 + dur * 0.4;
     this.endAt(t0 + dur);
+  };
+
+  /* the base square's stakes and rocks over time: one drawing for the whole beat, switched at the given times */
+  Builder.prototype.baseTimeline = function (col) {
+    var tl = this.baseTl[col], b, steps;
+    if (tl) return tl;
+    b = this.before.base[col] || { stakes: 0, rocks: 0 };
+    steps = [{ t0: -1, stakes: b.stakes, rocks: b.rocks, pop: 0 }];
+    tl = this.baseTl[col] = { steps: steps };
+    this.hideBase[col] = true;
+    this.overs.push(function (ctx, ms) {
+      var cur = steps[0], i, k;
+      for (i = 0; i < steps.length; i++) if (ms >= steps[i].t0) cur = steps[i];
+      k = cur.pop ? S.clamp((ms - cur.t0) / cur.pop, 0, 1) : 1;
+      S.drawBase(ctx, col, cur.stakes, cur.rocks, { k: k });
+    });
+    return tl;
+  };
+  Builder.prototype.baseSet = function (col, t0, stakes, rocks, pop) {
+    var tl = this.baseTimeline(col);
+    tl.steps.push({ t0: t0, stakes: stakes, rocks: rocks, pop: pop || 0 });
+    tl.steps.sort(function (a, b) { return a.t0 - b.t0; });
+  };
+  Builder.prototype.baseNow = function (col) {
+    var steps = this.baseTimeline(col).steps;
+    return steps[steps.length - 1];
+  };
+
+  /* the raider on the base square over time (n at a time; 0 fades it out) */
+  Builder.prototype.raiderTimeline = function (col) {
+    var tl = this.raiderTl[col], n0, steps;
+    if (tl) return tl;
+    n0 = this.before.raiders[col] || 0;
+    steps = [{ t0: -1, n: n0 }];
+    tl = this.raiderTl[col] = { steps: steps };
+    this.hideRaider[col] = true;
+    this.overs.push(function (ctx, ms, now) {
+      var cur = steps[0], prev = steps[0], i, a = 1;
+      for (i = 0; i < steps.length; i++) if (ms >= steps[i].t0) { prev = cur; cur = steps[i]; }
+      if (cur.n <= 0) {
+        a = 1 - S.clamp((ms - cur.t0) / 300, 0, 1);
+        if (a > 0 && prev.n > 0) S.drawRaider(ctx, col, prev.n, now, { alpha: a });
+      } else S.drawRaider(ctx, col, cur.n, now, { alpha: a });
+    });
+    return tl;
+  };
+  Builder.prototype.raiderSet = function (col, t0, n) {
+    var tl = this.raiderTimeline(col);
+    tl.steps.push({ t0: t0, n: n });
+    tl.steps.sort(function (a, b) { return a.t0 - b.t0; });
   };
 
   /* the hero's hit points and film row follow the same beats as the soldiers' casualties */
@@ -212,13 +295,16 @@ LF.choreo = (function () {
     return dead;
   }
 
-  function clone(B, col, row) { return cloneObj(B.cur.lanes[col] && B.cur.lanes[col][row]); }
+  function clone(B, col, row, air) {
+    var u = layerOf(B.cur, air)[col] && layerOf(B.cur, air)[col][row];
+    return u ? Object.assign({}, u, air ? { air: true } : null) : null;
+  }
 
   /* a group that walks between two points; the cell it left is hidden from the still picture */
   function mover(B, obj, col, p) {
-    var t0 = p.t0, dur = p.dur;
+    var t0 = p.t0, dur = p.dur, air = !!obj.air;
     if (!p.track && obj.side === 'enemy') p.track = S.newTrack(obj);
-    if (p.track && p.toRow !== undefined) B.moved[col + ',' + p.toRow] = p.track;
+    if (p.track && p.toRow !== undefined) B.moved[keyOf(col, p.toRow, air)] = p.track;
     B.endAt(t0 + dur);
     B.acts.push(function (list, ms, now) {
       var k = S.ease((ms - t0) / dur), y = S.lerp(p.yA, p.yB, k), o = {
@@ -226,8 +312,37 @@ LF.choreo = (function () {
         alpha: S.lerp(p.a0 === undefined ? 1 : p.a0, p.a1 === undefined ? 1 : p.a1, p.fadeLate ? S.clamp((k - 0.4) / 0.6, 0, 1) : k),
         track: p.track, ms: ms
       };
-      list.push({ y: y + LH, fn: function (ctx) { S.drawGroup(ctx, obj, col * CW, y, o, now); } });
+      list.push({ y: y + LH + (air ? 400 : 0), fn: function (ctx) { S.drawGroup(ctx, obj, col * CW, y, o, now); } });
     });
+  }
+
+  /* ---------- counters: the right kit lands hard, the wrong kit clinks ---------- */
+  function weaponIcon(answer) {
+    var cfg = S.cfg || {};
+    if (answer === 'spear') return 'icons/spear';
+    if (answer === 'sword') return 'icons/' + LF.art.iconName(cfg.melee || 'sword');
+    if (answer === 'ranged') return 'icons/' + LF.art.iconName(cfg.ranged || 'bow');
+    if (answer === 'shield') return 'icons/shield';
+    if (answer === 'hero') return 'icons/hero-helmet';
+    if (answer === 'horse') return 'icons/horse';
+    return 'icons/soldier';
+  }
+  function answerOf(kind) { return LF.COUNTERS[kind] ? LF.COUNTERS[kind].answer : 'anything'; }
+
+  /* a bigger impact, a short freeze frame, a small icon of the weapon that answered */
+  function counterHit(B, t, x, y, answer) {
+    B.piece('pow', t, 440, x, y, 44);
+    B.piece('spark', t + 20, 300, x - 12, y - 4, 32);
+    B.piece('spark', t + 50, 300, x + 12, y + 6, 28);
+    B.addFx({ kind: 'ring', t0: t, dur: 440, x: x, y: y + 8, r: 36, colour: '#ffe27a' });
+    B.addFx({ kind: 'icon', name: weaponIcon(answer), t0: t + 40, dur: 850, x: x + 17, y: y - 6, size: 22 });
+    B.mark('freeze', t, T.freeze);
+    B.mark('shake', t, 280, 3.2);
+  }
+  /* the wrong kit: a dull grey clink and nothing more */
+  function clink(B, t, x, y) {
+    B.piece('spark', t, 170, x, y, 13);
+    B.float('clink', t + 30, x, y - 4, '#b9b3a6', 10);
   }
 
   var ACTS = C.ACTS = {};
@@ -249,17 +364,32 @@ LF.choreo = (function () {
     ACTS.step(B, ev);
   };
 
+  /* a flyer moves a cell on its own layer above the lane; passing over a squad throws a shadow across it */
+  ACTS.airStep = function (B, ev) {
+    var obj = clone(B, ev.col, ev.from, true), t0 = B.lag(ev.col), x = cx(ev.col);
+    if (!obj) return;
+    B.hideCell(ev.col, ev.from, true);
+    mover(B, obj, ev.col, { t0: t0, dur: 200, yA: S.rowY(ev.from), yB: S.rowY(ev.to), toRow: ev.to });
+    [-8, 0, 8].forEach(function (lx, i) {
+      B.addFx({ kind: 'streak', t0: t0 + 30 + i * 25, dur: 170, x: x + lx, y: S.rowY(ev.from) - 6, dx: 0, dy: 12 });
+    });
+    if (ev.over) {
+      B.addFx({ kind: 'flash', t0: t0 + 60, dur: 260, x: ev.col * CW + 8, y: S.rowY(ev.to), w: CW - 16, h: LH, rgb: '20,10,0' });
+      B.float('over!', t0 + 80, x, S.rowY(ev.to) + 4, '#ffb0a0', 10);
+    }
+  };
+
   ACTS.enter = function (B, ev) {
     var ent = B.cur.entrance[ev.col], obj = ent && cloneObj(ent.body);
     if (!obj) return;
     B.hideEnt[ev.col] = true;
-    mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 180, yA: S.ENT_Y + 9, yB: S.rowY(LF.ROWS - 1), s0: 0.5, s1: 1, dx0: -15, dx1: 0, toRow: LF.ROWS - 1 });
+    mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 180, yA: S.ENT_Y + 4, yB: S.rowY(LF.ROWS - 1), s0: 0.5, s1: 1, dx0: -15, dx1: 0, toRow: LF.ROWS - 1 });
   };
 
   ACTS.spawn = function (B, ev) {
     var tel = B.cur.telegraphs.filter(function (t) { return t.col === ev.col; })[0], obj;
     if (!tel) return;
-    obj = { side: 'enemy', kind: tel.kind, n: tel.n, max: tel.n, stun: false, rest: false };
+    obj = { side: 'enemy', kind: tel.kind, n: tel.n, max: tel.n, stun: false, rest: false, air: !!ev.air };
     B.hideTel[ev.col] = true;
     mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 180, yA: S.rowY(-1) + 2, yB: S.rowY(0), s0: 0.8, s1: 1, a0: 0.4, a1: 1, toRow: 0 });
   };
@@ -271,14 +401,27 @@ LF.choreo = (function () {
     mover(B, obj, ev.col, { t0: B.lag(ev.col), dur: 220, yA: S.rowY(ev.row), yB: S.rowY(-1), a1: 0, fadeLate: true });
   };
 
+  /* a group (or a flyer) gets past the base: it drops onto the base square and becomes a raider. The lane flashes red. */
   ACTS.breach = function (B, ev) {
-    var obj = clone(B, ev.col, ev.row), t0 = B.lag(ev.col);
+    var air = !!ev.flyer, obj = clone(B, ev.col, ev.row, air), t0 = B.lag(ev.col), dur = 260, col = ev.col, old = B.before.raiders[col] || 0, x = cx(col), yTo = S.ENT_Y - 6, yFrom = S.rowY(ev.row);
     if (!obj) return;
-    B.hideCell(ev.col, ev.row);
-    mover(B, obj, ev.col, { t0: t0, dur: 240, yA: S.rowY(ev.row), yB: S.rowY(ROWS) + 6, a1: 0, fadeLate: true });
-    B.addFx({ kind: 'flash', t0: t0 + 150, dur: 420, x: 0, y: 0, w: 360, h: 292, rgb: '226,48,48' });
-    B.addFx({ kind: 'icon', name: 'icons/heart', t0: t0 + 150, dur: 650, x: cx(ev.col), y: S.rowY(ROWS - 1) + 10, size: 24 });
-    B.mark('life', t0 + 150, 450, ev.lives);
+    B.hideCell(col, ev.row, air);
+    B.hideRaider[col] = true;
+    B.endAt(t0 + dur + 200);
+    B.overs.push(function (ctx, ms, now) {
+      var k = S.ease((ms - t0) / dur), o;
+      if (ms < t0 + dur) {
+        if (old > 0) S.drawRaider(ctx, col, old, now, {});
+        o = { moving: ms >= t0, track: null, ms: ms, alpha: 1 };
+        S.drawGroup(ctx, Object.assign({}, obj, { air: false, tintRed: air ? true : obj.tintRed }), col * CW, S.lerp(yFrom, yTo, k), o, now);
+      } else S.drawRaider(ctx, col, ev.raider, now, {});
+    });
+    B.addFx({ kind: 'flash', t0: t0 + 150, dur: 460, x: col * CW, y: 0, w: CW, h: S.ENT_Y + S.ENT_H, rgb: '226,48,48' });
+    B.addFx({ kind: 'ring', t0: t0 + 200, dur: 420, x: x, y: S.ENT_Y + 14, r: 30, colour: '#e0553a' });
+    B.piece('dust', t0 + 190, 380, x - 8, S.ENT_Y + 16, 20);
+    B.piece('pow', t0 + 190, 360, x + 6, S.ENT_Y + 8, 28);
+    B.float('BREACH', t0 + 170, x, S.ENT_Y - 14, '#ff8a7a', 12);
+    B.mark('shake', t0 + 170, 260, 3);
   };
 
   ACTS.gateHit = function (B, ev) {
@@ -296,7 +439,7 @@ LF.choreo = (function () {
   };
 
   ACTS.kill = function (B, ev) {
-    var tr = B.track(ev.col, ev.row), obj = B.before.lanes[ev.col][ev.row] || tr.obj;
+    var tr = B.track(ev.col, ev.row, ev.air), obj = layerOf(B.before, ev.air)[ev.col][ev.row] || tr.obj;
     if (tr.killed || !obj) return;
     tr.killed = true;
     if (S.sheetOf(obj)) tr.sheet.push({ mode: 'death', t0: 0, dur: 600 });
@@ -319,14 +462,59 @@ LF.choreo = (function () {
     return null;
   }
 
+  /* the hero's arrival: a gold ghost of the hero drops onto the nearest enemy group and smashes it. The biggest moment in a battle. */
+  function heroSmash(B, ev, tgt) {
+    var col = ev.col, row = ev.row, air = !!ev.air, t0 = B.lag(col) + 20, land = t0 + 300, x = cx(col), y = S.rowY(row), tr = B.track(col, row, air), nAfter = tgt.n - ev.dmg, killed = nAfter <= 0;
+    var ht = S.newTrack({ G: 1 }), side = col < 3 ? 1 : -1, gx = x, gy = y + LH - 3 + (air ? -18 : 0), obj = { G: 1 };
+    ht.sheet.push({ mode: 'attack', t0: land, dur: 600 });
+    B.acts.push(function (list, ms, now) {
+      var u = S.clamp((ms - t0) / (land - t0), 0, 1), fade = ms > land + 380 ? 1 - S.clamp((ms - land - 380) / 260, 0, 1) : 1;
+      if (ms < t0 || fade <= 0) return;
+      list.push({ y: y + LH + 500, fn: function (ctx) {
+        ctx.save();
+        ctx.globalAlpha = 0.45 * u * fade;
+        ctx.fillStyle = '#1c120a';
+        ctx.beginPath();
+        ctx.ellipse(gx, y + LH - 4, 10 + 22 * u, 3 + 6 * u, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        S.drawHeroFig(ctx, obj, gx, gy - 150 * (1 - S.easeOut(u) * S.easeOut(u)), 92, { alpha: fade * S.clamp(u * 3, 0, 1) }, now, ht, ms);
+      } });
+    });
+    B.piece('pow', land, 520, x, y + 6, 64);
+    B.piece('spark', land + 10, 340, x - 16, y + 12, 36);
+    B.piece('spark', land + 40, 340, x + 16, y + 18, 32);
+    B.piece('dust', land + 20, 520, x - 14, y + LH - 2, 32);
+    B.piece('dust', land + 50, 520, x + 14, y + LH - 2, 28);
+    B.addFx({ kind: 'ring', t0: land, dur: 520, x: x, y: y + LH - 6, r: 60, colour: '#f2b705' });
+    B.addFx({ kind: 'ring', t0: land + 80, dur: 520, x: x, y: y + LH - 6, r: 44, colour: '#fff7dc' });
+    B.addFx({ kind: 'flash', t0: land, dur: 420, x: col * CW, y: S.LANE_TOP - 4, w: CW, h: S.ENT_Y - S.LANE_TOP + 4, rgb: '255,226,120' });
+    B.addFx({ kind: 'chips', t0: land, dur: 460, x: x, y: y + LH - 8, n: 9, size: 5, speed: 42, spread: 3.2, colour: '#f2b705', colour2: '#fff3c4' });
+    B.float('-' + ev.dmg, land + 40, x, y + 2, '#ffe27a', 20);
+    B.float('SMASH', land + 20, x, y - 10, '#fff3c4', 13);
+    B.mark('shake', land, 520, 6);
+    B.mark('freeze', land, 150);
+    tr.plays.push({ t0: land, anim: 'flinch', gap: 20 });
+    tr.nums.push({ t0: land, n: Math.max(0, nAfter) });
+    if (killed) {
+      tr.killed = true;
+      if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: land, dur: 700 });
+      else casualties(tr, tgt.n, 0, land, { gap: 25, anim: 'knock', dx: side * 30 });
+    } else casualties(tr, tgt.n, nAfter, land, { gap: 25, anim: 'knock', dx: side * 30 });
+    B.endAt(land + 760);
+  }
+
   ACTS.hit = function (B, ev) {
     if (ev.side && ev.side !== 'enemy') return;
-    var tgt = clone(B, ev.col, ev.row), sh = findShooter(B, ev), t, held, release, tA, key, trS, trT, figs, i, n = 0, pos, nAfter, name, tx, ty;
+    var air = !!ev.air, tgt = clone(B, ev.col, ev.row, air), sh, t, held, release, tA, key, trS, trT, figs, i, n = 0, pos, nAfter, name, tx, ty, ans, kind;
     if (!tgt) return;
+    if (ev.fromRow >= ROWS) { heroSmash(B, ev, tgt); return; }
+    sh = findShooter(B, ev);
     t = B.lag(sh ? sh.col : ev.col);
     held = LF.art.heldFor('B', S.cfg);
     release = RELEASE[held] || 265;
     tA = t + release + 200;
+    ty = S.rowY(ev.row) + LH * 0.55 + (air ? -16 : 0);
     if (sh) {
       key = sh.col + ',' + ev.fromRow;
       trS = B.track(sh.col, ev.fromRow);
@@ -340,12 +528,11 @@ LF.choreo = (function () {
         if (figs[i].slot !== 'B') continue;
         pos = S.slot(i, figs.length, false);
         tx = cx(ev.col) + ((n % 3) - 1) * 8;
-        ty = S.rowY(ev.row) + LH * 0.55;
         B.proj(name, t + release + 50 * i, 200, sh.col * CW + pos.x, S.rowY(ev.fromRow) + pos.y - 15, tx, ty, name === 'arrow' ? 16 : 11, name === 'arrow' ? 0 : 10);
         n++;
       }
     }
-    trT = B.track(ev.col, ev.row);
+    trT = B.track(ev.col, ev.row, air);
     nAfter = tgt.n - ev.dmg;
     trT.plays.push({ t0: tA, anim: 'flinch', gap: 20 });
     trT.nums.push({ t0: tA, n: Math.max(0, nAfter) });
@@ -354,15 +541,21 @@ LF.choreo = (function () {
       if (S.sheetOf(tgt)) trT.sheet.push({ mode: 'death', t0: tA, dur: 600 });
       else casualties(trT, tgt.n, 0, tA, { gap: 35 });
     } else casualties(trT, tgt.n, nAfter, tA + 30, { gap: 40 });
-    B.piece('spark', tA, 220, cx(ev.col), S.rowY(ev.row) + LH * 0.5, 20);
-    B.float(ev.dmg > 0 ? '-' + ev.dmg : '0', tA, cx(ev.col), S.rowY(ev.row) + 6, '#ffe9a8', 13);
+    kind = tgt.kind;
+    ans = answerOf(kind);
+    if (air && ans === 'ranged') counterHit(B, tA, cx(ev.col), ty, 'ranged');
+    else {
+      B.piece('spark', tA, 220, cx(ev.col), ty, 20);
+      if (kind === 'shieldgob') clink(B, tA + 20, cx(ev.col) + 10, ty + 8);
+    }
+    B.float(ev.dmg > 0 ? '-' + ev.dmg : '0', tA, cx(ev.col), S.rowY(ev.row) + 6 + (air ? -16 : 0), '#ffe9a8', air && ans === 'ranged' ? 16 : 13);
     B.endAt(tA + 400);
   };
 
   /* two squads meet: spear first strike, then a quick stagger of blows from both sides, sparks, the fallen tip over */
   ACTS.clash = function (B, ev, i, evs) {
     var sq = clone(B, ev.col, ev.rowA), en = clone(B, ev.col, ev.rowB), t = B.lag(ev.col), cs = t, tc, trA, trB, ds = 0, deadE, deadA, next;
-    var figsA, mid, x, shields, k, sheet, hs;
+    var figsA, mid, x, shields, k, sheet, hs, ans;
     if (!sq || !en) return;
     trA = B.track(ev.col, ev.rowA);
     trB = B.track(ev.col, ev.rowB);
@@ -370,6 +563,7 @@ LF.choreo = (function () {
     mid = S.rowY(ev.rowA);
     x = cx(ev.col);
     sheet = S.sheetOf(en);
+    ans = answerOf(en.kind);
     if (ev.spearDealt > 0) {
       tc = t + 190;
       trA.plays.push({ t0: t, anim: 'thrust', who: function (j, f) { return f.slot === 'L'; }, gap: 30, lunge: { dy: -9, dur: 300 } });
@@ -378,6 +572,7 @@ LF.choreo = (function () {
       B.float('-' + ev.spearDealt, tc, x + 12, mid - 4, '#cfe4ff', 13);
       if (!sheet) ds = casualties(trB, en.n, en.n - ev.spearDealt, tc + 20, { gap: 30 });
       else trB.nums.push({ t0: tc, n: Math.max(0, en.n - ev.spearDealt) });
+      if (ans === 'spear') counterHit(B, tc, x, mid - 2, 'spear');
       cs = t + 260;
     }
     if (!(ev.killedB && ev.amount === 0 && ev.fallen === 0 && ev.soaked === 0)) {
@@ -397,6 +592,10 @@ LF.choreo = (function () {
       B.addFx({ kind: 'slash', t0: cs + 40, dur: 170, x: x - 8, y: mid + 6, r: 10 });
       B.addFx({ kind: 'slash', t0: cs + 120, dur: 170, x: x + 10, y: mid - 8, r: 10 });
     }
+    if (ans === 'sword') {
+      if (sq.S > 0 && ev.amount > 0) counterHit(B, cs + 150, x, mid - 6, 'sword');
+      else if (!(sq.S > 0)) clink(B, cs + 150, x + 8, mid - 8);
+    } else if (ans === 'hero' && (sq.G || 0) > 0) counterHit(B, cs + 150, x, mid - 6, 'hero');
     if (ev.soaked > 0) {
       shields = 0;
       figsA.forEach(function (f) { if ((f.slot === 'H' || f.shield)) shields++; });
@@ -449,6 +648,7 @@ LF.choreo = (function () {
       trS.plays.push({ t0: tA + 380, anim: 'idle', who: function (j, f) { return (f.slot === 'H' || f.shield); } });
       B.addFx({ kind: 'icon', name: 'icons/shield', t0: tA, dur: 600, x: x + 14, y: S.rowY(ev.rowB) + 14, size: 16 });
       B.float('+' + ev.soaked, tA + 40, x - 14, S.rowY(ev.rowB) + 22, '#9fe8e0', 12);
+      if ((sq.H || 0) > 0 && answerOf('archer') === 'shield') counterHit(B, tA, x, S.rowY(ev.rowB) + LH * 0.4, 'shield');
     }
     if (ev.fallen > 0) {
       trS.plays.push({ t0: tA, anim: 'flinch', gap: 20 });
@@ -463,17 +663,47 @@ LF.choreo = (function () {
     B.endAt(tA + 420);
   };
 
+  /* a hound without a spear in its way runs through the squad: hits it on the way and carries on */
+  ACTS.passThrough = function (B, ev) {
+    var hd = clone(B, ev.col, ev.rowA), sq = clone(B, ev.col, ev.rowB), t = B.lag(ev.col) + 30, x = cx(ev.col), trS, hs, tH = t + 150, y = S.rowY(ev.rowB);
+    if (!hd || !sq) return;
+    trS = B.track(ev.col, ev.rowB);
+    trS.plays.push({ t0: tH, anim: 'flinch', gap: 20 });
+    [-12, -4, 4, 12].forEach(function (lx, j) {
+      B.addFx({ kind: 'streak', t0: t + j * 25, dur: 200, x: x + lx, y: S.rowY(ev.rowA) + 4, dx: 0, dy: 2 * LH - 10 });
+    });
+    B.piece('spark', tH, 220, x, y + LH * 0.5, 22);
+    B.piece('dust', tH + 30, 360, x + 6, y + LH - 4, 20);
+    B.float('through!', t + 20, x, y - 6, '#ffb0a0', 11);
+    if (ev.soaked > 0) {
+      trS.plays.push({ t0: tH - 40, anim: 'brace', who: function (j, f) { return (f.slot === 'H' || f.shield); }, gap: 20, keep: true });
+      trS.plays.push({ t0: tH + 380, anim: 'idle', who: function (j, f) { return (f.slot === 'H' || f.shield); } });
+      B.addFx({ kind: 'icon', name: 'icons/shield', t0: tH, dur: 600, x: x + 14, y: y + 14, size: 16 });
+      B.float('+' + ev.soaked, tH + 40, x - 14, y + 22, '#9fe8e0', 12);
+    }
+    if (ev.fallen > 0) {
+      hs = heroSplit(sq, ev.squadAfter.n, ev.fallen);
+      casualties(trS, hs.nb, hs.na, tH + 40, { gap: 40 });
+      heroTrack(trS, hs, tH - 200);
+      B.float('-' + ev.fallen, tH + 60, x, y + 8, '#ff9a8a', 13);
+    }
+    trS.nums.push({ t0: tH + 40, n: Math.max(0, ev.squadAfter.n) });
+    if (ev.killed) trS.killed = true;
+    B.endAt(tH + 480);
+  };
+
   /* a horse charge: the rider streaks the whole lane, enemies are knocked aside */
   ACTS.charge = function (B, ev) {
     var t0 = B.chargeLag[ev.col] || 0, dur = 520, col = ev.col, hits = ev.hits || [], x = cx(col), side = 1;
     B.chargeLag[col] = t0 + dur + 40;
     B.endAt(t0 + dur);
     hits.forEach(function (h, idx) {
-      var u = (ROWS - h.row + 0.3) / (ROWS + 0.5), tH = t0 + dur * u, tgt = clone(B, col, h.row), tr, nAfter;
+      var u = (ROWS - h.row + 0.3) / (ROWS + 0.5), tH = t0 + dur * u, tgt = clone(B, col, h.row), tr, nAfter, ans;
       if (!tgt) return;
       tr = B.track(col, h.row);
       side = idx % 2 ? 1 : -1;
       nAfter = tgt.n - h.dmg;
+      ans = answerOf(tgt.kind);
       if (h.killed) {
         tr.killed = true;
         if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: tH, dur: 600 });
@@ -486,6 +716,8 @@ LF.choreo = (function () {
       B.piece('spark', tH, 200, x, S.rowY(h.row) + LH * 0.5, 22);
       B.piece('dust', tH + 40, 420, x + side * 8, S.rowY(h.row) + LH - 4, 22);
       if (idx === 0) B.piece('pow', tH, 340, x + 6, S.rowY(h.row) + 8, 26);
+      if (tgt.kind === 'archer' && h.dmg > 0) counterHit(B, tH, x, S.rowY(h.row) + LH * 0.45, 'horse');
+      else if (tgt.kind === 'shieldgob' && h.dmg > 0) clink(B, tH + 20, x + 10, S.rowY(h.row) + LH * 0.4);
       if (ev.rider && h.dmg > 0) B.float('-' + h.dmg, tH + 40, x, S.rowY(h.row) + 6, '#ffe9a8', 13);
       B.endAt(tH + 460);
     });
@@ -510,88 +742,146 @@ LF.choreo = (function () {
     });
   };
 
-  /* ---------- base-square defences and the hero ---------- */
-  function baseX(col) { return cx(col); }
+  /* ---------- the base: stakes and rocks ---------- */
 
-  /* rubble cleared next to a match builds the palisade: the stakes rise, the number counts up */
-  ACTS.wall = function (B, ev) {
-    var old = B.cur.base[ev.col] ? B.cur.base[ev.col].wall : 0, t0 = B.lag(ev.col) + 80, dur = 300, col = ev.col, nw = ev.wall, x = baseX(col);
-    B.hideWall[col] = true;
-    B.acts.push(function (list, ms) {
-      var u = S.clamp((ms - t0) / dur, 0, 1), k = old > 0 ? 1 : S.easeOut(u), v = old + (nw - old) * S.ease(u), pop = 1 + 0.14 * Math.sin(u * Math.PI);
-      list.push({ y: S.ENT_Y + 12, fn: function (ctx) { S.drawWall(ctx, col, ms < t0 ? old : v, { k: ms < t0 ? (old > 0 ? 1 : 0) : k, sx: pop, value: ms < t0 ? old : v }); } });
-    });
-    B.piece('dust', t0 + 40, 360, x - 10, S.ENT_Y - 2, 18);
-    B.piece('dust', t0 + 90, 360, x + 12, S.ENT_Y - 2, 16);
-    B.addFx({ kind: 'chips', t0: t0 + 20, dur: 380, x: x, y: S.ENT_Y - 14, n: 5, size: 4.5, speed: 20, spread: 2.8, colour: '#a8691e', colour2: '#e0a15a' });
-    if (nw > old) B.float('+' + (nw - old), t0 + 120, x, S.ENT_Y - 22, '#ffe9a8', 13);
-    B.endAt(t0 + dur + 120);
-  };
-
-  /* a trap is laid: it drops onto the lane's trap row and snaps flat */
-  ACTS.trapLaid = function (B, ev) {
-    var col = ev.col, t0 = B.lag(col) + 120, dur = 260, y = S.rowY(LF.POWER.trapRow) + LH * 0.7;
-    B.hideTrap[col] = true;
-    B.acts.push(function (list, ms) {
-      var u = S.clamp((ms - t0) / dur, 0, 1);
-      list.push({ y: S.rowY(LF.POWER.trapRow) + 2, fn: function (ctx) { S.drawTrap(ctx, col, { k: ms < t0 ? 0 : 0.5 + 0.5 * S.easeOut(u), alpha: ms < t0 ? 0 : S.clamp(u * 3, 0, 1) }); } });
-    });
-    B.piece('dust', t0 + dur * 0.6, 340, cx(col), y, 18);
-    B.float('trap', t0 + 60, cx(col), y - 12, '#ffe9a8', 11);
-    B.endAt(t0 + dur + 200);
-  };
-
-  /* an enemy walks onto the trap: the spikes spring up, it takes the hit */
-  ACTS.trap = function (B, ev) {
-    var col = ev.col, t0 = B.lag(col) + 180, tr = B.trackAt(col, ev.row), obj = B.cur.lanes[col] && B.cur.lanes[col][ev.row], y = S.rowY(ev.row), dur = 340, nAfter;
-    B.hideTrap[col] = true;
-    B.acts.push(function (list, ms) {
-      var u = S.clamp((ms - t0) / dur, 0, 1);
-      list.push({ y: y + 2, fn: function (ctx) { S.drawTrap(ctx, col, { up: ms < t0 ? 0 : S.easeOut(Math.min(1, u * 3)), alpha: u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4 }); } });
-    });
-    B.piece('spark', t0, 220, cx(col), y + LH * 0.6, 22);
-    B.piece('pow', t0 + 20, 340, cx(col) + 6, y + 6, 24);
-    B.float('-' + ev.dmg, t0 + 40, cx(col), y + 6, '#ffe9a8', 13);
-    if (obj) {
-      nAfter = obj.n - ev.dmg;
-      tr.plays.push({ t0: t0, anim: 'flinch', gap: 20 });
-      tr.nums.push({ t0: t0, n: Math.max(0, nAfter) });
-      casualties(tr, obj.n, Math.max(0, nAfter), t0 + 20, { gap: 30, anim: ev.killed ? undefined : 'knock', dx: ev.killed ? 0 : 0 });
-      if (ev.killed) tr.killed = true;
+  /* a stick or rock match plants stakes or piles rocks on the lane's base square (the product already flew there) */
+  ACTS.base = function (B, ev) {
+    var col = ev.col, old = B.cur.base[col] || { stakes: 0, rocks: 0 }, t0 = B.lag(col) + 40, x = cx(col), gainS = ev.stakes - old.stakes, gainR = ev.rocks - old.rocks;
+    B.baseSet(col, t0, ev.stakes, ev.rocks, 220);
+    if (gainS > 0) {
+      B.float('+' + gainS, t0 + 60, x - 14, S.ENT_Y - 2, '#ffe9a8', 11);
     }
-    B.endAt(t0 + dur + 120);
+    if (gainR > 0) {
+      B.float('+' + gainR, t0 + 60, x + 14, S.ENT_Y - 2, '#e8e2d2', 11);
+    }
+    B.endAt(t0 + 340);
   };
 
-  /* an enemy hits the palisade: it lunges, the wall shakes, the number drops; at zero the wall breaks in pieces */
-  ACTS.barricade = function (B, ev) {
-    var col = ev.col, row = ev.row, moved = !!B.moved[col + ',' + row], t0 = B.lag(col) + (moved ? 180 : 0), tH = t0 + 170, tr = B.trackAt(col, row);
-    var obj = B.cur.lanes[col] && B.cur.lanes[col][row], base = B.cur.base[col], old = base ? base.wall : 0, x = baseX(col), back, nAfter, broken = ev.wall <= 0;
-    B.hideWall[col] = true;
-    tr.plays.push({ t0: t0, anim: 'strike', gap: 30, lunge: { dy: 9, dur: 280 } });
-    B.acts.push(function (list, ms) {
-      var u = S.clamp((ms - tH) / 360, 0, 1), after = ms >= tH, shake = after && u < 1 ? Math.sin(u * 30) * 3 * (1 - u) : 0, v = after ? ev.wall : old;
-      var k = broken && after ? 1 - S.easeOut(S.clamp((ms - tH - 60) / 220, 0, 1)) : 1;
-      list.push({ y: S.ENT_Y + 12, fn: function (ctx) { S.drawWall(ctx, col, Math.max(old, 1) * (broken && after ? 1 : 1), { value: v, shake: shake, k: k, alpha: k }); } });
-    });
-    B.piece('spark', tH, 220, x - 8, S.ENT_Y - 10, 20);
-    B.piece('pow', tH + 20, 340, x + 6, S.ENT_Y - 16, 24);
-    B.float('-' + ev.dmg, tH + 30, x, S.ENT_Y - 24, '#ff9a8a', 13);
-    B.addFx({ kind: 'chips', t0: tH, dur: 380, x: x, y: S.ENT_Y - 12, n: broken ? 9 : 4, size: broken ? 6 : 4, speed: broken ? 34 : 20, spread: 3, colour: '#a8691e', colour2: '#e0a15a' });
-    if (broken) B.piece('dust', tH + 60, 420, x, S.ENT_Y - 4, 26);
-    back = obj ? retort(old) : 0;
-    if (obj) {
-      nAfter = obj.n - back;
-      tr.plays.push({ t0: tH, anim: 'flinch', gap: 20 });
-      if (back > 0) {
-        tr.nums.push({ t0: tH, n: Math.max(0, nAfter) });
-        B.float('-' + back, tH + 70, x, S.rowY(row) + 6, '#ffe9a8', 12);
-      }
+  /* stakes fire as a group steps onto the base square: spikes jump up at it, it loses strength, the used stakes are gone */
+  ACTS.stakes = function (B, ev) {
+    var col = ev.col, row = ev.row, tgt = clone(B, col, row), t0 = B.lag(col) + 40, x = cx(col), y = S.rowY(row), tr, nAfter, now = B.baseNow(col);
+    B.baseSet(col, t0 + 140, ev.stakes, now.rocks, 0);
+    B.addFx({ kind: 'spikes', t0: t0 + 60, dur: 520, x: x, y: y + LH * 0.62, n: Math.max(2, Math.min(6, ev.used)), h: 20 });
+    B.piece('spark', t0 + 150, 220, x, y + LH * 0.45, 22);
+    B.piece('pow', t0 + 170, 320, x + 6, y + 10, 24);
+    B.float('-' + ev.dmg, t0 + 190, x, y + 4, '#ffe9a8', 14);
+    B.float('-' + ev.used, t0 + 120, x - 14, S.ENT_Y + 12, '#e0b878', 9);
+    if (tgt) {
+      tr = B.track(col, row);
+      nAfter = tgt.n - ev.dmg;
+      tr.plays.push({ t0: t0 + 150, anim: 'flinch', gap: 20 });
+      tr.nums.push({ t0: t0 + 150, n: Math.max(0, ev.nAfter) });
       if (ev.killed) {
         tr.killed = true;
-        casualties(tr, obj.n, 0, tH + 60, { gap: 30 });
-      } else casualties(tr, obj.n, nAfter, tH + 60, { gap: 30 });
+        if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: t0 + 160, dur: 600 });
+        else casualties(tr, tgt.n, 0, t0 + 160, { gap: 30 });
+      } else casualties(tr, tgt.n, ev.nAfter, t0 + 170, { gap: 30 });
     }
-    B.endAt(tH + 480);
+    B.endAt(t0 + 640);
+  };
+
+  /* rocks hold a group on the base square for a turn; a fresh hold uses one rock, which crumbles */
+  ACTS.rockHold = function (B, ev) {
+    var col = ev.col, row = ev.row, tgt = clone(B, col, row), t0 = B.lag(col) + 40, x = cx(col), y = S.rowY(row), tr, now = B.baseNow(col), land = t0 + 300;
+    if (!tgt) return;
+    tr = B.track(col, row);
+    tr.plays.push({ t0: land - 60, anim: 'strike', gap: 30, lunge: { dy: 5, dur: 260 } });
+    if (ev.fresh) {
+      B.baseSet(col, t0 + 40, now.stakes, ev.rocks, 0);
+      B.addFx({ kind: 'bit', t0: t0 + 60, dur: 260, x0: x + 8, y0: S.ENT_Y + 18, x1: x, y1: y + LH * 0.72, size: 22, what: 'rocks', arc: 30, spin: 3 });
+      B.addFx({ kind: 'chips', t0: land, dur: 420, x: x, y: y + LH - 8, n: 7, size: 4.5, speed: 26, spread: 3, colour: '#a89b86', colour2: '#d7ccb6' });
+      B.piece('dust', land, 380, x + 6, y + LH - 4, 20);
+      B.float('-1 rock', t0 + 60, x + 14, S.ENT_Y + 12, '#e8e2d2', 9);
+    }
+    B.acts.push(function (list, ms) {
+      if (ms < land) return;
+      list.push({ y: y + LH + 6, fn: function (ctx) { S.drawHeld(ctx, col * CW, y, ev.turnsLeft); } });
+    });
+    B.piece('spark', land, 200, x - 8, y + LH * 0.55, 18);
+    if (ev.retort > 0) {
+      B.float('-' + ev.retort, land + 80, x, y + 14, '#ffe9a8', 12);
+      tr.nums.push({ t0: land + 80, n: Math.max(0, ev.nAfter) });
+      if (ev.killed) {
+        tr.killed = true;
+        if (S.sheetOf(tgt)) tr.sheet.push({ mode: 'death', t0: land + 100, dur: 600 });
+        else casualties(tr, tgt.n, 0, land + 100, { gap: 30 });
+      } else casualties(tr, tgt.n, ev.nAfter, land + 100, { gap: 30 });
+    }
+    B.endAt(land + 520);
+  };
+
+  /* soldiers sent into a raided lane fight the raider (or an enemy standing at row 5) from the entrance first */
+  ACTS.raiderClash = function (B, ev) {
+    var col = ev.col, t = B.lag(col) + 40, x = cx(col), y = S.ENT_Y + 4, en = ev.target === 'lane' ? clone(B, col, ROWS - 1) : null, ans = ev.target === 'raider' ? 'anything' : (en ? answerOf(en.kind) : 'anything'), tr, sqS = (B.cur.entrance[col].body && B.cur.entrance[col].body.S) || 0;
+    var enemyY = ev.target === 'lane' ? S.rowY(ROWS - 1) + LH * 0.6 : y + 8;
+    B.piece('spark', t + 110, 200, x - 12, y + 2, 20);
+    B.piece('spark', t + 190, 200, x + 12, y, 18);
+    B.piece('pow', t + 150, 340, x, y - 8, 26);
+    B.addFx({ kind: 'slash', t0: t + 40, dur: 170, x: x - 6, y: y + 8, r: 10 });
+    B.addFx({ kind: 'slash', t0: t + 120, dur: 170, x: x + 8, y: y - 2, r: 10 });
+    if (ev.spearDealt > 0) {
+      B.float('-' + ev.spearDealt, t + 40, x + 12, enemyY - 8, '#cfe4ff', 12);
+      if (ans === 'spear') counterHit(B, t + 60, x, enemyY, 'spear');
+    }
+    if (ev.amount > 0) B.float('-' + ev.amount, t + 220, x, enemyY, '#ffe9a8', 13);
+    if (ev.fallen > 0) B.float('-' + ev.fallen, t + 240, x - 14, S.ENT_Y + 22, '#ff9a8a', 12);
+    if (ev.soaked > 0) {
+      B.addFx({ kind: 'icon', name: 'icons/shield', t0: t + 120, dur: 600, x: x + 14, y: S.ENT_Y + 12, size: 14 });
+      B.float('+' + ev.soaked, t + 160, x - 14, S.ENT_Y + 24, '#9fe8e0', 11);
+    }
+    if (ans === 'sword' && sqS === 0) clink(B, t + 150, x + 10, enemyY);
+    if (ev.target === 'raider') B.raiderSet(col, t + 260, ev.killedB ? 0 : ev.enemyAfter);
+    else if (en) {
+      tr = B.track(col, ROWS - 1);
+      tr.plays.push({ t0: t + 70, anim: 'strike', gap: 30, lunge: { dy: 7, dur: 260 } });
+      tr.nums.push({ t0: t + 230, n: Math.max(0, ev.enemyAfter) });
+      casualties(tr, en.n - ev.spearDealt, ev.enemyAfter, t + 230, { gap: 40 });
+      if (ev.killedB) tr.killed = true;
+    }
+    B.endAt(t + 620);
+  };
+
+  /* the damage moment: a raider reaches up its column, tears the top tile away, the space scorches. Heavy: shake, red flash, a freeze. */
+  ACTS.raid = function (B, ev) {
+    var col = ev.col, x = cx(col), gy = GRID_Y + ev.row * BCH + BCH / 2, t0 = B.lag(col) + 80, tear = t0 + 270, name, w = ev.tile ? (LF.art.tileArt(ev.tile, window.RUN)) : null;
+    B.topFx({ kind: 'claw', t0: t0, dur: 560, x: x, y0: S.ENT_Y + 16, y1: gy });
+    if (w) B.topFx({ kind: 'torn', t0: tear, dur: 560, x: x, y: gy, dx: col < 3 ? 46 : -46, size: 50, name: w });
+    B.topFx({ kind: 'burn', t0: tear, dur: 620, x: x, y: gy, r: 36 });
+    B.topFx({ kind: 'chips', t0: tear, dur: 460, x: x, y: gy, n: 9, size: 5, speed: 40, spread: 3.2, colour: '#4a2a18', colour2: '#d9532f' });
+    B.topFx({ kind: 'flash', t0: tear, dur: 460, x: col * CW, y: 0, w: CW, h: 664, rgb: '226,40,40' });
+    B.topFx({ kind: 'text', t0: tear + 30, dur: 800, x: x, y: gy + 4, str: 'LOST', fill: '#ff8a7a', size: 15 });
+    B.addFx({ kind: 'flash', t0: tear, dur: 460, x: col * CW, y: 0, w: CW, h: S.ENT_Y + S.ENT_H, rgb: '226,48,48' });
+    B.piece('pow', t0 + 20, 320, x, S.ENT_Y + 6, 26);
+    B.mark('shake', tear, 520, 7);
+    B.mark('freeze', tear, 130);
+    B.mark('yard', tear, 700, col);
+    if (curGridPre) B.pend.push({ kind: 'raid', col: col, row: ev.row, was: ev.tile, t0: tear });
+    B.endAt(t0 + 760);
+  };
+
+  /* the run ends here: the whole screen goes red */
+  ACTS.yardLost = function (B, ev) {
+    var t0 = B.lag(ev.col) + 460;
+    B.topFx({ kind: 'flash', t0: t0, dur: 1100, x: 0, y: 0, w: 360, h: 664, rgb: '170,16,16' });
+    B.topFx({ kind: 'text', t0: t0 + 40, dur: 1100, x: 180, y: 300, str: 'YARD LOST', fill: '#ffb0a0', size: 28 });
+    B.mark('shake', t0, 700, 9);
+    B.endAt(t0 + 600);
+  };
+
+  /* an enemy hurls rubble: chunks arc down onto the board and live tiles turn into rubble tiles */
+  ACTS.rubbleThrown = function (B, ev) {
+    var col = ev.col, row = ev.row, tr = B.track(col, row), t0 = B.lag(col) + 30, x = cx(col), y = S.rowY(row);
+    tr.plays.push({ t0: t0, anim: 'strike', gap: 30, lunge: { dy: -5, dur: 320 } });
+    B.float('rubble!', t0 + 40, x, y + 2, '#d7ccb6', 11);
+    (ev.cells || []).forEach(function (c, k) {
+      var tx = c.c * CW + CW / 2, ty = GRID_Y + c.r * BCH + BCH / 2, ta = t0 + 240 + k * 110, land = ta + 440;
+      B.topFx({ kind: 'bit', t0: ta, dur: 440, x0: x, y0: y + LH * 0.4, x1: tx, y1: ty, size: 26, what: 'img', name: 'tiles/rubble-t1', arc: 90, spin: 8 });
+      B.topFx({ kind: 'piece', name: 'dust', t0: land, dur: 420, x: tx, y: ty + 12, size: 34, angle: 0 });
+      B.topFx({ kind: 'chips', t0: land, dur: 400, x: tx, y: ty, n: 6, size: 4.5, speed: 26, spread: 3, colour: '#a89b86', colour2: '#d7ccb6' });
+      if (curGridPre && curGridPre[c.r] && curGridPre[c.r][c.c]) B.pend.push({ kind: 'rubble', col: c.c, row: c.r, was: curGridPre[c.r][c.c], t0: land });
+      B.endAt(land + 300);
+    });
+    B.mark('shake', t0 + 600, 300, 2);
   };
 
   /* a match of heroes with a hero already on the field: heals him */
@@ -604,7 +894,7 @@ LF.choreo = (function () {
       tr = B.track(ev.col, h.row);
       tr.hp.push({ t0: t0 + 120, G: ev.G });
     }
-    B.addFx({ kind: 'icon', name: 'icons/heart', t0: t0, dur: 650, x: x - 8, y: y, size: 18 });
+    B.addFx({ kind: 'icon', name: 'icons/hero-helmet', t0: t0, dur: 650, x: x - 8, y: y, size: 18 });
     B.addFx({ kind: 'ring', t0: t0, dur: 420, x: x, y: y + LH * 0.3, r: 26, colour: '#9fe8a8' });
     if (gain > 0) B.float('+' + gain, t0 + 60, x + 6, y - 8, '#9fe8a8', 13);
     B.endAt(t0 + 440);
@@ -630,20 +920,25 @@ LF.choreo = (function () {
 
   function beatFrom(B, snapAfter, minDur) {
     return {
-      before: B.before, after: cloneSnap(snapAfter), hide: B.hide, hideEnt: B.hideEnt, hideTel: B.hideTel, hideWall: B.hideWall, hideTrap: B.hideTrap,
-      tracks: B.tracks, acts: B.acts, fx: B.fx, marks: B.marks, hudT: B.hudT,
+      before: B.before, after: cloneSnap(snapAfter), hide: B.hide, hideEnt: B.hideEnt, hideTel: B.hideTel, hideBase: B.hideBase, hideRaider: B.hideRaider,
+      tracks: B.tracks, acts: B.acts, overs: B.overs, fx: B.fx, marks: B.marks, pend: B.pend, hudT: B.hudT,
       dur: Math.max(minDur, B.end), fixed: false
     };
   }
 
   function fixedBeat(before, after, dur, extra) {
-    var b = { before: before, after: after, hide: {}, hideEnt: {}, hideTel: {}, hideWall: {}, hideTrap: {}, tracks: {}, acts: [], fx: [], marks: [], hudT: null, dur: dur, fixed: true };
+    var b = { before: before, after: after, hide: {}, hideEnt: {}, hideTel: {}, hideBase: {}, hideRaider: {}, tracks: {}, acts: [], overs: [], fx: [], marks: [], pend: [], hudT: null, dur: dur, fixed: true };
     return Object.assign(b, extra || {});
   }
 
   /* pre: snapshot before the move; events: from LF.applyMove; entFinal: the entrance spares after the move */
   C.build = function (pre, events, entFinal) {
-    var snap = cloneSnap(pre), beats = [], units = {}, heroCols = {}, heroFx = [], i, before, any = false, evs, groups, cur, fixedSum, scalable, scale, start;
+    var snap = cloneSnap(pre), beats = [], units = {}, heroCols = {}, heroFx = [], i, before, any = false, evs, groups, cur, fixedSum, scalable, scale, start, pend = [], freezes = [], gridPre = null;
+    events.forEach(function (ev) {
+      if (ev.type === 'fall') gridPre = ev.grid;
+      if (ev.type === 'reshuffle') gridPre = null;
+    });
+    curGridPre = events.some(function (ev) { return ev.type === 'reshuffle'; }) ? null : gridPre;
     beats.push(fixedBeat(cloneSnap(snap), cloneSnap(snap), T.lanePrefix));
     before = cloneSnap(snap);
     events.forEach(function (ev) {
@@ -669,7 +964,7 @@ LF.choreo = (function () {
     });
     if (any) beats.push(fixedBeat(before, cloneSnap(snap), heroFx.length ? T.heroBeat : T.form, { pop: units, heroCols: heroCols, fx: heroFx }));
 
-    evs = events.filter(function (ev) { return ev.type === 'wall' || ev.type === 'trapLaid' || ev.type === 'heroHeal'; });
+    evs = events.filter(function (ev) { return ev.type === 'base' || ev.type === 'heroHeal'; });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, T.build));
@@ -681,8 +976,14 @@ LF.choreo = (function () {
       beats.push(beatFrom(cur, snap, 200));
     }
 
+    evs = events.filter(function (ev) { return ev.phase === undefined && (ev.type === 'hit' || ev.type === 'kill' || ev.type === 'heroArrive'); });
+    if (evs.length) {
+      cur = runBeat(snap, evs, false);
+      beats.push(beatFrom(cur, snap, 400));
+    }
+
     groups = [];
-    [1, 2, 3, 4].forEach(function (phase) {
+    [1, 2, 3, 4, 5].forEach(function (phase) {
       var pe = events.filter(function (ev) { return ev.phase === phase; }), last = groups[groups.length - 1];
       if (pe.length === 0) return;
       if (last && last.move && movementOnly(pe)) last.evs = last.evs.concat(pe);
@@ -703,8 +1004,12 @@ LF.choreo = (function () {
       b.start = start;
       b.span = b.dur * b.scale;
       start += b.span;
+      b.pend.forEach(function (p) { pend.push({ kind: p.kind, col: p.col, row: p.row, was: p.was, at: b.start + p.t0 * b.scale }); });
+      b.marks.forEach(function (m) { if (m.kind === 'freeze') freezes.push({ at: b.start + m.t0 * b.scale, dur: m.dur }); });
     });
-    return { beats: beats, total: start, tail: 420 };
+    pend.sort(function (a, b) { return a.at - b.at; });
+    freezes.sort(function (a, b) { return a.at - b.at; });
+    return { beats: beats, total: start, tail: 520, pend: pend, freezes: freezes, gridPre: curGridPre };
   };
 
   /* which beat is on stage at lt ms into the lane timeline; ms is that beat's own unscaled clock */

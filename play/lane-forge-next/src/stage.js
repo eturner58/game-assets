@@ -7,6 +7,7 @@ LF.stage = (function () {
   var MAXFIG = 3, H_SOLDIER = 34, H_GOBLIN = 30, INK = '#3b2f22';
   S.CW = CW; S.LANE_TOP = LANE_TOP; S.LANE_H = LANE_H; S.ENT_Y = ENT_Y; S.ENT_H = ENT_H; S.INK = INK;
   S.MAXFIG = MAXFIG;
+  S.GRID_Y = 292; S.CH = 58;
   S.cfg = null;
   S.partsGood = false;
 
@@ -60,8 +61,50 @@ LF.stage = (function () {
     ctx.fill();
   }
 
+  /* imp-faction figures are the same cut-paper goblins tinted red: drawn into a small canvas, then washed with red */
+  var tintCv = null;
+  function drawTinted(ctx, x, y, h) {
+    var ps = PP.pixelScale || 1, cw = 110, ch = 120, ox = 55, oy = 100, w = Math.ceil(cw * ps), hh = Math.ceil(ch * ps), t2;
+    if (!tintCv) tintCv = document.createElement('canvas');
+    if (tintCv.width !== w || tintCv.height !== hh) { tintCv.width = w; tintCv.height = hh; }
+    t2 = tintCv.getContext('2d');
+    t2.setTransform(1, 0, 0, 1, 0, 0);
+    t2.clearRect(0, 0, w, hh);
+    t2.globalCompositeOperation = 'source-over';
+    t2.setTransform(ps, 0, 0, ps, 0, 0);
+    PP.draw(t2, spec, ox, oy, h);
+    t2.setTransform(1, 0, 0, 1, 0, 0);
+    t2.globalCompositeOperation = 'source-atop';
+    t2.fillStyle = 'rgba(214,48,48,0.5)';
+    t2.fillRect(0, 0, w, hh);
+    t2.globalCompositeOperation = 'source-over';
+    ctx.drawImage(tintCv, x - ox, y - oy, cw, ch);
+  }
+
+  /* a flyer's wings: two paper fans behind the figure, flapping */
+  function drawWings(ctx, x, y, h) {
+    var flap = Math.sin(performance.now() / 90) * 0.35, side;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = '#8f2a2a';
+    for (side = -1; side <= 1; side += 2) {
+      ctx.beginPath();
+      ctx.moveTo(x + side * 3, y - h * 0.6);
+      ctx.lineTo(x + side * h * 0.95, y - h * (1.0 + flap));
+      ctx.lineTo(x + side * h * 0.85, y - h * (0.55 + flap * 0.4));
+      ctx.lineTo(x + side * h * 0.45, y - h * (0.5 - flap * 0.2));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   S.drawFig = function (ctx, f, x, y, h, anim, t) {
     var lean = f.lean && anim === 'walk';
+    if (f.wings) drawWings(ctx, x, y, h);
     if (lean) {
       ctx.save();
       ctx.translate(x, y);
@@ -70,7 +113,11 @@ LF.stage = (function () {
     }
     if (S.partsGood && PP.ready) {
       spec.figure = f.figure; spec.held = f.held; spec.extra = null; spec.hood = !!f.hood; spec.anim = anim; spec.t = t; spec.flip = false;
-      try { PP.draw(ctx, spec, x, y, h); if (lean) ctx.restore(); return; } catch (e) { S.partsGood = false; }
+      try {
+        if (f.tint) drawTinted(ctx, x, y, h); else PP.draw(ctx, spec, x, y, h);
+        if (lean) ctx.restore();
+        return;
+      } catch (e) { S.partsGood = false; }
     }
     fallbackFig(ctx, f, x, y, h);
     if (lean) ctx.restore();
@@ -134,7 +181,8 @@ LF.stage = (function () {
     if (obj.side === 'enemy') {
       art = LF.art.enemyOf(obj.kind);
       for (i = 0; i < Math.min(S.shownCount(obj.n), art.max || MAXFIG); i++) {
-        out.push({ figure: 'goblin', held: (art.helds || ['gsword'])[i % (art.helds || ['gsword']).length], slot: 'E', lean: !!art.lean, hood: !!art.hood });
+        out.push({ figure: 'goblin', held: (art.helds || ['gsword'])[i % (art.helds || ['gsword']).length], slot: 'E', lean: !!art.lean, hood: !!art.hood,
+          tint: obj.tintRed || (LF.ENEMIES[obj.kind] && LF.ENEMIES[obj.kind].faction === 'imp'), wings: !!art.wings });
       }
       return out;
     }
@@ -307,6 +355,15 @@ LF.stage = (function () {
   /* draw one lane object (a squad or an enemy group) with its top-left corner at (x, y).
      o: { s scale, alpha, moving, dx, dy, track, ms, flip } */
   S.drawGroup = function (ctx, obj, x, y, o, now) {
+    var spr;
+    o = o || NO;
+    if (obj.air && !o.grounded) { S.drawAir(ctx, obj, x, y, o, now); return; }
+    spr = obj.side === 'enemy' ? LF.art.spriteOf(obj.kind) : null;
+    if (spr) { drawSpriteObj(ctx, obj, spr, x, y, o, now); return; }
+    drawGroupBody(ctx, obj, x, y, o, now);
+  };
+
+  function drawGroupBody(ctx, obj, x, y, o, now) {
     o = o || NO;
     var sh = S.sheetOf(obj), figs, n, i, f, p, st, order = [], enemy = obj.side === 'enemy';
     var sc = o.s || 1, track = o.track, ms = o.ms || 0, h, drawn = 0, big = art_big(obj), alpha = o.alpha === undefined ? 1 : o.alpha;
@@ -373,53 +430,181 @@ LF.stage = (function () {
       if (!o.noNumber && hpNow > 0) S.drawHeroHp(ctx, x + 1, y + 1, hpNow);
     }
     label = numAt(track, ms, obj.n);
-    if (label > n && n > 0 && !o.noNumber) {
+    if (label > n && n > 0 && !o.noNumber && !obj.fixedLabel) {
       var rightX = 0, bigE = enemy && big > 1;
       order.forEach(function (it) { rightX = Math.max(rightX, it.x); });
       S.badge(ctx, label, x + Math.min(CW - 8, rightX + (bigE ? 20 : 11)) + (o.dx || 0), y + (bigE ? 30 - h + 7 : 9) + (o.dy || 0));
     }
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
+    if (enemy && !o.noNumber && typeof obj.hold === 'number' && o.row === LF.ROWS - 1) drawHeld(ctx, x, y, obj.hold);
+    if (obj.fixedLabel && label > 0) {
+      S.plate(ctx, x + 2, y + 6, 24, 15, 0.82);
+      S.text(ctx, String(label), x + 14, y + 17.5, 11, '#ffb0a0');
+    }
     ctx.globalAlpha = 1;
+  }
+
+  /* a group held by the base's rocks: a stone pile under its feet with the turns it still holds */
+  function drawHeld(ctx, x, y, turns) {
+    S.drawBaseIcon(ctx, 'rocks', x + 11, y + LANE_H - 7, 17);
+    S.plate(ctx, x + 2, y + 1, 30, 11, 0.7);
+    S.text(ctx, turns > 0 ? 'hold ' + (turns + 1) : 'held', x + 17, y + 9.5, 8, '#e8e2d2');
+  }
+  S.drawHeld = drawHeld;
+
+  /* ---------- the base square: stakes and rocks, the raider that gnaws it, flyers, sprites ---------- */
+  function tier(n) { return n <= 0 ? 0 : (n === 1 ? 1 : (n <= 3 ? 2 : (n <= 6 ? 3 : 4))); }
+
+  function stakePath(ctx, x, y, w, h) {
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, y);
+    ctx.lineTo(x - w / 2, y - h * 0.72);
+    ctx.lineTo(x, y - h);
+    ctx.lineTo(x + w / 2, y - h * 0.72);
+    ctx.lineTo(x + w / 2, y);
+    ctx.closePath();
+    ctx.fillStyle = '#c8934a';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+  }
+
+  function rockPath(ctx, x, y, r) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 0.82, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#b9b09d';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.25, y - r * 0.3, r * 0.4, r * 0.25, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,247,220,0.5)';
+    ctx.fill();
+  }
+
+  /* one small picture of a bundle of stakes or a pile of rocks, centred on (x, y) */
+  S.drawBaseIcon = function (ctx, kind, x, y, size) {
+    var w = size * 0.26, b = y + size * 0.45;
+    if (kind === 'stakes') {
+      stakePath(ctx, x - size * 0.3, b, w, size * 0.8);
+      stakePath(ctx, x + size * 0.3, b, w, size * 0.8);
+      stakePath(ctx, x, b, w, size);
+    } else {
+      rockPath(ctx, x - size * 0.26, b - size * 0.16, size * 0.27);
+      rockPath(ctx, x + size * 0.26, b - size * 0.16, size * 0.27);
+      rockPath(ctx, x, b - size * 0.5, size * 0.27);
+    }
   };
 
-  /* ---------- base-square defences: a paper palisade on the lane's last square, a trap on its trap row ---------- */
-  var WALL_CAP = 12;
-  S.drawWall = function (ctx, c, wall, o) {
+  /* the lane's base square: a cluster of stakes (left) and a pile of rocks (right), each sized by its count (1, 2-3, 4-6, 7+) with a small number.
+     o.k below 1 scales the newest stake and rock in (planting) */
+  S.drawBase = function (ctx, col, stakes, rocks, o) {
     o = o || NO;
-    var w = 46 + 12 * S.clamp(wall / WALL_CAP, 0, 1), cx = c * CW + CW / 2 + (o.shake || 0), by = ENT_Y - 2, grow = o.k === undefined ? 1 : o.k, im = PP.parts.palisade, h = (im && im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w * 0.36) * 1.5;
-    if (wall <= 0 || grow <= 0) return;
+    var x0 = col * CW, yb = ENT_Y + ENT_H - 2, k = o.k === undefined ? 1 : o.k, ts = tier(stakes), tr = tier(rocks), n, i, r, cx, rows, j, rr, px;
+    if (ts > 0 || tr > 0) {
+      ctx.fillStyle = 'rgba(20,12,6,0.55)';
+      ctx.fillRect(x0 + 2, ENT_Y + 17, CW - 4, ENT_H - 19);
+    }
+    if (ts > 0) {
+      n = [0, 1, 3, 5, 7][ts];
+      for (i = 0; i < n; i++) {
+        px = x0 + 5 + i * 3.3;
+        ctx.save();
+        if (i === n - 1 && k < 1) { ctx.translate(px, yb); ctx.scale(1, Math.max(0.05, k)); ctx.translate(-px, -yb); }
+        stakePath(ctx, px, yb, 3.2, 6 + ts * 1.3 + (i % 2) * 1.5);
+        ctx.restore();
+      }
+      S.text(ctx, String(stakes), x0 + 9 + n * 3.3, yb - 0.5, 8, '#ffe9a8');
+    }
+    if (tr > 0) {
+      cx = x0 + 42;
+      rr = tr >= 4 ? 3.4 : 3;
+      rows = tr === 1 ? [1] : (tr === 2 ? [2, 1] : (tr === 3 ? [3, 2, 1] : [3, 3, 2]));
+      for (j = 0; j < rows.length; j++) {
+        for (i = 0; i < rows[j]; i++) {
+          ctx.save();
+          px = cx + (i - (rows[j] - 1) / 2) * rr * 1.9;
+          if (j === rows.length - 1 && k < 1) { ctx.translate(px, yb); ctx.scale(Math.max(0.05, k), Math.max(0.05, k)); ctx.translate(-px, -yb); }
+          rockPath(ctx, px, yb - rr * 0.8 - j * rr * 1.2, rr);
+          ctx.restore();
+        }
+      }
+      S.text(ctx, String(rocks), x0 + 55, yb - 0.5, 8, '#e8e2d2');
+    }
+  };
+
+  /* a raider on the base square: a red-washed group gnawing at the ground, claw marks in front of it */
+  var gnaw = null;
+  S.drawRaider = function (ctx, col, n, now, o) {
+    o = o || NO;
+    var obj = { side: 'enemy', kind: 'grunt', n: n, max: n, tintRed: true, fixedLabel: true, raider: true }, x = col * CW + (o.dx || 0), i;
+    if (!gnaw) { gnaw = S.newTrack(obj); gnaw.plays.push({ t0: 0, anim: 'strike', gap: 110 }); }
     ctx.save();
-    ctx.globalAlpha *= o.alpha === undefined ? 1 : o.alpha;
-    ctx.translate(cx, by);
-    ctx.scale(o.sx || 1, grow * 1.5);
-    ctx.translate(-cx, -by);
-    if (o.layer === 'number') { /* the number is drawn on its own, over the units */ }
-    else if (PP.ready && im && im.naturalWidth) {
-      ctx.shadowColor = 'rgba(40,28,18,0.9)';
-      ctx.shadowBlur = 3;
-      PP.drawPart(ctx, 'palisade', cx, by, w);
-    } else {
-      ctx.fillStyle = '#c9772e';
-      ctx.fillRect(cx - w / 2, by - h / 1.5, w, h / 1.5);
-      ctx.strokeStyle = INK;
-      ctx.strokeRect(cx - w / 2, by - h / 1.5, w, h / 1.5);
+    ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+    ctx.strokeStyle = 'rgba(150,30,30,0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + 14 + i * 4, ENT_Y + 3);
+      ctx.lineTo(x + 20 + i * 4, ENT_Y + 12);
+      ctx.stroke();
     }
     ctx.restore();
-    if (o.noNumber || o.layer === 'body') return;
-    S.plate(ctx, cx - 12, by - h - 8, 24, 14, 0.88);
-    S.text(ctx, String(Math.round(o.value === undefined ? wall : o.value)), cx, by - h + 3, 11, '#fff7dc');
+    drawGroupBody(ctx, obj, x, ENT_Y - 6, { track: gnaw, ms: now % 900 }, now);
   };
 
-  S.drawTrap = function (ctx, c, o) {
-    o = o || NO;
-    var cx = c * CW + CW / 2, by = S.rowY(LF.POWER.trapRow) + LANE_H - 5, k = o.k === undefined ? 1 : o.k, up = o.up || 0, w = 26 * (1 + 0.15 * up), h = 22 * (1 + 0.5 * up);
-    if (k <= 0) return;
+  /* a flyer: drawn above the lane with its shadow on the ground below */
+  S.drawAir = function (ctx, obj, x, y, o, now) {
+    var cx = x + CW / 2 + (o.dx || 0), gy = y + LANE_H - 4 + (o.dy || 0), al = o.alpha === undefined ? 1 : o.alpha, o2;
     ctx.save();
-    ctx.globalAlpha *= (o.alpha === undefined ? 1 : o.alpha);
-    LF.art.draw(ctx, 'icons/trap', cx - w / 2 * k, by - h * k + 3 - (1 - k) * 14, w * k, h * k, '#8a6a3c');
+    ctx.globalAlpha = 0.32 * al;
+    ctx.fillStyle = '#1c120a';
+    ctx.beginPath();
+    ctx.ellipse(cx, gy, 16, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
+    o2 = Object.assign({}, o, { grounded: true, dy: (o.dy || 0) - 20 + Math.sin(now / 210 + x * 0.1) * 2.5 });
+    S.drawGroup(ctx, obj, x, y, o2, now);
   };
 
+  /* an enemy kind with sprite files (assets/enemies/<faction>/<kind>-idle|attack|hit.png): one sprite, animated in code */
+  function drawSpriteObj(ctx, obj, spr, x, y, o, now) {
+    var track = o.track, ms = o.ms || 0, st = figState(track, 0, { figure: 'goblin', held: 'none' }, ms, now, 1), im = spr.idle, dx = 0, dy = 0, sx = 1, sy = 1;
+    var alpha = (o.alpha === undefined ? 1 : o.alpha) * st.alpha * (obj.stun ? 0.7 : 1), size = spr.size * (o.s || 1), n = numAt(track, ms, obj.n), aspect, cx = x + CW / 2 + (o.dx || 0), fy = y + LANE_H - 3 + (o.dy || 0);
+    if (st.dead) {
+      sy = 1 - 0.85 * st.t;
+      sx = 1 + 0.45 * st.t;
+      alpha *= 1 - 0.6 * st.t;
+      if (spr.hit && spr.hit.complete && spr.hit.naturalWidth > 0) im = spr.hit;
+    } else if (st.anim === 'strike' || st.anim === 'bash' || st.anim === 'thrust') {
+      if (spr.attack && spr.attack.complete && spr.attack.naturalWidth > 0) im = spr.attack;
+      dy = 7 * Math.sin(st.t * Math.PI);
+    } else if (st.anim === 'flinch') {
+      if (spr.hit && spr.hit.complete && spr.hit.naturalWidth > 0) im = spr.hit;
+      dx = Math.sin(st.t * Math.PI * 4) * 3 * (1 - st.t);
+      dy = -2 * Math.sin(st.t * Math.PI);
+    } else {
+      dy = Math.sin((now + x) / 300) * 1.5;
+      if (o.moving) dy -= Math.abs(Math.sin(now / 110)) * 3;
+    }
+    if (alpha <= 0) return;
+    aspect = im.naturalWidth / im.naturalHeight;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx + dx, fy + dy);
+    ctx.scale(sx, sy);
+    ctx.drawImage(im, -size * aspect / 2, -size, size * aspect, size);
+    ctx.restore();
+    if (o.noNumber) return;
+    S.plate(ctx, x + CW - 25, y + LANE_H - 15, 24, 15, 0.8);
+    S.text(ctx, String(Math.max(0, n)), x + CW - 13, y + LANE_H - 3.5, 11, '#fff7dc');
+    if (obj.stun) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
+    if (typeof obj.hold === 'number' && o.row === LF.ROWS - 1) drawHeld(ctx, x, y, obj.hold);
+  }
   /* ---------- effects, keyed by kind: each entry draws one effect at progress u (0..1) ---------- */
   S.FX = {
     piece: function (ctx, f, u) { try { PP.effect(ctx, f.name, u, f.x, f.y, f.size, f.angle || 0); } catch (e) { /* skip */ } },
@@ -492,14 +677,81 @@ LF.stage = (function () {
       }
       ctx.restore();
     },
-    /* one wall piece (a palisade stake) flying in an arc, used for the rubble that shatters */
-    stake: function (ctx, f, u) {
-      var x = f.x0 + (f.x1 - f.x0) * S.ease(u), y = f.y0 + (f.y1 - f.y0) * S.ease(u) - 28 * Math.sin(u * Math.PI);
+    /* an icon (stakes, rocks or a picture) flying in an arc */
+    bit: function (ctx, f, u) {
+      var e = S.ease(u), x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - (f.arc === undefined ? 26 : f.arc) * Math.sin(u * Math.PI);
       ctx.save();
-      ctx.globalAlpha = u > 0.85 ? (1 - u) / 0.15 : 1;
+      ctx.globalAlpha = u > 0.88 ? (1 - u) / 0.12 : 1;
       ctx.translate(x, y);
-      ctx.rotate(u * 6);
-      LF.art.draw(ctx, 'parts/palisade', -f.size / 2, -f.size * 0.18, f.size, f.size * 0.36, '#c9772e');
+      ctx.rotate((f.spin || 0) * u);
+      if (f.what === 'img') LF.art.draw(ctx, f.name, -f.size / 2, -f.size / 2, f.size, f.size, '#a89b86');
+      else S.drawBaseIcon(ctx, f.what, 0, 0, f.size);
+      ctx.restore();
+    },
+    /* stakes thrust up out of the ground at a point */
+    spikes: function (ctx, f, u) {
+      var i, h = (f.h || 18) * S.easeOut(Math.min(1, u * 2.4)), px;
+      ctx.save();
+      ctx.globalAlpha = u < 0.6 ? 1 : (1 - u) / 0.4;
+      for (i = 0; i < f.n; i++) {
+        px = f.x + (i - (f.n - 1) / 2) * 7;
+        stakePath(ctx, px, f.y + 8, 5, h * (0.8 + 0.2 * ((i * 5) % 3) / 2));
+      }
+      ctx.restore();
+    },
+    /* the raider's claw reaches up a column to the tile it will tear away */
+    claw: function (ctx, f, u) {
+      var reach = S.ease(Math.min(1, u / 0.5)), close = S.clamp((u - 0.45) / 0.2, 0, 1), pull = S.clamp((u - 0.65) / 0.35, 0, 1), y = S.lerp(f.y0, f.y1, reach) - 16 * S.easeOut(pull), k, tx, ty;
+      ctx.save();
+      ctx.globalAlpha = pull > 0.6 ? 1 - (pull - 0.6) / 0.4 : 1;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y0 + 24);
+      ctx.lineTo(f.x, y + 12);
+      ctx.stroke();
+      ctx.strokeStyle = '#7a1f1f';
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      for (k = -1; k <= 1; k++) {
+        tx = f.x + k * 4 * (1 - close * 0.85);
+        ty = y - 18 + close * 6;
+        ctx.beginPath();
+        ctx.moveTo(f.x + k * 6, y + 8);
+        ctx.quadraticCurveTo(f.x + k * 13 * (1 - close * 0.7), y - 6, tx, ty);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = '#d24a4a';
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+    /* the tile that was torn away: tossed up and off, spinning */
+    torn: function (ctx, f, u) {
+      var x = f.x + f.dx * u, y = f.y - 52 * S.easeOut(u) + 34 * u * u, size = f.size * (1 - 0.4 * u);
+      ctx.save();
+      ctx.globalAlpha = 1 - u * u;
+      ctx.translate(x, y);
+      ctx.rotate(u * 7 * (f.dx < 0 ? -1 : 1));
+      LF.art.draw(ctx, f.name, -size / 2, -size * 0.48, size, size * 0.96, '#8a6a4a');
+      ctx.restore();
+    },
+    /* a scorched, smouldering patch opening where a tile was */
+    burn: function (ctx, f, u) {
+      var r = f.r * (0.4 + 0.6 * S.easeOut(Math.min(1, u * 2)));
+      ctx.save();
+      ctx.globalAlpha = 0.85 * (1 - u * u);
+      ctx.fillStyle = '#ff7a2a';
+      ctx.beginPath();
+      ctx.ellipse(f.x, f.y, r, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2a160c';
+      ctx.beginPath();
+      ctx.ellipse(f.x, f.y, r * 0.7, r * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     },
     flash: function (ctx, f, u) {

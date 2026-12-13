@@ -10,8 +10,18 @@ LF.match = (function () {
   function key(x) { return x.r + ',' + x.c; }
 
   /* the matches inside one clear: from LF.findMatches on the grid that was cleared, else rebuilt from the cells */
+  /* a stick or rock match in its base form builds the base: its product is stakes or rocks, not a weapon */
+  var G_CFG = null;
+  function baseOf(kind, cfg) {
+    if (!cfg) return null;
+    if (kind === 'sword' && cfg.baseMelee) return 'stakes';
+    if (kind === 'bow' && cfg.baseRanged) return 'rocks';
+    return null;
+  }
+
   M.matches = function (grid, cells, cfg) {
     var groups = null, total = 0, out, shards = [];
+    G_CFG = cfg;
     try {
       groups = LF.findMatches(grid, cfg);
       groups.forEach(function (g) { total += g.cells.length; });
@@ -25,7 +35,7 @@ LF.match = (function () {
       out = groups.map(function (g) {
         var mult = 1;
         try { mult = LF.groupMultiplier(g, cfg) || 1; } catch (e) { mult = 1; }
-        return { kind: g.kind, cells: g.cells, shape: g.shape || 'mixed', count: g.cells.length * mult };
+        return { kind: g.kind, cells: g.cells, shape: g.shape || 'mixed', count: g.cells.length * mult, base: baseOf(g.kind, cfg) };
       });
       shards.forEach(function (x) { out.push({ kind: 'rubble', cells: [x], shape: 'shatter', count: 1, shatter: true }); });
     } else out = components(cells);
@@ -53,7 +63,7 @@ LF.match = (function () {
           if (!seen[key(y)] && y.kind === x.kind && Math.abs(y.r - x.r) + Math.abs(y.c - x.c) === 1) { seen[key(y)] = true; stack.push(y); }
         });
       }
-      out.push({ kind: s.kind, cells: comp, shape: 'mixed', count: comp.length });
+      out.push({ kind: s.kind, cells: comp, shape: 'mixed', count: comp.length, base: baseOf(s.kind, G_CFG) });
     });
     return out;
   }
@@ -119,8 +129,22 @@ LF.match = (function () {
     });
   }
 
-  function drawProduct(ctx, kind, x, y, size, now) {
+  function drawProduct(ctx, kind, x, y, size, now, base) {
     var name = A.tileArt(kind, window.RUN);
+    if (base) {
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = '#fff7dc';
+      ctx.beginPath();
+      ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = S.INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+      S.drawBaseIcon(ctx, base, x, y - size * 0.02, size * 0.78);
+      return;
+    }
     if (kind === 'person') {
       ctx.save();
       ctx.globalAlpha = 0.9;
@@ -140,7 +164,7 @@ LF.match = (function () {
 
   /* the product: grows with an overshoot, holds, flies in an arc to the lane, lands with a puff */
   function product(t0, m, T, o) {
-    var grow = T.pop, hold = o.hold, fly = T.fly, puff = T.puff, tx = m.col * CW + CW / 2, ty = m.kind === 'rubble' ? ENT_Y - 10 : ENT_Y + ENT_H / 2;
+    var grow = T.pop, hold = o.hold, fly = T.fly, puff = T.puff, tx = m.col * CW + CW / 2, ty = m.base ? ENT_Y + ENT_H - 12 : ENT_Y + ENT_H / 2;
     var end = t0 + grow + hold + fly + puff;
     add(t0, end, function (ctx, k, now) {
       var e = now - t0, u, s, x = m.cx, y = m.cy, size, a = 1;
@@ -169,15 +193,14 @@ LF.match = (function () {
       }
       ctx.save();
       ctx.globalAlpha = a;
-      drawProduct(ctx, m.kind, x, y, size, now);
+      drawProduct(ctx, m.kind, x, y, size, now, m.base);
       if (m.count > 1) S.text(ctx, '+' + m.count, x + size * 0.42, y + size * 0.5, 20, '#fff7dc', 'center');
       ctx.restore();
     });
   }
 
-  /* rubble that crumbles beside a match: a small crumble of grey paper, and one wall piece that flies to the lane's base square */
-  function shatter(t0, m, T) {
-    var fly = T.fly, tx = m.col * CW + CW / 2, ty = ENT_Y - 12, end = t0 + T.pop + fly + T.puff;
+  /* rubble that crumbles beside a match: a small crumble of grey paper */
+  function shatter(t0, m) {
     list.push({ t0: t0, t1: t0 + 420, fn: function (ctx, k) {
       var i, a, e = k * 420;
       ctx.save();
@@ -196,33 +219,12 @@ LF.match = (function () {
       }
       ctx.restore();
     } });
-    list.push({ t0: t0 + T.pop * 0.4, t1: end, fn: function (ctx, k) {
-      var e = k * (end - t0 - T.pop * 0.4), u = e / fly, x, y, p;
-      if (u <= 1) {
-        x = S.lerp(m.cx, tx, S.ease(u));
-        y = S.lerp(m.cy, ty, S.ease(u)) - Math.sin(u * Math.PI) * 30;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(u * 5);
-        A.draw(ctx, 'parts/palisade', -14, -5, 28, 10, '#c9772e');
-        ctx.restore();
-      } else {
-        p = (e - fly) / T.puff;
-        ctx.save();
-        ctx.globalAlpha = 0.7 * (1 - p);
-        ctx.fillStyle = '#fff7dc';
-        ctx.beginPath();
-        ctx.arc(tx, ty + 6 - 6 * p, 4 + 7 * p, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    } });
   }
 
   /* one cascade step: popAt is the absolute time the tiles pop; flashAt when they start to swell */
   M.spawnStep = function (matches, step, flashAt, popAt, endAt, T, o) {
     matches.forEach(function (m) {
-      if (m.shatter) { shatter(popAt, m, T); return; }
+      if (m.shatter) { shatter(popAt, m); return; }
       if (m.big) shapeFlash(flashAt, popAt, m);
       confetti(popAt, m, step, o);
       if (m.big || (o.fire && step >= 1)) ring(popAt, m, o.fire ? step : 0);

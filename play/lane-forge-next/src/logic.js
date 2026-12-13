@@ -51,6 +51,8 @@ LF.copyGrid = function (grid) {
   return grid.map(function (row) { return row.slice(); });
 };
 
+LF.inert = function (k) { return k === null || k === undefined || k === 'rubble'; };
+
 LF.findMatches = function (grid, config) {
   var rows = grid.length;
   var cols = grid[0].length;
@@ -61,7 +63,7 @@ LF.findMatches = function (grid, config) {
     while (c < cols) {
       e = c;
       while (e + 1 < cols && grid[r][e + 1] === grid[r][c]) e++;
-      if (e - c + 1 >= 3) {
+      if (e - c + 1 >= 3 && !LF.inert(grid[r][c])) {
         var hrun = [];
         for (k = c; k <= e; k++) hrun.push({ r: r, c: k });
         runs.push({ dir: 'h', cells: hrun });
@@ -74,7 +76,7 @@ LF.findMatches = function (grid, config) {
     while (r < rows) {
       e = r;
       while (e + 1 < rows && grid[e + 1][c] === grid[r][c]) e++;
-      if (e - r + 1 >= 3) {
+      if (e - r + 1 >= 3 && !LF.inert(grid[r][c])) {
         var vrun = [];
         for (k = r; k <= e; k++) vrun.push({ r: k, c: c });
         runs.push({ dir: 'v', cells: vrun });
@@ -86,6 +88,7 @@ LF.findMatches = function (grid, config) {
     for (r = 0; r + 1 < rows; r++) {
       for (c = 0; c + 1 < cols; c++) {
         k = grid[r][c];
+        if (LF.inert(k)) continue;
         if (!config.squares && config.squareKinds.indexOf(k) < 0) continue;
         if (grid[r][c + 1] === k && grid[r + 1][c] === k && grid[r + 1][c + 1] === k) {
           runs.push({ dir: 's', cells: [{ r: r, c: c }, { r: r, c: c + 1 }, { r: r + 1, c: c }, { r: r + 1, c: c + 1 }] });
@@ -177,6 +180,7 @@ LF.isLegalSwap = function (state, r1, c1, r2, c2) {
   if (r1 < 0 || c1 < 0 || r1 >= R || c1 >= C) return false;
   if (r2 < 0 || c2 < 0 || r2 >= R || c2 >= C) return false;
   if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return false;
+  if (state.grid[r1][c1] === null || state.grid[r2][c2] === null) return false;
   var g = LF.copyGrid(state.grid);
   var t = g[r1][c1];
   g[r1][c1] = g[r2][c2];
@@ -208,17 +212,25 @@ LF.makeUnit = function (n, S, B, H, L) {
 };
 
 LF.plainOf = function (u) {
-  return u.n - (u.H || 0) - u.S - (u.L || 0) - u.B - ((u.G || 0) > 0 ? 1 : 0);
+  return u.n - (u.S || 0) - (u.L || 0) - u.B - ((u.G || 0) > 0 ? 1 : 0) - Math.max(0, (u.H || 0) - (u.S || 0) - (u.L || 0));
 };
 
+// A shield bearer falls first and takes his one-handed weapon with him (bearers hold swords, then spears, first).
 LF.fallFront = function (u) {
+  var armed;
   if ((u.G || 0) > 0) {
     u.G -= 1;
     if (u.G === 0) u.n -= 1;
     return;
   }
-  if ((u.H || 0) > 0) u.H -= 1;
-  else if (u.S > 0) u.S -= 1;
+  if ((u.H || 0) > 0) {
+    armed = Math.min(u.H, u.S + (u.L || 0)) > 0;
+    u.H -= 1;
+    if (armed) {
+      if (u.S > 0) u.S -= 1;
+      else u.L -= 1;
+    }
+  } else if (u.S > 0) u.S -= 1;
   else if (LF.plainOf(u) <= 0) {
     if ((u.L || 0) > 0) u.L -= 1;
     else u.B -= 1;
@@ -257,13 +269,15 @@ LF.resolveLanePoints = function (pts, waiting, config) {
     }
   }
   if (P > 0) {
-    n = P + cfg.squadBonus + (m.any ? Pw.mSquad : 0) + (m.horde ? Pw.mHordeBonus : 0);
+    n = P + cfg.squadBonus + (m.horde ? Pw.mHordeBonus : (m.any ? Pw.mSquad : 0));
     assigned = 0;
     take = { H: 0, S: 0, L: 0, B: 0 };
     ['H', 'S', 'L', 'B'].forEach(function (k) {
-      if (fresh[k] > 0 && assigned < n) n += 1;
-      take[k] = Math.min(n - assigned, pool[k]);
-      assigned += take[k];
+      var room;
+      if (fresh[k] > 0 && (k === 'H' || assigned < n)) n += 1;
+      room = k === 'H' ? n : (k === 'B' ? Math.min(n - assigned, n - take.H) : n - assigned);
+      take[k] = Math.max(0, Math.min(room, pool[k]));
+      if (k !== 'H') assigned += take[k];
       pool[k] -= take[k];
     });
     if (cfg.horde && n >= 6) n += 2;
@@ -285,6 +299,8 @@ LF.runCharge = function (state, col, charge, events) {
     e = L[r];
     if (!e || e.side !== 'enemy') continue;
     dmg = charge.dmg || 0;
+    if (dmg > 0 && LF.counter(e.kind, 'chargeDiv', 1) > 1) dmg = Math.max(1, Math.ceil(dmg / LF.counter(e.kind, 'chargeDiv', 1)));
+    if (dmg > 0) dmg *= LF.counter(e.kind, 'chargeMult', 1);
     e.n -= dmg;
     killed = e.n <= 0;
     if (killed) L[r] = null;
@@ -296,24 +312,26 @@ LF.runCharge = function (state, col, charge, events) {
     hits: hits, end: N, gateDmg: gateDmg });
 };
 
-LF.collapse = function (g, rng, weights) {
+LF.collapse = function (g, rng, weights, heights) {
   var moves = [];
-  var c, r, i, j, k, e;
+  var c, r, i, j, k, e, top, live;
   for (c = 0; c < LF.COLS; c++) {
+    top = LF.ROWS - (heights ? heights[c] : LF.ROWS);
+    live = LF.ROWS - top;
     var vals = [];
-    for (r = LF.ROWS - 1; r >= 0; r--) if (g[r][c] !== null) vals.push({ kind: g[r][c], from: r });
+    for (r = LF.ROWS - 1; r >= top; r--) if (g[r][c] !== null) vals.push({ kind: g[r][c], from: r });
     vals.reverse();
-    k = LF.ROWS - vals.length;
+    k = live - vals.length;
     var fresh = [];
     for (i = 0; i < k; i++) fresh.push(LF.randomKind(rng, weights));
-    for (j = 0; j < LF.ROWS; j++) {
+    for (j = 0; j < live; j++) {
       if (j < k) {
-        g[j][c] = fresh[j];
-        moves.push({ c: c, from: j - k, to: j, kind: fresh[j] });
+        g[top + j][c] = fresh[j];
+        moves.push({ c: c, from: j - k, to: top + j, kind: fresh[j] });
       } else {
         e = vals[j - k];
-        g[j][c] = e.kind;
-        moves.push({ c: c, from: e.from, to: j, kind: e.kind });
+        g[top + j][c] = e.kind;
+        moves.push({ c: c, from: e.from, to: top + j, kind: e.kind });
       }
     }
   }
@@ -325,7 +343,24 @@ LF.tag = function (events, from, phase) {
   for (i = from; i < events.length; i++) events[i].phase = phase;
 };
 
+LF.isFreeKind = function (cfg, kind) {
+  var i;
+  if (cfg.slots) {
+    for (i = 0; i < cfg.slots.length; i++) if (cfg.slots[i].kind === kind) return cfg.slots[i].by === 'free';
+    return kind === (cfg.defaultKind || 'grunt');
+  }
+  return kind === 'grunt' || kind === 'shieldgob' || kind === 'runner';
+};
+
 LF.slotKind = function (cfg, T, count, free) {
+  var i, sl;
+  if (cfg.slots) {
+    for (i = 0; i < cfg.slots.length; i++) {
+      sl = cfg.slots[i];
+      if (T >= sl.from && (sl.by === 'free' ? free : count) % sl.every === 0) return sl.kind;
+    }
+    return cfg.defaultKind || 'grunt';
+  }
   if (T >= cfg.bruteFrom && count % cfg.bruteEvery === 0) return 'brute';
   if (T >= cfg.archerFrom && count % cfg.archerEvery === 0) return 'archer';
   if (T >= cfg.shieldFrom && free % cfg.shieldEvery === 0) return 'shieldgob';
@@ -334,10 +369,15 @@ LF.slotKind = function (cfg, T, count, free) {
 };
 
 LF.chooseTelegraphs = function (state) {
+  var cfg = state.config, i;
+  if (!(cfg.spawnEvery === 1 || (state.turn + 1) % cfg.spawnEvery === 1)) return;
+  for (i = 0; i < (cfg.double ? 2 : 1); i++) LF.chooseTelegraph(state);
+};
+
+LF.chooseTelegraph = function (state) {
   var cfg = state.config;
   var T = state.turn + 1;
   var pending = {}, free = [], c, j, grunt, kind, n;
-  if (!(cfg.spawnEvery === 1 || T % cfg.spawnEvery === 1)) return;
   state.telegraphs.forEach(function (t) { pending[t.col] = true; });
   for (c = 0; c < LF.COLS; c++) if (!pending[c]) free.push(c);
   if (free.length === 0) return;
@@ -345,14 +385,25 @@ LF.chooseTelegraphs = function (state) {
   state.telegraphCount += 1;
   grunt = cfg.enemyBase + Math.floor(T / cfg.enemyGrowth);
   kind = LF.slotKind(cfg, T, state.telegraphCount, state.freeCount + 1);
-  if (kind === 'grunt' || kind === 'shieldgob' || kind === 'runner') state.freeCount += 1;
+  if (LF.isFreeKind(cfg, kind)) state.freeCount += 1;
   n = Math.ceil(LF.ENEMIES[kind].strengthMult * grunt);
   if (cfg.firstHalf && state.telegraphCount === 1) n = Math.max(1, Math.ceil(n / 2));
-  state.telegraphs.push({ col: free[j], n: n, kind: kind });
+  state.telegraphs.push({ col: free[j], n: n, kind: kind, throws: cfg.throw && LF.ENEMIES[kind].faction === 'bone' && T >= cfg.throw.from && state.telegraphCount % cfg.throw.every === 0 ? cfg.throw.count : 0 });
 };
 
-LF.randomBoard = function (rng, config) {
+// Place n rubble tiles on random live cells (the board stays free of ready matches because rubble never matches).
+LF.placeRubble = function (g, rng, n) {
+  var cells = [], r, c, i, x;
+  for (r = 0; r < LF.ROWS; r++) for (c = 0; c < LF.COLS; c++) if (g[r][c] !== null && g[r][c] !== 'rubble') cells.push([r, c]);
+  for (i = 0; i < n && cells.length > 0; i++) {
+    x = cells.splice(Math.floor(rng() * cells.length), 1)[0];
+    g[x[0]][x[1]] = 'rubble';
+  }
+};
+
+LF.randomBoard = function (rng, config, heights, rubble) {
   var cfg = LF.mergeConfig(config);
+  var h = heights || cfg.yard, nRub = rubble === undefined ? (cfg.curse || 0) : rubble, tries = 0;
   var r, c, k;
   function wouldMatch(g, r0, c0, kind) {
     if (c0 >= 2 && g[r0][c0 - 1] === kind && g[r0][c0 - 2] === kind) return true;
@@ -362,15 +413,24 @@ LF.randomBoard = function (rng, config) {
   }
   for (;;) {
     var g = [];
+    tries += 1;
     for (r = 0; r < LF.ROWS; r++) {
       g.push([]);
       for (c = 0; c < LF.COLS; c++) {
+        if (r < LF.ROWS - h[c]) { g[r][c] = null; continue; }
         do { k = LF.randomKind(rng, cfg.weights); } while (wouldMatch(g, r, c, k));
         g[r][c] = k;
       }
     }
-    if (LF.legalMoves({ grid: g, over: false, config: cfg }).length > 0) return g;
+    LF.placeRubble(g, rng, nRub);
+    if (LF.legalMoves({ grid: g, over: false, config: cfg }).length > 0 || tries > 400) return g;
   }
+};
+
+LF.boardRubble = function (g) {
+  var n = 0;
+  g.forEach(function (row) { row.forEach(function (k) { if (k === 'rubble') n += 1; }); });
+  return n;
 };
 
 LF.newGame = function (seed, config) {
@@ -378,17 +438,20 @@ LF.newGame = function (seed, config) {
   var cfg = LF.mergeConfig(config);
   var state = {
     grid: null, lanes: [], entrance: [], telegraphs: [],
-    turn: 0, lives: cfg.lives, over: false, won: false, rng: rng, seed: seed,
-    config: cfg, gateHp: cfg.type === 'gate' ? cfg.gateHp : null, telegraphCount: 0, freeCount: 0, base: []
+    turn: 0, over: false, won: false, rng: rng, seed: seed,
+    config: cfg, gateHp: cfg.type === 'gate' ? cfg.gateHp : null, telegraphCount: 0, freeCount: 0, base: [],
+    heights: cfg.yard.slice(), raiders: [], air: [], stakeKill: Math.max(1, Math.ceil(cfg.enemyBase / LF.POWER.stakeDiv))
   };
   var c, r;
-  state.grid = LF.randomBoard(rng, cfg);
+  state.grid = LF.randomBoard(rng, cfg, state.heights, cfg.curse || 0);
   for (c = 0; c < LF.COLS; c++) {
     var lane = [];
     for (r = 0; r < LF.LANE_LEN; r++) lane.push(null);
     state.lanes.push(lane);
     state.entrance.push({ S: 0, B: 0, H: 0, L: 0, body: null });
-    state.base.push({ wall: 0, trap: false });
+    state.base.push({ stakes: 0, rocks: 0 });
+    state.raiders.push(null);
+    state.air.push(lane.slice());
   }
   LF.chooseTelegraphs(state);
   return state;
@@ -408,11 +471,12 @@ LF.hitEnemy = function (state, col, row, dmg, fromRow, events) {
 LF.clash = function (squad, enemy, config) {
   var cfg = LF.mergeConfig(config), P = LF.POWER;
   var fallen = 0, dealt = 0, cut, spearDealt = 0, soaked = 0, base, hero, soldiers;
-  var ignore = enemy.kind === 'shieldgob' ? P.shieldgobIgnore : 0;
+  var ignore = LF.counter(enemy.kind, 'unarmedIgnore', 0), breakMult = LF.counter(enemy.kind, 'meleeBreak', 1), heroMult = LF.counter(enemy.kind, 'heroMult', 1);
   var m = cfg.mastery || {};
   var soaks = (squad.H || 0) * (cfg.bulwark ? P.bulwark : 1) * (m.wall ? P.mWallSoak : 1);
   var spearStrike = (squad.L || 0) * cfg.spearPower * (cfg.phalanx && (squad.H || 0) > 0 ? P.phalanx + ((squad.H || 0) - 1) * P.phalanxPer : 1) * (m.wall ? P.mWallSpear : 1);
   var unarmed = m.horde ? P.mHordeStrike : (cfg.warband ? P.warband : 1);
+  spearStrike *= LF.counter(enemy.kind, 'spearFirst', 1);
   if (spearStrike > 0) {
     spearDealt = Math.min(spearStrike, enemy.n);
     enemy.n -= spearDealt;
@@ -420,13 +484,13 @@ LF.clash = function (squad, enemy, config) {
   while (squad.n > 0 && enemy.n > 0) {
     hero = (squad.G || 0) > 0;
     soldiers = squad.n - (hero ? 1 : 0);
-    base = squad.S > 0 ? cfg.swordPower : ((squad.L || 0) > 0 && cfg.spearPower > 1 ? Math.max(P.thrust, unarmed) : unarmed);
+    base = squad.S > 0 ? cfg.swordPower * breakMult : ((squad.L || 0) > 0 && cfg.spearPower > 1 ? Math.max(P.thrust, unarmed) : unarmed);
     if (soldiers > 0 && squad.S === 0 && ignore > 0) {
       ignore -= 1;
       base = 0;
     }
     if (m.wall) base += squad.H || 0;
-    cut = (soldiers > 0 ? base : 0) + (hero ? (cfg.legend ? P.legendStrike : P.heroStrike) * (m.champion ? P.mHero : 1) : 0);
+    cut = (soldiers > 0 ? base : 0) + (hero ? (cfg.legend ? P.legendStrike : P.heroStrike) * (m.champion ? P.mHero : 1) * heroMult : 0);
     cut = Math.min(cut, enemy.n);
     enemy.n -= cut;
     dealt += cut;
@@ -470,15 +534,64 @@ LF.shotTarget = function (state, c, r) {
 };
 
 LF.shoot = function (state, c, r, tr, events) {
-  var cfg = state.config, u = state.lanes[c][r], dmg = cfg.noRanged ? 0 : u.B * cfg.bowPower * (cfg.mastery && cfg.mastery.skirmish ? LF.POWER.mBow : 1);
+  var cfg = state.config, u = state.lanes[c][r], dmg = Math.ceil(u.B * cfg.bowPower * (cfg.mastery && cfg.mastery.skirmish ? LF.POWER.mBow : 1));
   var d, cc, nb;
+  var armour = function (e, amount) {
+    if (amount > 0 && cfg.rangedDiv > 1) amount = Math.max(1, Math.ceil(amount / cfg.rangedDiv));
+    if (amount > 0 && LF.counter(e.kind, 'rangedDiv', 1) > 1) amount = Math.max(1, Math.ceil(amount / LF.counter(e.kind, 'rangedDiv', 1)));
+    if (amount > 0) amount *= LF.counter(e.kind, 'rangedMult', 1);
+    return amount;
+  };
+  var base = dmg;
+  dmg = armour(state.lanes[c][tr], base);
   LF.hitEnemy(state, c, tr, dmg, r, events);
   if (cfg.ranged === 'sling' && dmg > 0) {
     for (d = -1; d <= 1; d += 2) {
       cc = c + d;
       if (cc < 0 || cc >= LF.COLS) continue;
       nb = state.lanes[cc][tr];
-      if (nb && nb.side === 'enemy') LF.hitEnemy(state, cc, tr, Math.ceil(dmg / 2), r, events);
+      if (nb && nb.side === 'enemy') LF.hitEnemy(state, cc, tr, armour(nb, Math.ceil(base / 2)), r, events);
+    }
+  }
+};
+
+// Flyers live in a second layer above the lane (state.air[c][r]); only volleys and a hero's arrival reach them.
+LF.airTarget = function (state, c, r) {
+  var A = state.air[c];
+  if (r - 1 >= 0 && A[r - 1]) return r - 1;
+  if (r - 2 >= 0 && A[r - 2]) return r - 2;
+  if (state.config.ranged === 'bow' && r - 3 >= 0 && A[r - 3]) return r - 3;
+  return -1;
+};
+
+LF.canShoot = function (state, c, r) {
+  return LF.shotTarget(state, c, r) >= 0 || LF.airTarget(state, c, r) >= 0;
+};
+
+LF.hitAir = function (state, col, row, dmg, fromRow, events) {
+  var e = state.air[col][row];
+  e.n -= dmg;
+  events.push({ type: 'hit', side: 'enemy', air: true, col: col, fromRow: fromRow, row: row, dmg: dmg });
+  if (e.n <= 0) {
+    state.air[col][row] = null;
+    events.push({ type: 'kill', side: 'enemy', air: true, col: col, row: row });
+  }
+};
+
+LF.shootAir = function (state, c, r, tr, events) {
+  var cfg = state.config, u = state.lanes[c][r], dmg = Math.ceil(u.B * cfg.bowPower * (cfg.mastery && cfg.mastery.skirmish ? LF.POWER.mBow : 1));
+  var e = state.air[c][tr], d, cc, nb, base = dmg;
+  function armour(x, amount) {
+    if (amount > 0 && cfg.rangedDiv > 1) amount = Math.max(1, Math.ceil(amount / cfg.rangedDiv));
+    return amount * LF.counter(x.kind, 'rangedMult', 1);
+  }
+  LF.hitAir(state, c, tr, armour(e, base), r, events);
+  if (cfg.ranged === 'sling') {
+    for (d = -1; d <= 1; d += 2) {
+      cc = c + d;
+      if (cc < 0 || cc >= LF.COLS) continue;
+      nb = state.air[cc][tr];
+      if (nb) LF.hitAir(state, cc, tr, armour(nb, Math.ceil(base / 2)), r, events);
     }
   }
 };
@@ -487,7 +600,7 @@ LF.groupMultiplier = function (gr, cfg) {
   var line = gr.shape && gr.shape.indexOf('line') === 0, P = LF.POWER;
   if (cfg.crossguard && gr.kind === 'sword' && gr.shape === 'T') return P.crossguard;
   if (cfg.shieldWall && gr.kind === 'shield' && gr.shape === 'square') return P.shieldWall;
-  if (cfg.mason && gr.kind === 'rubble' && gr.shape === 'square') return P.mason;
+  if (cfg.mason && gr.shape === 'square' && ((gr.kind === 'sword' && cfg.baseMelee) || (gr.kind === 'bow' && cfg.baseRanged))) return P.mason;
   if (cfg.pike && gr.kind === 'spear' && line && gr.dir === 'v' && gr.len >= 4) return P.pike;
   if (cfg.volley && gr.kind === 'bow' && line && gr.dir === 'h' && gr.len >= 4) return P.volley;
   return 1;
@@ -497,6 +610,7 @@ LF.volley = function (state, col, rowArcher, rowSquad, events) {
   var L = state.lanes;
   var sq = L[col][rowSquad], ar = L[col][rowArcher];
   var hits = ar.n * LF.ENEMIES.archer.strengthMult;
+  if ((sq.H || 0) > 0) hits = Math.ceil(hits / LF.counter('archer', 'volleyShieldDiv', 1));
   var soaked = Math.min((sq.H || 0) * (state.config.bulwark ? LF.POWER.bulwark : 1) * (state.config.mastery && state.config.mastery.wall ? LF.POWER.mWallSoak : 1), hits);
   var fallen = Math.min(sq.n, hits - soaked), i;
   for (i = 0; i < fallen; i++) LF.fallFront(sq);
@@ -515,34 +629,68 @@ LF.damageGate = function (state, dmg) {
   }
 };
 
-LF.hitBarricade = function (state, c, r, events) {
-  var e = state.lanes[c][r], base = state.base[c], strength = e.n, fort = state.config.mastery && state.config.mastery.fort;
-  var before = base.wall;
-  if (fort) strength = Math.ceil(strength / LF.POWER.mFortHalf);
-  base.wall = Math.max(0, base.wall - strength);
-  if (state.config.palisade) e.n -= 1;
-  if (state.config.battlements || fort) e.n -= Math.ceil(before / LF.POWER.retort);
-  if (e.n <= 0) state.lanes[c][r] = null;
-  events.push({ type: 'barricade', col: c, row: r, dmg: strength, wall: base.wall, killed: e.n <= 0 });
+LF.stakeKillOf = function (state) {
+  var cfg = state.config, P = LF.POWER, m = cfg.mastery || {};
+  var k = cfg.palisade ? state.stakeKill * P.palisadeKill : (cfg.sharpStakes ? state.stakeKill * P.sharpKill : (cfg.baseMelee ? Math.min(state.stakeKill, P.startKillCap) : state.stakeKill));
+  return k * (m.fort ? P.mFortKill : 1);
+};
+
+LF.baseCaps = function (state) {
+  var cfg = state.config, P = LF.POWER, m = cfg.mastery || {};
+  var extra = (cfg.mason ? P.masonCap : 0) + (m.fort ? P.mFortCap : 0);
+  return { stakes: (cfg.palisade ? P.advCap : (cfg.sharpStakes ? P.formCap : P.stakeCap)) + extra, rocks: (cfg.bricks ? P.advCap : (cfg.stoneWall ? P.formCap : P.rockCap)) + extra };
+};
+
+// An enemy at row r of lane c tries to step onto the base square: stakes fire, rocks hold, then it breaks through.
+LF.reachBase = function (state, c, r, events) {
+  var L = state.lanes[c], e = L[r], b = state.base[c], cfg = state.config, P = LF.POWER, m = cfg.mastery || {};
+  var kill = LF.stakeKillOf(state), used, dmg, turns, rd;
+  if (b.stakes > 0) {
+    used = Math.min(b.stakes, Math.ceil(e.n / kill));
+    dmg = Math.min(e.n, used * kill);
+    e.n -= dmg;
+    b.stakes -= used;
+    events.push({ type: 'stakes', col: c, row: r, used: used, dmg: dmg, stakes: b.stakes, nAfter: e.n, killed: e.n <= 0 });
+    if (e.n <= 0) {
+      L[r] = null;
+      return 'gone';
+    }
+  }
+  if (e.hold > 0) {
+    e.hold -= 1;
+    events.push({ type: 'rockHold', col: c, row: r, rocks: b.rocks, turnsLeft: e.hold, nAfter: e.n, fresh: false });
+    return 'stopped';
+  }
+  if (b.rocks > 0) {
+    b.rocks -= 1;
+    turns = (cfg.bricks ? P.brickHold : (cfg.stoneWall ? P.stoneHold : 1)) + (m.fort ? P.mFortHold : 0);
+    e.hold = turns - 1;
+    if (cfg.battlements || m.fort) {
+      rd = Math.ceil(e.n / P.retort);
+      e.n -= rd;
+    }
+    events.push({ type: 'rockHold', col: c, row: r, rocks: b.rocks, turnsLeft: e.hold, nAfter: Math.max(0, e.n), fresh: true, retort: rd || 0, killed: e.n <= 0 });
+    if (e.n <= 0) {
+      L[r] = null;
+      return 'gone';
+    }
+    return 'stopped';
+  }
+  L[r] = null;
+  if (state.raiders[c]) state.raiders[c].n += e.n;
+  else state.raiders[c] = { n: e.n, kind: 'grunt', fresh: true };
+  events.push({ type: 'breach', col: c, row: r, n: e.n, raider: state.raiders[c].n });
+  return 'gone';
 };
 
 LF.enemyStepOnce = function (state, c, r, events) {
-  var L = state.lanes[c], e = L[r], base = state.base[c], n;
-  if (r + 1 >= LF.ROWS) {
-    if (base.wall > 0) {
-      LF.hitBarricade(state, c, r, events);
-      return e.n <= 0 ? 'gone' : 'stopped';
-    }
-    L[r] = null;
-    state.lives = Math.max(0, state.lives - 1);
-    if (state.lives === 0 && !state.over) {
-      state.over = true;
-      state.won = false;
-    }
-    events.push({ type: 'breach', col: c, row: r, lives: state.lives });
-    return 'gone';
-  }
+  var L = state.lanes[c], e = L[r], n;
+  if (r + 1 >= LF.ROWS) return LF.reachBase(state, c, r, events);
   n = L[r + 1];
+  if (n && n.side === 'player' && LF.counter(e.kind, 'passThrough', false) && !(n.L > 0) && r + 2 <= LF.ROWS && (r + 2 >= LF.ROWS || !L[r + 2])) {
+    LF.passThrough(state, c, r, events);
+    return L[r] === e ? 'stopped' : 'moved';
+  }
   if (n && n.side === 'player') {
     LF.clashCells(state, c, r + 1, r, events, 3);
     return 'stopped';
@@ -551,27 +699,37 @@ LF.enemyStepOnce = function (state, c, r, events) {
   L[r + 1] = e;
   L[r] = null;
   events.push({ type: 'enemyStep', col: c, from: r, to: r + 1 });
-  if (r + 1 === LF.POWER.trapRow && base.trap) {
-    base.trap = false;
-    e.n -= LF.POWER.trapDmg;
-    events.push({ type: 'trap', col: c, row: r + 1, dmg: LF.POWER.trapDmg, killed: e.n <= 0 });
-    if (e.n <= 0) {
-      L[r + 1] = null;
-      return 'gone';
-    }
-    e.dazed = true;
-    return 'trapped';
-  }
   return 'moved';
 };
 
+// A hound without a spearman in the squad it meets runs through it, hitting it on the way (shields soak), and carries on.
+LF.passThrough = function (state, c, r, events) {
+  var L = state.lanes[c], e = L[r], sq = L[r + 1], hits = Math.ceil(e.n / LF.counter(e.kind, 'passHit', 3)), soaked, fallen, i, killed;
+  soaked = Math.min(sq.H || 0, hits);
+  fallen = Math.min(sq.n, hits - soaked);
+  for (i = 0; i < fallen; i++) LF.fallFront(sq);
+  killed = sq.n <= 0;
+  if (killed) L[r + 1] = null;
+  events.push({ type: 'passThrough', col: c, rowA: r, rowB: r + 1, hits: hits, soaked: soaked, fallen: fallen,
+    squadAfter: { n: sq.n, S: sq.S, B: sq.B, H: sq.H || 0, L: sq.L || 0 }, killed: killed });
+  if (r + 2 >= LF.ROWS) {
+    LF.reachBase(state, c, r, events);
+    return;
+  }
+  L[r + 2] = e;
+  L[r] = null;
+  events.push({ type: 'enemyStep', col: c, from: r, to: r + 2, pass: true });
+};
+
 LF.enemyAct = function (state, c, r, events) {
-  var e = state.lanes[c][r], res, mark;
+  var e = state.lanes[c][r], res, mark, rr, where = -1;
   mark = events.length;
   res = LF.enemyStepOnce(state, c, r, events);
   if (res === 'moved' && e.kind === 'runner') {
-    LF.enemyStepOnce(state, c, r + 1, events);
-    if (events[mark + 1] && events[mark + 1].type === 'enemyStep') {
+    for (rr = r + 1; rr < LF.ROWS; rr++) if (state.lanes[c][rr] === e) where = rr;
+    if (where < 0) return;
+    LF.enemyStepOnce(state, c, where, events);
+    if (events[mark + 1] && events[mark + 1].type === 'enemyStep' && events[mark].type === 'enemyStep' && !events[mark].pass && !events[mark + 1].pass) {
       events[mark].to = events[mark + 1].to;
       events.splice(mark + 1, 1);
     }
@@ -593,9 +751,10 @@ LF.resolveLanes = function (state, events) {
       e2 = r - 2 >= 0 ? L[c][r - 2] : null;
       if (e1 && e1.side === 'enemy') {
         LF.clashCells(state, c, r, r - 1, events, 1);
-      } else if (u.B > 0 && LF.shotTarget(state, c, r) >= 0) {
-        for (shots = cfg.quiver ? LF.POWER.quiver : 1; shots > 0 && LF.shotTarget(state, c, r) >= 0; shots--) {
-          LF.shoot(state, c, r, LF.shotTarget(state, c, r), events);
+      } else if (u.B > 0 && LF.canShoot(state, c, r)) {
+        for (shots = cfg.quiver ? LF.POWER.quiver : 1; shots > 0 && LF.canShoot(state, c, r); shots--) {
+          if (LF.shotTarget(state, c, r) >= 0) LF.shoot(state, c, r, LF.shotTarget(state, c, r), events);
+          else LF.shootAir(state, c, r, LF.airTarget(state, c, r), events);
         }
       } else if (r === 0) {
         L[c][0] = null;
@@ -617,6 +776,8 @@ LF.resolveLanes = function (state, events) {
 
   for (c = 0; c < C; c++) {
     var ent = state.entrance[c];
+    if (ent.body && state.raiders[c]) LF.entranceClash(state, c, state.raiders[c], 'raider', events);
+    if (ent.body && L[c][R - 1] && L[c][R - 1].side === 'enemy') LF.entranceClash(state, c, L[c][R - 1], 'lane', events);
     if (ent.body && !L[c][R - 1]) {
       L[c][R - 1] = ent.body;
       ent.body = null;
@@ -650,6 +811,14 @@ LF.resolveLanes = function (state, events) {
         continue;
       }
       if (resting) continue;
+      if (e.throws) {
+        e.acts = e.acts || 0;
+        e.acts += 1;
+        if ((e.acts - 1) % LF.POWER.throwEvery === 0) {
+          LF.throwRubble(state, c, r, e.throws, events);
+          continue;
+        }
+      }
       if (e.kind === 'archer' && r + 2 < R && !L[c][r + 1] && L[c][r + 2] && L[c][r + 2].side === 'player') {
         LF.volley(state, c, r, r + 2, events);
         continue;
@@ -657,14 +826,19 @@ LF.resolveLanes = function (state, events) {
       LF.enemyAct(state, c, r, events);
     }
   }
+  LF.airPhase(state, events);
+  for (c = 0; c < C; c++) for (r = 0; r < R; r++) if (L[c][r] && L[c][r].held) L[c][r].held = false;
   LF.tag(events, mark, 3);
   mark = events.length;
 
   var keep = [];
   state.telegraphs.forEach(function (t) {
-    if (!L[t.col][0]) {
-      L[t.col][0] = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false };
-      events.push({ type: 'spawn', col: t.col });
+    var layer = LF.ENEMIES[t.kind].flies ? state.air[t.col] : L[t.col], en;
+    if (!layer[0]) {
+      en = { side: 'enemy', kind: t.kind, n: t.n, max: t.n, stun: false, rest: false };
+      if (t.throws) en.throws = t.throws;
+      layer[0] = en;
+      events.push({ type: 'spawn', col: t.col, air: !!LF.ENEMIES[t.kind].flies });
     } else {
       keep.push(t);
     }
@@ -672,8 +846,88 @@ LF.resolveLanes = function (state, events) {
   state.telegraphs = keep;
 
   LF.tag(events, mark, 4);
-  LF.chooseTelegraphs(state);
+  mark = events.length;
+  LF.raidPhase(state, events);
+  LF.tag(events, mark, 5);
+  if (!state.over) LF.chooseTelegraphs(state);
   return events;
+};
+
+// A squad waiting at the entrance fights the raider on the base square, or an enemy standing at row 5.
+LF.entranceClash = function (state, c, target, where, events) {
+  var ent = state.entrance[c], sq = ent.body, res = LF.clash(sq, target, state.config);
+  var killedA = sq.n <= 0, killedB = target.n <= 0;
+  if (killedA) ent.body = null;
+  if (killedB) {
+    if (where === 'raider') state.raiders[c] = null;
+    else state.lanes[c][LF.ROWS - 1] = null;
+  }
+  events.push({ type: 'raiderClash', col: c, target: where, amount: res.dealt, fallen: res.fallen, spearDealt: res.spearDealt, soaked: res.soaked,
+    squadAfter: { n: sq.n, S: sq.S, B: sq.B, H: sq.H || 0, L: sq.L || 0 }, enemyAfter: Math.max(0, target.n), killedA: killedA, killedB: killedB });
+};
+
+// End of turn: every raider that is not fresh takes the top cell of its column.
+LF.raidPhase = function (state, events) {
+  var c, rd, top, tile;
+  for (c = 0; c < LF.COLS; c++) {
+    rd = state.raiders[c];
+    if (!rd || state.over) continue;
+    if (rd.fresh && LF.POWER.raidGrace > 0) {
+      rd.fresh = false;
+      continue;
+    }
+    top = LF.ROWS - state.heights[c];
+    tile = state.grid[top][c];
+    state.grid[top][c] = null;
+    state.heights[c] -= 1;
+    events.push({ type: 'raid', col: c, row: top, tile: tile, height: state.heights[c], n: rd.n });
+    if (state.heights[c] <= 0) {
+      state.over = true;
+      state.won = false;
+      events.push({ type: 'yardLost', col: c });
+    }
+  }
+};
+
+// A thrower turns n random live tiles into rubble (never more than the cap on the board at once).
+LF.throwRubble = function (state, c, r, n, events) {
+  var g = state.grid, cells = [], rr, cc, room, hit = [], x;
+  for (rr = 0; rr < LF.ROWS; rr++) for (cc = 0; cc < LF.COLS; cc++) if (g[rr][cc] !== null && g[rr][cc] !== 'rubble') cells.push({ r: rr, c: cc });
+  room = LF.POWER.rubbleCap - LF.boardRubble(g);
+  while (hit.length < n && hit.length < room && cells.length > 0) {
+    x = cells.splice(Math.floor(state.rng() * cells.length), 1)[0];
+    g[x.r][x.c] = 'rubble';
+    hit.push(x);
+  }
+  events.push({ type: 'rubbleThrown', col: c, row: r, cells: hit });
+};
+
+// Flyers move one cell a phase over whatever stands below them, and become raiders when they reach the base.
+LF.airPhase = function (state, events) {
+  var c, r, e, A, rd;
+  for (c = 0; c < LF.COLS; c++) {
+    A = state.air[c];
+    for (r = LF.ROWS - 1; r >= 0; r--) {
+      e = A[r];
+      if (!e) continue;
+      if (e.stun) {
+        e.stun = false;
+        events.push({ type: 'unstun', col: c, row: r, air: true });
+        continue;
+      }
+      if (r + 1 >= LF.ROWS) {
+        A[r] = null;
+        if (state.raiders[c]) state.raiders[c].n += e.n;
+        else state.raiders[c] = { n: e.n, kind: 'grunt', fresh: true };
+        events.push({ type: 'breach', col: c, row: r, n: e.n, raider: state.raiders[c].n, flyer: true });
+        continue;
+      }
+      if (A[r + 1]) continue;
+      A[r + 1] = e;
+      A[r] = null;
+      events.push({ type: 'airStep', col: c, from: r, to: r + 1, over: !!state.lanes[c][r + 1] });
+    }
+  }
 };
 
 LF.findHero = function (state, c) {
@@ -703,6 +957,28 @@ LF.callHero = function (state, c, events) {
   ent.body.G = hp;
   ent.body.GM = hp;
   events.push({ type: 'unit', col: c, n: 1, S: 0, B: 0, H: 0, L: 0, hero: true });
+  LF.heroArrive(state, c, events);
+};
+
+LF.heroArrive = function (state, c, events) {
+  var L = state.lanes[c], r, e, dmg = LF.POWER.heroArrive, killed;
+  for (r = LF.ROWS - 1; r >= 0; r--) {
+    e = state.air[c][r];
+    if (e && (!L[r] || L[r].side !== 'enemy')) {
+      killed = e.n <= dmg;
+      LF.hitAir(state, c, r, dmg, LF.ROWS, events);
+      if (!killed) e.stun = true;
+      events.push({ type: 'heroArrive', col: c, row: r, dmg: dmg, killed: killed, air: true });
+      return;
+    }
+    e = L[r];
+    if (!e || e.side !== 'enemy') continue;
+    killed = e.n <= dmg;
+    LF.hitEnemy(state, c, r, dmg, LF.ROWS, events);
+    if (!killed) e.stun = true;
+    events.push({ type: 'heroArrive', col: c, row: r, dmg: dmg, killed: killed });
+    return;
+  }
 };
 
 LF.applyMove = function (state, r1, c1, r2, c2) {
@@ -714,51 +990,54 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
   g[r2][c2] = tmp;
   events.push({ type: 'swap', r1: r1, c1: c1, r2: r2, c2: c2 });
 
-  var KEY = { person: 'P', dragon: 'D', sword: 'S', bow: 'B', shield: 'H', spear: 'L', rubble: 'R', hero: 'G' };
+  var KEY = { person: 'P', dragon: 'D', sword: 'S', bow: 'B', shield: 'H', spear: 'L', hero: 'G' };
   var pts = [], charges = [];
-  var c, t, ent, res, u, b, cells, cleared, moves, mult, stampedes = [], trapLanes = {}, cfgLane, hero;
-  for (c = 0; c < LF.COLS; c++) pts.push({ P: 0, D: 0, S: 0, B: 0, H: 0, L: 0, R: 0, G: 0 });
+  var c, t, ent, res, u, b, cells, cleared, moves, mult, stampedes = [], cfgLane, hero, cfgAll = state.config, key;
+  for (c = 0; c < LF.COLS; c++) pts.push({ P: 0, D: 0, S: 0, B: 0, H: 0, L: 0, G: 0, K: 0, Q: 0 });
   var groups = LF.findMatches(g, state.config);
+  var wave = 0, echo = [0, 0, 0, 0, 0, 0];
 
   while (groups.length > 0) {
     cells = [];
+    wave += 1;
     groups.forEach(function (gr) {
       mult = LF.groupMultiplier(gr, state.config);
       if (state.config.stampede && gr.kind === 'dragon' && gr.shape === 'L') stampedes.push({ col: gr.corner.c, foot: gr.foot });
-      if (state.config.traps && gr.kind === 'rubble' && gr.cells.length >= 3) gr.cells.forEach(function (x) { trapLanes[x.c] = true; });
+      key = KEY[gr.kind];
+      if (gr.kind === 'sword' && cfgAll.baseMelee) key = 'K';
+      if (gr.kind === 'bow' && cfgAll.baseRanged) key = 'Q';
       gr.cells.forEach(function (x) {
-        pts[x.c][KEY[gr.kind]] += mult;
+        pts[x.c][key] += mult;
+        if (wave > 1 && gr.kind === 'person') echo[x.c] += mult;
         cells.push({ r: x.r, c: x.c, kind: gr.kind });
         g[x.r][x.c] = null;
       });
     });
-    if (state.config.shatter) {
+    {
       cleared = cells.slice();
       cleared.forEach(function (x) {
         [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) {
           var rr = x.r + d[0], cc = x.c + d[1];
           if (rr < 0 || cc < 0 || rr >= LF.ROWS || cc >= LF.COLS || g[rr][cc] !== 'rubble') return;
-          pts[cc].R += 1;
           cells.push({ r: rr, c: cc, kind: 'rubble' });
           g[rr][cc] = null;
         });
       });
     }
     events.push({ type: 'clear', cells: cells });
-    moves = LF.collapse(g, state.rng, state.config.weights);
+    moves = LF.collapse(g, state.rng, state.config.weights, state.heights);
     events.push({ type: 'fall', moves: moves, grid: LF.copyGrid(g) });
     groups = LF.findMatches(g, state.config);
   }
 
   for (c = 0; c < LF.COLS; c++) {
     t = pts[c];
-    if (t.R > 0) {
-      state.base[c].wall = Math.min(state.config.mason || (state.config.mastery && state.config.mastery.fort) ? LF.POWER.masonCap : LF.POWER.wallCap, state.base[c].wall + t.R * (state.config.palisade ? LF.POWER.palisade : 1));
-      events.push({ type: 'wall', col: c, wall: state.base[c].wall });
-    }
-    if (trapLanes[c] && !state.base[c].trap) {
-      state.base[c].trap = true;
-      events.push({ type: 'trapLaid', col: c, row: LF.POWER.trapRow });
+    if (echo[c] > 0 && state.config.echo) t.P -= Math.floor(echo[c] * (1 - 1 / LF.POWER.echoDiv));
+    if (t.K > 0 || t.Q > 0) {
+      var caps = LF.baseCaps(state);
+      state.base[c].stakes = Math.min(caps.stakes, state.base[c].stakes + t.K);
+      state.base[c].rocks = Math.min(caps.rocks, state.base[c].rocks + t.Q);
+      events.push({ type: 'base', col: c, stakes: state.base[c].stakes, rocks: state.base[c].rocks });
     }
     if (t.P + t.D + t.S + t.B + t.H + t.L + t.G === 0) continue;
     ent = state.entrance[c];
@@ -770,7 +1049,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
     ent.H = res.waiting.H || 0;
     ent.L = res.waiting.L || 0;
     if (res.squad) {
-      u = LF.makeUnit(res.squad.n, res.squad.S, res.squad.B, res.squad.H, res.squad.L);
+      u = LF.makeUnit(res.squad.n + (state.raiders[c] ? state.config.raidBonus : 0), res.squad.S, res.squad.B, res.squad.H, res.squad.L);
       if (ent.body) {
         b = ent.body;
         ent.body = LF.makeUnit(b.n + u.n, b.S + u.S, b.B + u.B, (b.H || 0) + u.H, (b.L || 0) + u.L);
@@ -805,7 +1084,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
     state.over = true;
   }
   if (!state.over && LF.legalMoves(state).length === 0) {
-    state.grid = LF.randomBoard(state.rng, state.config);
+    state.grid = LF.randomBoard(state.rng, state.config, state.heights, LF.boardRubble(state.grid));
     events.push({ type: 'reshuffle' });
   }
   return events;

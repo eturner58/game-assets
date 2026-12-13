@@ -97,6 +97,31 @@ LF.newMap = function (seed) {
   }
   var byId = {};
   steps.forEach(function (row) { row.forEach(function (st) { byId[st.id] = st; }); });
+  var trng = LF.makeRng(seed * 31337 + 11), frng = LF.makeRng(seed * 7717 + 3);
+  steps.forEach(function (row) {
+    row.forEach(function (st) {
+      var roll = frng();
+      st.faction = 'bone';
+      if (st.type === 'boss') st.faction = LF.bossOf(st.boss).faction;
+      else if (st.type !== 'camp' && st.step > 1) {
+        if (st.type === 'elite' || (st.step >= 5 && st.step <= 8 && roll < 0.35)) st.faction = 'mixed';
+        else st.faction = roll < 0.55 ? 'bone' : 'imp';
+      }
+      st.throw = null;
+      st.curse = 0;
+      if (st.type === 'elite' && trng() < LF.MAP.throwElite) {
+        st.throw = { from: 2, every: 4, count: st.step < 8 ? 1 : 2 };
+        st.curse = 1;
+      }
+    });
+  });
+  steps.forEach(function (row) {
+    row.forEach(function (st) {
+      st.reward = LF.REWARD_OF[st.type];
+      st.threat = st.type === 'camp' ? null : LF.stopThreat(st);
+      st.pressure = LF.stopPressure(st);
+    });
+  });
   return { seed: seed, steps: steps, byId: byId };
 };
 

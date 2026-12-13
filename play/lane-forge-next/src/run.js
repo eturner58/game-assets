@@ -4,16 +4,16 @@ if (typeof globalThis !== 'undefined') globalThis.LF = LF;
 LF.newRun = function (seed) {
   var d = LF.RUN_DEFAULTS;
   return {
-    seed: seed, battle: 0, step: 0, pos: null, trail: [], map: LF.newMap(seed), lives: d.lives,
+    seed: seed, battle: 0, step: 0, pos: null, trail: [], map: LF.newMap(seed), yard: d.yard.slice(), curse: d.curse, campBonus: d.campBonus,
     weights: Object.assign({}, d.weights),
     swordPower: d.swordPower, bowPower: d.bowPower, spearPower: d.spearPower, chargeBonus: d.chargeBonus, squadBonus: d.squadBonus,
-    squares: d.squares, maxLives: d.maxLives, melee: d.melee, ranged: d.ranged,
+    squares: d.squares, melee: d.melee, ranged: d.ranged,
     crossguard: d.crossguard, shieldWall: d.shieldWall, pike: d.pike, stampede: d.stampede,
     volley: d.volley, phalanx: d.phalanx, horde: d.horde, startRelic: null, gateBonus: d.gateBonus, bruteDelay: d.bruteDelay,
     firstHalf: d.firstHalf, turnsCut: d.turnsCut, growthBonus: d.growthBonus,
-    rubble: d.rubble, bulwark: d.bulwark, lancers: d.lancers, quiver: d.quiver, warband: d.warband,
+    bulwark: d.bulwark, lancers: d.lancers, quiver: d.quiver, warband: d.warband,
     mason: d.mason, banner: d.banner, legend: d.legend, battlements: d.battlements,
-    taken: [], relics: [], camps: [], over: false, won: false
+    taken: [], relics: [], camps: [], skips: 0, over: false, won: false
   };
 };
 
@@ -46,17 +46,30 @@ LF.battleConfig = function (run) {
   cfg.melee = run.melee;
   cfg.ranged = run.ranged;
   cfg.swordPower = run.swordPower + LF.MELEE[run.melee].power - LF.MELEE.stick.power;
-  cfg.bowPower = run.bowPower;
+  cfg.bowPower = run.bowPower + (LF.RANGED[run.ranged].power || 0);
   cfg.spearPower = run.spearPower;
   cfg.crossguard = run.crossguard;
   cfg.shieldWall = run.shieldWall;
-  cfg.squareKinds = (run.shieldWall ? ['shield'] : []).concat(run.mason ? ['rubble'] : []);
+  cfg.squareKinds = run.shieldWall ? ['shield'] : [];
+  cfg.baseMelee = !!LF.MELEE[run.melee].base;
+  cfg.baseRanged = !!LF.RANGED[run.ranged].base;
+  cfg.sharpStakes = run.melee === 'stakes' || run.melee === 'palisade';
+  cfg.palisade = run.melee === 'palisade';
+  cfg.stoneWall = run.ranged === 'wall' || run.ranged === 'bricks';
+  cfg.bricks = run.ranged === 'bricks';
+  cfg.advanced = cfg.palisade || cfg.bricks;
+  cfg.mason = run.mason && cfg.advanced;
+  cfg.battlements = run.battlements && cfg.advanced;
+  cfg.squareKinds = cfg.squareKinds || [];
+  if (cfg.mason) {
+    if (cfg.baseMelee) cfg.squareKinds.push('sword');
+    if (cfg.baseRanged) cfg.squareKinds.push('bow');
+  }
   if (cfg.squareKinds.length === 0) cfg.squareKinds = null;
-  cfg.palisade = run.rubble === 'palisade';
-  cfg.traps = run.rubble === 'traps';
-  cfg.mason = run.mason;
-  cfg.battlements = run.battlements;
-  cfg.shatter = true;
+  cfg.raidBonus = LF.POWER.raidBonus;
+  cfg.curse = run.curse;
+  cfg.yard = run.yard.slice();
+  cfg.echo = true;
   cfg.mastery = LF.masteryOf(run);
   cfg.bulwark = run.bulwark;
   cfg.lancers = run.lancers;
@@ -78,7 +91,6 @@ LF.battleConfig = function (run) {
   cfg.bruteFrom += run.bruteDelay;
   cfg.enemyGrowth += run.growthBonus;
   if (cfg.type === 'survive') cfg.turns = Math.max(4, cfg.turns - run.turnsCut);
-  cfg.lives = run.lives;
   return cfg;
 };
 
@@ -91,7 +103,8 @@ LF.finishBattle = function (run, state) {
     run.over = true;
     return 'lost';
   }
-  run.lives = state.lives;
+  run.yard = state.heights.slice();
+  if (LF.currentStop(run).type === 'elite' && LF.currentStop(run).curse) run.curse = Math.min(LF.CURSE_CAP, run.curse + LF.currentStop(run).curse);
   if (LF.currentStop(run).type === 'boss') {
     run.over = true;
     run.won = true;
@@ -130,12 +143,12 @@ function takeRandom(list, rng) {
   return list.splice(Math.floor(rng() * list.length), 1)[0];
 }
 
-var START_KIT = ['person', 'sword', 'bow', 'rubble'];
+var START_KIT = ['person', 'sword', 'bow'];
 
 LF.relicWeight = function (run, relic) {
   var w = 1;
   LF.relicKinds(relic).forEach(function (k) {
-    if (run.weights[k] > 0 && START_KIT.indexOf(k) < 0) w += 5;
+    if (run.weights[k] > 0 && START_KIT.indexOf(k) < 0) w += 2;
   });
   Object.keys(LF.FAMILIES).forEach(function (f) {
     if (LF.FAMILIES[f].indexOf(relic.id) < 0) return;
@@ -205,35 +218,100 @@ LF.cardsConflict = function (card, offer) {
   return offer.some(function (o) { return o.tile === card.tile && !(o.kind === 'fork' && card.kind === 'fork'); });
 };
 
+// The build family the run leans to: most relics held, then a core kind beyond the start kit.
+LF.leadBuild = function (run) {
+  var best = null, bestScore = 0;
+  Object.keys(LF.FAMILIES).forEach(function (f) {
+    var score = 3 * LF.FAMILIES[f].filter(function (id) { return run.relics.indexOf(id) >= 0; }).length +
+      (f !== 'horde' && LF.FAMILY_CORE[f](run) ? 1 : 0);
+    if (score > bestScore) { best = f; bestScore = score; }
+  });
+  return best;
+};
+
+// Weakness ids pressed on this run: the boss's, plus those of the stops on offer next.
+LF.pressedWeaknesses = function (run) {
+  var out = [], boss = run.map.steps[LF.MAP.steps - 1][0];
+  function add(list) { list.forEach(function (w) { if (out.indexOf(w) < 0) out.push(w); }); }
+  add(LF.bossOf(boss.boss).presses);
+  LF.nextStops(run).forEach(function (s) { add(s.pressure || []); });
+  return out;
+};
+
+LF.patchIds = function (build) { return LF.WEAKNESS[build].patches; };
+
+// Has the run a patch for this build's weakness?
+LF.patched = function (run, build) {
+  return LF.WEAKNESS[build].patches.some(function (id) { return run.taken.indexOf(id) >= 0 || run.relics.indexOf(id) >= 0; });
+};
+
+// A card offer of three, with a role per slot (offer.roles): 'lean' leans to what the run holds,
+// 'answer' is a patch for a weakness this seed presses, 'wild' is an off-build tile or fork.
 LF.cardChoices = function (run, rng) {
   var pool = LF.CARDS.filter(function (c) { return c.can(run); });
-  var named = LF.namedKinds(run), missing = LF.missingNamed(run);
-  var out = [], i, k, tmp, lack, lean, rest;
+  var named = LF.namedKinds(run), held = LF.slotKinds(run);
+  var out = [], roles = [], i, k, tmp, cand, lead = LF.leadBuild(run), pressed = LF.pressedWeaknesses(run), ids = [];
   function weighted(list, liked) {
     var bag = [];
-    list.forEach(function (c) { for (k = 0; k < (liked(c) ? 6 : 1); k++) bag.push(c); });
+    list.forEach(function (c) { for (k = 0; k < (liked(c) ? 3 : 1); k++) bag.push(c); });
     return bag[Math.floor(rng() * bag.length)];
   }
-  function add(c) {
+  function add(c, role) {
     out.push(c);
+    roles.push(role);
     pool.splice(pool.indexOf(c), 1);
   }
-  lack = pool.filter(function (c) { return c.kind === 'new' && missing.indexOf(c.tile) >= 0; });
-  if (lack.length === 0) lack = pool.filter(function (c) { return c.kind === 'new' || c.kind === 'fork'; });
-  if (lack.length > 0) add(weighted(lack, function (c) { return named.indexOf(c.tile) >= 0; }));
-  lean = pool.filter(function (c) { return (c.kind === 'more' || c.kind === 'fork') && !LF.cardsConflict(c, out); });
-  if (lean.length > 0) add(weighted(lean, function (c) { return named.indexOf(c.tile) >= 0; }));
+  function free(list) { return list.filter(function (c) { return !LF.cardsConflict(c, out); }); }
+  if (lead && pressed.indexOf(LF.WEAKNESS[lead].id) >= 0) ids = LF.WEAKNESS[lead].patches;
+  else Object.keys(LF.WEAKNESS).forEach(function (b) { if (pressed.indexOf(LF.WEAKNESS[b].id) >= 0) ids = ids.concat(LF.WEAKNESS[b].patches); });
+  cand = free(pool.filter(function (c) { return ids.indexOf(c.id) >= 0; }));
+  if (cand.length > 0) add(weighted(cand, function (c) { return c.kind === 'new' || c.kind === 'fork'; }), 'answer');
+  cand = free(pool.filter(function (c) { return c.kind === 'new' && LF.missingNamed(run).indexOf(c.tile) >= 0; }));
+  if (cand.length === 0) cand = free(pool.filter(function (c) { return (c.kind === 'more' || c.kind === 'fork') && (held.indexOf(c.tile) >= 0 || named.indexOf(c.tile) >= 0); }));
+  if (cand.length === 0) cand = free(pool.filter(function (c) { return c.kind === 'more' || c.kind === 'fork'; }));
+  if (cand.length > 0) add(weighted(cand, function (c) { return named.indexOf(c.tile) >= 0; }), 'lean');
+  cand = free(pool.filter(function (c) { return (c.kind === 'new' || c.kind === 'fork') && held.indexOf(c.tile) < 0 && named.indexOf(c.tile) < 0; }));
+  if (cand.length > 0) add(weighted(cand, function (c) { return c.kind === 'new' && LF.missingNamed(run).indexOf(c.tile) >= 0; }), 'wild');
   while (out.length < 3) {
-    rest = pool.filter(function (c) { return !LF.cardsConflict(c, out); });
-    if (rest.length === 0) break;
-    add(weighted(rest, function (c) { return c.kind === 'new' && missing.indexOf(c.tile) >= 0; }));
+    cand = free(pool);
+    if (cand.length === 0) break;
+    add(weighted(cand, function () { return false; }), 'free');
+  }
+  if (out.length > 0 && !out.some(function (c) { return c.kind === 'new' || c.kind === 'fork'; })) {
+    cand = pool.filter(function (c) { return (c.kind === 'new' || c.kind === 'fork') && out.every(function (o, n) { return roles[n] === 'lean' || !(o.tile === c.tile && !(o.kind === 'fork' && c.kind === 'fork')); }); });
+    if (cand.some(function (c) { return c.kind === 'fork'; })) cand = cand.filter(function (c) { return c.kind === 'fork'; });
+    if (cand.length > 0) {
+      i = roles.indexOf('free') >= 0 ? roles.lastIndexOf('free') : (roles.indexOf('lean') >= 0 ? roles.indexOf('lean') : out.length - 1);
+      out[i] = weighted(cand, function () { return false; });
+    }
   }
   for (k = out.length - 1; k > 0; k--) {
     i = Math.floor(rng() * (k + 1));
-    tmp = out[k];
-    out[k] = out[i];
-    out[i] = tmp;
+    tmp = out[k]; out[k] = out[i]; out[i] = tmp;
+    tmp = roles[k]; roles[k] = roles[i]; roles[i] = tmp;
   }
+  out.roles = roles;
+  return out;
+};
+
+// Skip a card offer for a small consolation: restore 1 yard space, else 2 soldier weight when the yard is whole.
+LF.canSkip = function (run) {
+  var cur = LF.currentStop(run);
+  if (!cur || run.over || cur.type === 'camp' || cur.type === 'boss') return false;
+  if (cur.type === 'elite' && LF.relicChoices(run, LF.makeRng(1), 1).length > 0) return false;
+  return true;
+};
+
+LF.skipReward = function (run) {
+  if (!LF.canSkip(run)) throw new Error('this reward cannot be skipped');
+  var out = { yard: 0, soldiers: 0 };
+  out.yard = LF.restoreYard(run, 1);
+  if (out.yard === 0) {
+    run.weights.person += LF.SKIP_SOLDIERS;
+    out.soldiers = LF.SKIP_SOLDIERS;
+  }
+  run.skips += 1;
+  run.battle += 1;
   return out;
 };
 
@@ -278,18 +356,39 @@ LF.drillChoices = function (run, rng) {
   return out;
 };
 
+// Kinds a camp can drop: any held kind but soldiers, while at least three kinds stay on the board.
+LF.dropKinds = function (run) {
+  var out = run.curse > 0 ? ['rubble'] : [];
+  if (LF.heldKinds(run).length <= 3) return out;
+  return out.concat(LF.heldKinds(run).filter(function (k) { return k !== 'person'; }));
+};
+
+LF.campChoices = function (run) {
+  var out = ['mend'];
+  if (LF.drillKinds(run).length > 0) out.push('drill');
+  if (LF.dropKinds(run).length > 0) out.push('drop');
+  return out;
+};
+
 LF.applyCamp = function (run, choice, kind) {
   var cur = LF.currentStop(run);
   if (!cur || cur.type !== 'camp') throw new Error('not at a camp');
   if (choice === 'mend') {
-    run.lives = Math.max(run.lives, Math.min(run.maxLives, run.lives + LF.MAP.campMend));
+    LF.restoreYard(run, LF.MAP.campMend + run.campBonus);
   } else if (choice === 'drill') {
     if (LF.drillKinds(run).indexOf(kind) < 0) throw new Error('cannot drill ' + kind);
     run.weights[kind] -= 1;
+  } else if (choice === 'drop') {
+    if (LF.dropKinds(run).indexOf(kind) < 0) throw new Error('cannot drop ' + kind);
+    if (kind === 'rubble') run.curse = 0;
+    else {
+      run.weights.person += Math.min(run.weights[kind], LF.DROP_SOLDIERS);
+      run.weights[kind] = 0;
+    }
   } else {
     throw new Error('unknown camp choice ' + choice);
   }
-  run.camps.push(choice === 'drill' ? 'drill:' + kind : 'mend');
+  run.camps.push(choice === 'drill' || choice === 'drop' ? choice + ':' + kind : 'mend');
   run.battle += 1;
 };
 

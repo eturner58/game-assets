@@ -202,10 +202,10 @@ LF.resolveLanePoints = function (pts, waiting, config) {
     if (P > 0) {
       takeS = Math.min(P, poolS);
       bonus = 1 + (S > 0 ? 1 : 0);
-      n = D + P + takeS + bonus + cfg.chargeBonus;
-      return { squad: null, charge: { n: n, rider: true }, waiting: { S: poolS - takeS, B: poolB } };
+      n = D + cfg.chargeBonus;
+      return { squad: null, charge: { n: n, dmg: P + takeS + bonus, rider: true }, waiting: { S: poolS - takeS, B: poolB } };
     }
-    return { squad: null, charge: { n: D + cfg.chargeBonus, rider: false }, waiting: { S: poolS, B: poolB } };
+    return { squad: null, charge: { n: D + cfg.chargeBonus, dmg: 0, rider: false }, waiting: { S: poolS, B: poolB } };
   }
   if (P > 0) {
     n0 = P + cfg.squadBonus + (S > 0 ? 1 : 0);
@@ -230,7 +230,7 @@ LF.runCharge = function (state, col, charge, events) {
   for (r = LF.ROWS - 1; r >= 0 && N > 0; r--) {
     e = L[r];
     if (!e || e.side !== 'enemy') continue;
-    dmg = charge.rider ? N : 0;
+    dmg = charge.rider ? charge.dmg : 0;
     e.n -= dmg;
     killed = e.n <= 0;
     if (killed) L[r] = null;
@@ -615,7 +615,7 @@ LF.REWARDS = [
   { id: 'fewer_horses', title: 'Fewer horses', text: 'Fewer horse tiles on the board.', can: LF.canCut('dragon'), apply: LF.cutWeight('dragon') },
   { id: 'sharp', title: 'Sharper swords', text: 'Each sword holder takes out one more enemy.', apply: function (run) { run.swordPower += 1; } },
   { id: 'longbows', title: 'Longbows', text: 'Each archer shoots for one more.', apply: function (run) { run.bowPower += 1; } },
-  { id: 'warhorses', title: 'War horses', text: 'Every charge is 2 stronger.', apply: function (run) { run.chargeBonus += 2; } },
+  { id: 'warhorses', title: 'War horses', text: 'Every charge passes 2 more enemies.', apply: function (run) { run.chargeBonus += 2; } },
   { id: 'veterans', title: 'Veterans', text: 'Every new squad gets one extra soldier.', apply: function (run) { run.squadBonus += 1; } },
   { id: 'squares', title: 'Squares', text: 'A 2 by 2 block of the same tile also counts as a match.', can: function (run) { return !run.squares; }, apply: function (run) { run.squares = true; } },
   { id: 'mend', title: 'Mend', text: 'Regain 2 lives.', apply: function (run) { run.lives += 2; } }

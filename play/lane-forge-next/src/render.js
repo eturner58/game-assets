@@ -603,6 +603,13 @@ LF.ui = {};
 
   function frame(now) {
     if (!G) { requestAnimationFrame(tick); return; }
+    if (!A.ready()) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#2a1d12';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(tick);
+      return;
+    }
     advance(now);
     var v = snapView(now), vb;
     var sh = M.shake(gv), ls = laneShake(v);

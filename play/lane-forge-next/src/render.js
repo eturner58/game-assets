@@ -97,18 +97,18 @@ LF.ui = {};
     e = (now - w.die) * T.laneSpeed;
     if (e < 180) {
       u = e / 180;
-      weedPart('weed-gasp', x + Math.sin(e / 14) * 1.3, y, 1, 1 + 0.18 * Math.sin(u * Math.PI / 2), 0, 1);
+      weedPart('weed-gasp', x + Math.sin(e / 14) * 2.2, y, 1 - 0.12 * u, 1 + 0.5 * Math.sin(u * Math.PI / 2), 0, 1);
     } else if (w.abrupt) {
       u = (e - 180) / 380;
       weedPart('weed-squashed', x, y, 1, 1, 0, e > 800 ? Math.max(0, 1 - (e - 800) / 450) : 1);
       if (u < 1) PP.effect(ctx, 'dust', u, x, y - 3, 16, 0);
     } else if (e < 530) {
       u = (e - 180) / 350;
-      weedPart('weed-death-1', x, y, 1, 1, w.side * 0.6 * S.ease(u), 1);
+      weedPart('weed-death-1', x, y, 1, 1.5 - 0.5 * u, w.side * 1.4 * Math.pow(u, 2.6), 1);
     } else if (e < 750) {
       u = (e - 530) / 220;
-      weedPart('weed-death-2', x, y, 1, 1 + 0.25 * Math.sin(u * Math.PI) * (1 - u), 0, 1);
-      if (u < 0.4) weedPart('weed-death-1', x, y, 1, 1, w.side * 0.6, 1 - u / 0.4);
+      weedPart('weed-death-2', x, y - 9 * Math.abs(Math.sin(u * Math.PI * 1.5)) * (1 - u), 1 + 0.15 * (1 - u), 1 - 0.2 * Math.sin(u * Math.PI) * (1 - u), 0, 1);
+      if (u < 0.3) weedPart('weed-death-1', x, y, 1, 1, w.side * 1.4, 1 - u / 0.3);
     } else {
       u = (e - 750) / 300;
       weedPart('weed-death-2', x, y, 1, 1, 0, e > 900 ? Math.max(0, 1 - (e - 900) / 350) : 1);
@@ -519,7 +519,7 @@ LF.ui = {};
   /* ---------- the battlefield ---------- */
   function drawBoss(now, gateHp) {
     var boot = boss, set, dead, bob = Math.sin(now / 480) * 0.8;
-    if (!boot) return;
+    if (!boot || G.config.type === 'hunt') return;
     set = boot.sprite && A.ENEMY_SPRITES[boot.sprite];
     if (set && A.ready1(set.poses.idle)) {
       dead = (G.config.type === 'gate' && gateHp !== null && gateHp <= 0) || (G.config.type === 'hunt' && G.won);
@@ -871,7 +871,7 @@ LF.ui = {};
     A.draw(ctx, 'bg-battle', 0, 0, W, ENT_Y, '#6f8f3a');
     if (bBusy) {
       var st = bsteps[bIdx];
-      vb = st.view(Math.min(1, (now - bT0) / st.dur), now - bT0);
+      vb = st.view(Math.max(0, Math.min(1, (gv - bT0) / st.dur)), gv - bT0);
     } else vb = { grid: G.grid };
     vb.raiders = v.snap.raiders;
     drawBoss(now, hudValues(v).gate);

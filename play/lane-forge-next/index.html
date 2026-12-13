@@ -116,12 +116,12 @@ canvas { display: block; touch-action: none; }
 #panel .stop[aria-disabled] { opacity: 0.55; cursor: default; }
 #panel .stop.open { width: 58px; height: 58px; margin-top: -3px; }
 #panel .stop.open img { width: 44px; height: 44px; }
-#panel .stop.open { opacity: 1; box-shadow: 0 0 0 4px #f2b705, 0 0 14px 4px rgba(242, 183, 5, 0.9); animation: pulse 1s ease-in-out infinite alternate; }
+#panel .stop.open { opacity: 1; box-shadow: 0 0 0 2px #ffd84a; animation: pulse 1s ease-in-out infinite alternate; }
 #panel .stop.done { opacity: 0.9; filter: saturate(0.5); }
 #panel .stop.dark { opacity: 1; background: #14100c; border-color: #2b221a; filter: none; cursor: default; }
 #panel .stop.dark.dead { opacity: 0.4; }
 #panel .stop.here { opacity: 1; background: #3b2f22; border-color: #f2b705; filter: none; box-shadow: 0 0 0 3px #fff7dc; }
-@keyframes pulse { from { box-shadow: 0 0 0 4px #f2b705, 0 0 8px 2px rgba(242, 183, 5, 0.6); } to { box-shadow: 0 0 0 4px #f2b705, 0 0 16px 6px rgba(242, 183, 5, 0.95); } }
+@keyframes pulse { from { box-shadow: 0 0 0 2px #e6b400; } to { box-shadow: 0 0 0 2px #fff0a0; } }
 @media (prefers-reduced-motion: reduce) { #panel .stop.open { animation: none; } }
 
 #panel .yard { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 24px; }

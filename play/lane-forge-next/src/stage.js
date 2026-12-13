@@ -356,7 +356,7 @@ LF.stage = (function () {
 
   /* an enemy group is one sprite of its kind (the rubble thrower has its own) with the group's count on a plate */
   function drawEnemy(ctx, obj, x, y, o, now) {
-    var spr = A.enemySprite(obj), track = o.track, ms = o.ms || 0, sh = shifted(o, x, y), st, alpha, n, cx, fy, i, total, dead = false, k, d;
+    var spr = A.enemySprite(obj), track = o.track, ms = o.ms || 0, sh = shifted(o, x, y), st, alpha, n, cx, fy, i, total, dead = false, k, d, bodyH;
     x = sh.x; y = sh.y;
     st = figState(track, 0, { slot: 'E' }, ms, now, 1);
     if (st.dead) {
@@ -375,9 +375,10 @@ LF.stage = (function () {
     ctx.save();
     ctx.globalAlpha = alpha;
     if (obj.mud > 0 || obj.bogged) S.drawMudSplat(ctx, cx, fy, 1);
-    if (!spr || !drawFigure(ctx, spr, { anim: st.anim, t: st.t, dead: dead, dx: st.dx, dy: st.dy }, cx, fy, H_SOLDIER * (o.s || 1), { enemy: true, moving: o.moving, noShadow: o.noShadow }, now, x)) blockFig(ctx, cx, fy, H_SOLDIER * (o.s || 1), true);
+    bodyH = H_SOLDIER * (o.s || 1) * (obj.kind === 'greatshaman' ? 0.75 : 1);
+    if (!spr || !drawFigure(ctx, spr, { anim: st.anim, t: st.t, dead: dead, dx: st.dx, dy: st.dy }, cx, fy, bodyH, { enemy: true, moving: o.moving, noShadow: o.noShadow }, now, x)) blockFig(ctx, cx, fy, bodyH, true);
     ctx.restore();
-    if (o.noNumber) return;
+    if (o.noNumber || obj.kind === 'greatshaman') return;
     if (!obj.fixedLabel) {
       var px0 = x, py0 = y, num = Math.max(0, n);
       later(function () {

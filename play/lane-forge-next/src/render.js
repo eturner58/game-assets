@@ -231,7 +231,7 @@ LF.ui = {};
     if (boot.sheet && PP.sheets[boot.sheet]) {
       var dead = G.config.type === 'gate' && gateHp !== null && gateHp <= 0, row = 0, t = 0, bob = Math.sin(now / 480) * 0.8;
       if (dead) { row = 2; t = 0.99; ctx.globalAlpha = 0.6; }
-      try { PP.drawSheet(ctx, boot.sheet, row, t, 180, 98 + bob, 112); } catch (e) { /* plain portrait below */ }
+      try { PP.drawSheet(ctx, boot.sheet, row, t, 180, 118 + bob, 140); } catch (e) { /* plain portrait below */ }
       ctx.globalAlpha = 1;
       if (!A.img('icons/' + boot.icon) && !PP.sheets[boot.sheet].naturalWidth) A.draw(ctx, 'icons/' + boot.icon, 156, 6, 48, 48, '#8a4a4a');
     } else {

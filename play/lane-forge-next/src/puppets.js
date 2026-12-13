@@ -35,8 +35,8 @@ var SOLDIER = {
 var GOBLIN = {
   face: -1, H: 205,
   pieces: {
-    torso: { img: 'goblin-torso', pivot: [35, 76], attach: [0, -60], z: 5 },
-    head:  { img: 'goblin-head', parent: 'torso', pivot: [68, 74], attach: [35, 8], z: 9 },
+    torso: { img: 'goblin-torso', pivot: [35, 76], attach: [0, -60], z: 5, rest: -13 },
+    head:  { img: 'goblin-head', parent: 'torso', pivot: [68, 74], attach: [35, 8], z: 9, rest: -9 },
     uarmF: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [30, 28], z: 2, elbow: [14, 34] },
     farmF: { img: 'goblin-forearm', parent: 'uarmF', pivot: [16, 6], attach: [14, 34], z: 2.2, hand: [11, 34] },
     uarmB: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [60, 28], z: 10, elbow: [14, 34] },
@@ -96,8 +96,8 @@ var HELD = {
               add: { held: { img: 'goblin-sword', parent: 'farmF', pivot: [12, 30], z: 8.5, rest: 40, abs: true, fx: true } } },
     gclub:  { hands: { F: [2, 52], B: [72, 74] },
               add: { held: { img: 'goblin-club', parent: 'farmF', pivot: [14, 26], z: 8.5, rest: 50, abs: true, fx: true, s: 0.9 } } },
-    gshield: { hands: { F: [-6, 54], B: [72, 74] },
-              add: { held: { img: 'goblin-shield', parent: 'farmF', pivot: [38, 46], z: 11, rest: 0, abs: true, s: 0.9 } } },
+    gshield: { hands: { F: [24, 68], B: [72, 74] },
+              add: { held: { img: 'goblin-shield', parent: 'farmF', pivot: [38, 46], z: 11, rest: 0, abs: true, s: 1.35 } } },
     gbow:   { hands: { F: [-30, 36], B: [14, 34] },
               add: { held:  { img: 'goblin-bow', parent: 'farmF', pivot: [48, 34], z: 10.1, rest: 0, abs: true, fx: true },
                      arrow: { img: 'arrow-thick', parent: 'torso', pivot: [3, 16], z: 10.3, follow: 'B', aim: 'F', s: 0.8 } } }
@@ -258,7 +258,7 @@ var PART_FILES = ['soldier-head', 'soldier-torso', 'soldier-leg-front', 'soldier
   'horse-legs-front', 'horse-legs-back', 'horse-tail', 'soldier-upper-arm-front', 'soldier-forearm-front',
   'soldier-upper-arm-back', 'soldier-forearm-back', 'rider-leg', 'arrow-thick', 'rock', 'stick', 'club',
   'goblin-upper-arm', 'goblin-forearm', 'goblin-sword', 'goblin-bow', 'sling', 'goblin-shield', 'bandana',
-  'goblin-club', 'crown', 'arrow-flight', 'rock-thrown', 'fx-spark', 'fx-dust', 'fx-pow', 'palisade'];
+  'goblin-club', 'goblin-head-hood', 'crown', 'arrow-flight', 'rock-thrown', 'fx-spark', 'fx-dust', 'fx-pow', 'palisade'];
 
 /* ======================= ENGINE ======================= */
 
@@ -281,7 +281,7 @@ var D2R = Math.PI / 180;
 P.load = function (basePath, done) {
   var left = PART_FILES.length, i;
   P.ready = false;
-  function one() { if (--left === 0) { P.ready = true; if (done) done(); } }
+  function one() { if (--left === 0) { buildInk(); P.ready = true; if (done) done(); } }
   for (i = 0; i < PART_FILES.length; i++) (function (n) {
     var im = new Image();
     im.onload = one; im.onerror = one;
@@ -314,6 +314,60 @@ function levelFor(eff) {
   var lvl = 0, e = eff;
   while (e * 0.5 >= 0.5 && lvl < MIP_MAX) { lvl++; e *= 0.5; }
   return lvl;
+}
+
+/* one even dark outline per figure and a soft ground shadow, both made once when the parts finish loading.
+   Each part gets a flat-colour silhouette grown by r source pixels; drawing every silhouette first and every part on
+   top leaves a single outline round the whole figure with no lines where limbs overlap. Three radii cover the sizes
+   figures are drawn at; the one whose on-screen weight is nearest INK_PX is picked per piece. */
+var INK_PX = 1.3, INK_R = [4, 8, 14], INK_COL = { s: '#14213d', g: '#14100d' };
+var INK_SKIP = { 'fx-spark': 1, 'fx-dust': 1, 'fx-pow': 1, 'arrow-flight': 1, 'rock-thrown': 1, palisade: 1 };
+var INK = {};              /* 'name|col|r' -> [full, 1/2, 1/4 ...] canvases */
+function buildInk() {
+  var i, n, im, ci, ri, r, c, x, a, ring, cv, cols = Object.keys(INK_COL), sh, g;
+  for (i = 0; i < PART_FILES.length; i++) {
+    n = PART_FILES[i]; im = P.parts[n];
+    if (INK_SKIP[n] || !im || !im.naturalWidth) continue;
+    for (ci = 0; ci < cols.length; ci++) for (ri = 0; ri < INK_R.length; ri++) {
+      r = INK_R[ri];
+      cv = document.createElement('canvas'); cv.width = im.naturalWidth + 2 * r; cv.height = im.naturalHeight + 2 * r;
+      x = cv.getContext('2d');
+      for (ring = 1; ring <= 2; ring++) for (a = 0; a < 16; a++) {
+        x.drawImage(im, r + Math.cos(a * Math.PI / 8) * r * ring / 2, r + Math.sin(a * Math.PI / 8) * r * ring / 2);
+      }
+      x.globalCompositeOperation = 'source-in';
+      x.fillStyle = INK_COL[cols[ci]];
+      x.fillRect(0, 0, cv.width, cv.height);
+      INK[n + '|' + cols[ci] + '|' + r] = [cv];
+    }
+  }
+  sh = document.createElement('canvas'); sh.width = 64; sh.height = 24;
+  x = sh.getContext('2d');
+  x.translate(32, 12); x.scale(1, 0.375);
+  g = x.createRadialGradient(0, 0, 0, 0, 0, 32);
+  g.addColorStop(0, 'rgba(10,18,8,0.55)'); g.addColorStop(0.6, 'rgba(10,18,8,0.32)'); g.addColorStop(1, 'rgba(10,18,8,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, 32, 0, Math.PI * 2); x.fill();
+  P.shadow = sh;
+}
+
+function inkImage(name, col, r, level) {
+  var arr = INK[name + '|' + col + '|' + r], i, src, c, w, h, x;
+  if (!arr) return null;
+  for (i = arr.length; i <= level; i++) {
+    src = arr[i - 1];
+    w = Math.max(1, Math.round(src.width / 2)); h = Math.max(1, Math.round(src.height / 2));
+    c = document.createElement('canvas'); c.width = w; c.height = h;
+    x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(src, 0, 0, w, h);
+    arr[i] = c;
+  }
+  return arr[level];
+}
+
+function inkRadius(eff) {
+  var want = INK_PX / Math.max(eff, 0.001), best = INK_R[0], i;
+  for (i = 1; i < INK_R.length; i++) if (Math.abs(INK_R[i] - want) < Math.abs(best - want)) best = INK_R[i];
+  return best;
 }
 
 /* ---- compiled figures: arrays instead of objects, matrices preallocated ---- */
@@ -354,7 +408,7 @@ function compile(base, heldDef, extraDef) {
 }
 
 function figFor(spec) {
-  var key = spec.figure + '|' + (spec.held || 'none') + '|' + (spec.extra || ''), fig = FIGS[key], type, held, base, hd, ex;
+  var key = spec.figure + '|' + (spec.held || 'none') + '|' + (spec.extra || '') + (spec.hood ? '|hood' : ''), fig = FIGS[key], type, held, base, hd, ex;
   if (fig) return fig;
   type = spec.figure === 'goblin' ? 'goblin' : 'soldier';
   base = spec.figure === 'goblin' ? GOBLIN : spec.figure === 'rider' ? RIDER : SOLDIER;
@@ -364,6 +418,9 @@ function figFor(spec) {
   ex = spec.extra ? (EXTRA[spec.figure] || {})[spec.extra] : null;
   fig = compile(base, hd, ex);
   fig.heldKey = held;
+  fig.inkKey = spec.figure === 'goblin' ? 'g' : 's';
+  fig.shadowW = spec.figure === 'rider' ? 1.5 : (spec.figure === 'goblin' ? 0.85 : 0.75);
+  if (spec.hood && fig.nameIdx.head !== undefined) fig.p[fig.nameIdx.head].img = 'goblin-head-hood';
   FIGS[key] = fig;
   return fig;
 }
@@ -516,6 +573,26 @@ function drawFigure(ctx, fig, pa, t, x, y, height, flip) {
   }
   var a0 = ctx.globalAlpha, eff = sc * P.pixelScale, base = pose_alpha;
   ctx.globalAlpha = a0 * base;
+  if (P.shadow) {
+    var sw = height * fig.shadowW;
+    ctx.globalAlpha = a0 * base * 0.9;
+    ctx.drawImage(P.shadow, x - sw / 2, y - sw * 0.17, sw, sw * 0.375);
+    ctx.globalAlpha = a0 * base;
+  }
+  for (k = 0; k < fig.n; k++) {
+    i = fig.order[k];
+    if (HIDE[i]) continue;
+    p = fig.p[i];
+    var r = inkRadius(eff * p.chain), ilvl = levelFor(eff * p.chain), ig = inkImage(p.img, fig.inkKey, r, ilvl), fi = 1 << ilvl;
+    if (!ig) continue;
+    m = p.m;
+    ctx.save();
+    ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    if (p.fx) ctx.scale(-1, 1);
+    ctx.scale(fi, fi);
+    ctx.drawImage(ig, -(p.pivot[0] + r) / fi, -(p.pivot[1] + r) / fi);
+    ctx.restore();
+  }
   for (k = 0; k < fig.n; k++) {
     i = fig.order[k];
     if (HIDE[i]) continue;

@@ -331,13 +331,13 @@
   /* paper clouds over the far part of the map; seeded by the stop ids so they do not shuffle between visits */
   function fogClouds(fromStep, height) {
     var g = svgEl('g', {}), top = stopTop({ step: LF.MAP.steps - 1 }) - 18, bottom = stopTop({ step: fromStep }) + STOP_H + 6, y, n = 0, x, r;
-    for (y = bottom; y > top; y -= 38) {
+    for (y = bottom; y > top; y -= 57) {
       n++;
-      [0, 1].forEach(function (k) {
+      [0].forEach(function (k) {
         x = ((n * 97 + k * 151) % 300) + 20 + (n % 2) * 14;
         r = 24 + ((n * 13 + k * 7) % 14);
         [[0, 0, r], [-r * 0.7, 6, r * 0.7], [r * 0.75, 7, r * 0.65]].forEach(function (c) {
-          g.appendChild(svgEl('circle', { cx: x + c[0], cy: y + c[1], r: c[2], fill: '#f3ead2', 'fill-opacity': '0.5', stroke: '#3b2f22', 'stroke-opacity': '0.3', 'stroke-width': '2' }));
+          g.appendChild(svgEl('circle', { cx: x + c[0], cy: y + c[1], r: c[2], fill: '#f3ead2', 'fill-opacity': '0.25', stroke: '#3b2f22', 'stroke-opacity': '0.15', 'stroke-width': '2' }));
         });
       });
     }

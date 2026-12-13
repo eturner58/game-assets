@@ -5,7 +5,7 @@ LF.art = (function () {
   var imgs = {}, loaded = false, waiting = [];
   var BASE = 'assets/';
 
-  A.SHEETS = { brute: 'brute-sheet', hero: 'hero-sheet', ogre: 'ogre-sheet', king: 'king-sheet' };
+  A.SHEETS = { hero: 'hero-sheet', ogre: 'ogre-sheet', king: 'king-sheet' };
 
   /* kind of tile -> tile image name. A function gets the run so the weapon lines show their current form. */
   A.TILE_ART = {
@@ -131,10 +131,10 @@ LF.art = (function () {
   A.ENEMY = {
     grunt: { icon: 'unit-grunt', helds: ['gsword', 'gclub'] },
     shieldgob: { icon: 'unit-shielded', helds: ['gshield'] },
-    archer: { icon: 'unit-archer', helds: ['gbow'] },
+    archer: { icon: 'unit-archer', helds: ['gbow'], hood: true },
     shielded: { icon: 'unit-shielded', helds: ['gshield', 'gsword'] },
     runner: { icon: 'unit-runner', helds: ['gsword'], lean: true },
-    brute: { icon: 'unit-brute', sheet: 'brute', size: 56 }
+    brute: { icon: 'unit-brute', helds: ['gclub'], big: 2.2, max: 1 }
   };
   A.ENEMY_FALLBACK = { icon: 'goblin-skull', helds: ['gsword'] };
   A.enemyOf = function (kind) { return A.ENEMY[kind] || A.ENEMY_FALLBACK; };

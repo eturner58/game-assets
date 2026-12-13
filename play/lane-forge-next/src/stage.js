@@ -4,7 +4,7 @@ LF.stage = (function () {
   var S = {};
   var PP = LF.puppets;
   var CW = 60, LANE_TOP = 50, LANE_H = (264 - 50) / 6, ENT_Y = 264, ENT_H = 28;
-  var MAXFIG = 8, H_SOLDIER = 27, H_GOBLIN = 24, INK = '#3b2f22';
+  var MAXFIG = 3, H_SOLDIER = 34, H_GOBLIN = 30, INK = '#3b2f22';
   S.CW = CW; S.LANE_TOP = LANE_TOP; S.LANE_H = LANE_H; S.ENT_Y = ENT_Y; S.ENT_H = ENT_H; S.INK = INK;
   S.MAXFIG = MAXFIG;
   S.cfg = null;
@@ -68,7 +68,7 @@ LF.stage = (function () {
       ctx.translate(-x, -y);
     }
     if (S.partsGood && PP.ready) {
-      spec.figure = f.figure; spec.held = f.held; spec.extra = null; spec.anim = anim; spec.t = t; spec.flip = false;
+      spec.figure = f.figure; spec.held = f.held; spec.extra = null; spec.hood = !!f.hood; spec.anim = anim; spec.t = t; spec.flip = false;
       try { PP.draw(ctx, spec, x, y, h); if (f.lean) ctx.restore(); return; } catch (e) { S.partsGood = false; }
     }
     fallbackFig(ctx, f, x, y, h);
@@ -82,15 +82,17 @@ LF.stage = (function () {
     return [['H', H], ['S', S1], ['P', plain], ['L', L], ['B', B]];
   }
 
+  /* at most MAXFIG figures: every kind present gets one (biggest kinds first), spare places go to the biggest kinds */
   function shrink(counts, total) {
-    var out = counts.map(function (c) { return [c[0], c[1] > 0 ? Math.max(1, Math.round(c[1] * MAXFIG / total)) : 0]; });
-    var sum = out.reduce(function (s, c) { return s + c[1]; }, 0), i, big;
-    while (sum !== MAXFIG) {
-      big = 0;
-      for (i = 1; i < out.length; i++) {
-        if (sum > MAXFIG ? out[i][1] > out[big][1] : out[i][1] >= out[big][1] && counts[i][1] > 0) big = i;
-      }
-      if (sum > MAXFIG) { if (out[big][1] <= 1) break; out[big][1] -= 1; sum -= 1; } else { out[big][1] += 1; sum += 1; }
+    var out = counts.map(function (c) { return [c[0], 0]; }), order = [], left = MAXFIG, i;
+    counts.forEach(function (c, j) { if (c[1] > 0) order.push(j); });
+    order.sort(function (a, b) { return counts[b][1] - counts[a][1] || a - b; });
+    order.slice(0, MAXFIG).forEach(function (j) { out[j][1] = 1; left--; });
+    while (left > 0) {
+      i = order[0];
+      order.forEach(function (j) { if (counts[j][1] / (out[j][1] + 1) > counts[i][1] / (out[i][1] + 1) && out[j][1] < counts[j][1]) i = j; });
+      if (out[i][1] >= counts[i][1]) break;
+      out[i][1]++; left--;
     }
     return out;
   }
@@ -109,8 +111,8 @@ LF.stage = (function () {
     var out = [], i, counts, art;
     if (obj.side === 'enemy') {
       art = LF.art.enemyOf(obj.kind);
-      for (i = 0; i < S.shownCount(obj.n); i++) {
-        out.push({ figure: 'goblin', held: (art.helds || ['gsword'])[i % (art.helds || ['gsword']).length], slot: 'E', lean: !!art.lean });
+      for (i = 0; i < Math.min(S.shownCount(obj.n), art.max || MAXFIG); i++) {
+        out.push({ figure: 'goblin', held: (art.helds || ['gsword'])[i % (art.helds || ['gsword']).length], slot: 'E', lean: !!art.lean, hood: !!art.hood });
       }
       return out;
     }
@@ -126,13 +128,8 @@ LF.stage = (function () {
 
   /* slot position inside a cell: x from the cell's left edge, y of the feet from its top */
   S.slot = function (i, cnt, enemy) {
-    var rank = i >= 4 ? 1 : 0, col = i % 4, inRank = rank ? cnt - 4 : Math.min(cnt, 4);
-    var step = inRank <= 2 ? 16 : (inRank === 3 ? 14 : 12.2);
-    var w = (inRank - 1) * step, x = CW / 2 - w / 2 + col * step + (rank ? 2.5 : 0), y;
-    if (cnt <= 4) y = 30;
-    else if (enemy) y = rank ? 25 : 34;
-    else y = rank ? 34 : 25;
-    return { x: x, y: y };
+    var step = cnt <= 2 ? 20 : 18, w = (cnt - 1) * step;
+    return { x: CW / 2 - w / 2 + i * step, y: cnt === 3 && i === 1 ? 27.5 : 30 };
   };
 
   var NO = {};
@@ -236,8 +233,19 @@ LF.stage = (function () {
     S.text(ctx, String(Math.max(0, hp)), x + 20, y + 10.5, 10, '#fff7dc');
   };
 
+  /* count badge: a dark disc with a light rim, centred on (x, y) */
   S.badge = function (ctx, n, x, y) {
-    S.text(ctx, String(n), x, y, 12, '#fff7dc');
+    ctx.fillStyle = '#17140f';
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff7dc';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.font = 'bold 10.5px Verdana, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff7dc';
+    ctx.fillText(String(n), x, y + 3.7);
   };
 
   function drawSheetObj(ctx, obj, sh, x, y, o, now) {
@@ -273,12 +281,14 @@ LF.stage = (function () {
     if (obj.rest || obj.stun) S.text(ctx, 'zz', x + CW - 13, y + 8, 9, '#cfe8ff');
   }
 
+  function art_big(obj) { return obj.side === 'enemy' ? (LF.art.enemyOf(obj.kind).big || 1) : 1; }
+
   /* draw one lane object (a squad or an enemy group) with its top-left corner at (x, y).
      o: { s scale, alpha, moving, dx, dy, track, ms, flip } */
   S.drawGroup = function (ctx, obj, x, y, o, now) {
     o = o || NO;
     var sh = S.sheetOf(obj), figs, n, i, f, p, st, order = [], enemy = obj.side === 'enemy';
-    var sc = o.s || 1, track = o.track, ms = o.ms || 0, h, drawn = 0, alpha = o.alpha === undefined ? 1 : o.alpha;
+    var sc = o.s || 1, track = o.track, ms = o.ms || 0, h, drawn = 0, big = art_big(obj), alpha = o.alpha === undefined ? 1 : o.alpha;
     var cx0, cy0, deadTotal = 0, kk = 0, pos, q, label, hero = obj.side === 'player' && (obj.G || 0) > 0 && !o.noHero, hs = hero ? 0.85 : 1, hx = hero ? 9 * sc : 0, art = enemy ? LF.art.enemyOf(obj.kind) : null, hpNow;
     if (track && track.shifts.length) {
       track.shifts.forEach(function (sf) {
@@ -316,7 +326,7 @@ LF.stage = (function () {
     deadTotal = track ? track.dead : 0;
     for (i = 0; i < n; i++) {
       f = figs[i];
-      st = figState(track, i, f, ms, now, n);
+      st = figState(big > 1 && track && numAt(track, ms, obj.n) > 0 ? { deaths: [], plays: track.plays } : track, i, f, ms, now, n);
       if (st.alpha <= 0) continue;
       if (deadTotal > 0 && i >= deadTotal && kk > 0) {
         p = S.slot(i, n, enemy); q = S.slot(i - deadTotal, n - deadTotal, enemy);
@@ -331,7 +341,7 @@ LF.stage = (function () {
       var px = cx0 + hx + (it.x - CW / 2) * sc * hs + CW / 2 * sc + (o.dx || 0) + it.st.dx, py = cy0 + it.y * sc + (o.dy || 0) + it.st.dy;
       var anim = it.st.anim, t = it.st.t;
       if (o.moving && anim === 'idle') { anim = 'walk'; t = now + it.i * 90; }
-      h = (enemy ? H_GOBLIN : H_SOLDIER) * sc * hs;
+      h = (enemy ? H_GOBLIN : H_SOLDIER) * sc * hs * big;
       ctx.globalAlpha = alpha * it.st.alpha;
       S.drawFig(ctx, it.f, px, py, h, anim, t);
       drawn++;
@@ -342,9 +352,10 @@ LF.stage = (function () {
       if (!o.noNumber && hpNow > 0) S.drawHeroHp(ctx, x + 1, y + 1, hpNow);
     }
     label = numAt(track, ms, obj.n);
-    if (label > MAXFIG && !o.noNumber) {
-      S.plate(ctx, x + CW - 22, y + LANE_H - 14, 21, 14, 0.8);
-      S.text(ctx, String(label), x + CW - 11.5, y + LANE_H - 3, 11, '#fff7dc');
+    if (label > n && n > 0 && !o.noNumber) {
+      var rightX = 0, bigE = enemy && big > 1;
+      order.forEach(function (it) { rightX = Math.max(rightX, it.x); });
+      S.badge(ctx, label, x + Math.min(CW - 8, rightX + (bigE ? 20 : 11)) + (o.dx || 0), y + (bigE ? 30 - h + 7 : 9) + (o.dy || 0));
     }
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     ctx.globalAlpha = 1;

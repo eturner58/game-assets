@@ -113,17 +113,17 @@ LF.MAP = {
     { enemyBase: 3, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, gateHp: 13, turns: 13 },
     { enemyBase: 4, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, gateHp: 13, turns: 13 },
     { enemyBase: 4, enemyGrowth: 7, spawnEvery: 3, bruteFrom: 10, bruteEvery: 4, gateHp: 13, turns: 13 },
-    { enemyBase: 6, enemyGrowth: 8, spawnEvery: 2, bruteFrom: 8, bruteEvery: 4, archerFrom: 99, archerEvery: 4, runnerFrom: 6, runnerEvery: 4, gateHp: 28, turns: 16 },
-    { enemyBase: 6, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 6, bruteEvery: 3, archerFrom: 6, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 7, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 28, turns: 16 },
-    { enemyBase: 6, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 5, bruteEvery: 3, archerFrom: 5, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 6, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 34, turns: 16 },
-    { enemyBase: 7, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 5, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 39, turns: 18 },
-    { enemyBase: 7, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 4, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 41, turns: 18 },
-    { enemyBase: 9, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 4, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 43, turns: 20 },
-    { enemyBase: 10, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 47, turns: 20 },
-    { enemyBase: 11, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 3, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 47, turns: 20 }
+    { enemyBase: 6, enemyGrowth: 8, spawnEvery: 2, bruteFrom: 8, bruteEvery: 4, archerFrom: 99, archerEvery: 4, runnerFrom: 6, runnerEvery: 4, gateHp: 31, turns: 17 },
+    { enemyBase: 6, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 6, bruteEvery: 3, archerFrom: 6, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 7, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 31, turns: 17 },
+    { enemyBase: 6, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 5, bruteEvery: 3, archerFrom: 5, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 6, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 38, turns: 17 },
+    { enemyBase: 8, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 5, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 46, turns: 19 },
+    { enemyBase: 8, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 4, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 48, turns: 19 },
+    { enemyBase: 10, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 4, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 50, turns: 21 },
+    { enemyBase: 11, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 60, turns: 22 },
+    { enemyBase: 12, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 3, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 60, turns: 22 }
   ],
   elite: { enemyBase: 1, bruteSooner: 1, archerSooner: 1, archerFirst: 7, archerFirstEvery: 4, gateMult: 1.2, turns: 2 },
-  boss: { type: 'gate', gateHp: 97, enemyBase: 13, enemyGrowth: 4, spawnEvery: 1, bruteFrom: 2, bruteEvery: 2, archerFrom: 3, archerEvery: 3 },
+  boss: { type: 'gate', gateHp: 113, enemyBase: 14, enemyGrowth: 4, spawnEvery: 1, bruteFrom: 2, bruteEvery: 2, archerFrom: 3, archerEvery: 3 },
   campMend: 2, throwElite: 0.5, flyerSpacing: 2
 };
 
@@ -196,13 +196,13 @@ LF.stopBattle = function (stop) {
 LF.BOSSES = [
   { id: 'ironhide', name: 'Iron Hide', faction: 'bone', of: 'shieldgob', text: 'Bone: ranged volleys do a sixth of their damage, and shield-bearers come in packs.',
     presses: ['shieldgob', 'brute'],
-    battle: Object.assign({}, LF.MAP.boss, { rangedDiv: 6, throw: { from: 3, every: 3, count: 2 }, enemyBase: 14, archerFrom: 99, bruteFrom: 3, bruteEvery: 4, shieldFrom: 2, shieldEvery: 2 }) },
+    battle: Object.assign({}, LF.MAP.boss, { rangedDiv: 6, throw: { from: 3, every: 3, count: 2 }, enemyBase: 15, archerFrom: 99, bruteFrom: 3, bruteEvery: 4, shieldFrom: 2, shieldEvery: 2 }) },
   { id: 'swarm', name: 'The Swarm', faction: 'imp', of: 'runner', text: 'Imps: hounds and flyers, two a turn. Spears and ranged tiles answer them.',
     presses: ['runner', 'flyer', 'imp'],
-    battle: { type: 'gate', double: true, gateHp: 82, enemyBase: 13, enemyGrowth: 3, spawnEvery: 1, bruteFrom: 99, bruteEvery: 4, archerFrom: 3, archerEvery: 3, runnerFrom: 3, runnerEvery: 2, shieldFrom: 99, throw: { from: 3, every: 2, count: 1 } } },
+    battle: { type: 'gate', double: true, gateHp: 92, enemyBase: 14, enemyGrowth: 3, spawnEvery: 1, bruteFrom: 99, bruteEvery: 4, archerFrom: 3, archerEvery: 3, runnerFrom: 3, runnerEvery: 2, shieldFrom: 99, throw: { from: 3, every: 2, count: 1 } } },
   { id: 'tower', name: 'The Tower', faction: 'bone', of: 'archer', text: 'A gate twice as strong, a turn limit, and skeleton archers on the wall.',
     presses: ['archer', 'brute'],
-    battle: Object.assign({}, LF.MAP.boss, { gateHp: Math.round(LF.MAP.boss.gateHp * 1.9), turnLimit: 26, throw: { from: 4, every: 4, count: 3 }, bruteFrom: 4, bruteEvery: 4, archerFrom: 2, archerEvery: 2, enemyBase: 14 }) },
+    battle: Object.assign({}, LF.MAP.boss, { gateHp: Math.round(LF.MAP.boss.gateHp * 1.9), turnLimit: 26, throw: { from: 4, every: 4, count: 3 }, bruteFrom: 4, bruteEvery: 4, archerFrom: 2, archerEvery: 2, enemyBase: 15 }) },
   { id: 'greatshaman', name: 'The Great Shaman', faction: 'bone', of: 'shaman', text: 'A shaman, enhanced: it stands in one lane behind guards and curses three tiles for every step. Cavalry and bows reach it; each hard hit drives it back a cell and clears its latest curses. It shifts lanes, telegraphed a turn ahead. Killing it wins; there is no gate.',
     presses: ['shaman'],
     battle: { type: 'hunt', great: { hp: 60 }, enemyBase: 2, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, archerFrom: 99, shieldFrom: 5, shieldEvery: 3, shamanFrom: 5, shamanEvery: 4 } }
@@ -408,7 +408,7 @@ LF.FAMILIES = {
 LF.FAMILY_LEAN = 6;
 
 LF.FAMILY_CORE = {
-  wall: function (run) { return run.weights.shield > 0 && run.weights.spear > 0; },
+  wall: function (run) { return run.weights.shield > 0 || run.weights.spear > 0; },
   horde: function (run) { return run.weights.person > 0; },
   cavalry: function (run) { return run.weights.dragon > 0; },
   skirmish: function (run) { return run.weights.bow > 0 && (run.ranged === 'sling' || run.ranged === 'bow'); },
@@ -425,10 +425,13 @@ LF.MASTERY = {
   champion: { title: 'Legend made flesh', text: 'Heroes strike twice as hard and have 8 more hit points.' }
 };
 
+// Relics of its family a build needs, with its core, for mastery: one, except the horde, whose core (soldiers) every run holds from the start.
+LF.MASTERY_RELICS = { wall: 1, horde: 2, cavalry: 1, skirmish: 1, fort: 1, champion: 2 };
+
 LF.masteryOf = function (run) {
   var out = {};
   Object.keys(LF.FAMILIES).forEach(function (f) {
-    out[f] = LF.FAMILIES[f].filter(function (id) { return run.relics.indexOf(id) >= 0; }).length >= 2 &&
+    out[f] = LF.FAMILIES[f].filter(function (id) { return run.relics.indexOf(id) >= 0; }).length >= LF.MASTERY_RELICS[f] &&
       LF.FAMILY_CORE[f](run);
   });
   out.any = Object.keys(LF.FAMILIES).some(function (f) { return out[f]; });

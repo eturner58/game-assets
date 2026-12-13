@@ -273,7 +273,7 @@ LF.resolveLanePoints = function (pts, waiting, config) {
       fresh.S = Math.max(0, fresh.S - takeS);
       fresh.L = Math.max(0, fresh.L - takeL);
     } else {
-      return { squad: null, charge: { n: D + cfg.chargeBonus + (m.cavalry ? Pw.mCavPass : 0), dmg: cfg.trample, rider: false }, waiting: left(pool) };
+      return { squad: null, charge: { n: D + cfg.chargeBonus + (m.cavalry ? Pw.mCavPass : 0), dmg: cfg.trample * (m.cavalry ? Pw.mCavDmg : 1), rider: false }, waiting: left(pool) };
     }
   }
   if (P > 0) {

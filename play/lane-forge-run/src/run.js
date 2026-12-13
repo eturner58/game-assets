@@ -1,0 +1,106 @@
+var LF = (typeof LF !== 'undefined' && LF) || (typeof globalThis !== 'undefined' && globalThis.LF) || {};
+if (typeof globalThis !== 'undefined') globalThis.LF = LF;
+
+LF.newRun = function (seed) {
+  var d = LF.RUN_DEFAULTS;
+  return {
+    seed: seed, battle: 0, step: 0, pos: null, trail: [], map: LF.newMap(seed), lives: d.lives,
+    weights: Object.assign({}, d.weights),
+    swordPower: d.swordPower, bowPower: d.bowPower, chargeBonus: d.chargeBonus, squadBonus: d.squadBonus,
+    squares: d.squares, taken: [], camps: [], over: false, won: false
+  };
+};
+
+LF.currentStop = function (run) {
+  return run.pos === null ? null : run.map.byId[run.pos];
+};
+
+LF.nextStops = function (run) {
+  var cur = LF.currentStop(run);
+  if (run.over) return [];
+  if (cur === null) return run.map.steps[0].slice();
+  return cur.next.map(function (id) { return run.map.byId[id]; });
+};
+
+LF.chooseStop = function (run, id) {
+  var stop = LF.nextStops(run).filter(function (s) { return s.id === id; })[0];
+  if (!stop) throw new Error('stop ' + id + ' is not reachable from here');
+  run.pos = stop.id;
+  run.trail.push(stop.id);
+  run.step = stop.step;
+  return stop;
+};
+
+LF.battleConfig = function (run) {
+  var stop = LF.currentStop(run);
+  if (!stop || stop.type === 'camp') throw new Error('no battle at this stop');
+  var cfg = LF.mergeConfig(LF.stopBattle(stop));
+  cfg.weights = Object.assign({}, run.weights);
+  cfg.swordPower = run.swordPower;
+  cfg.bowPower = run.bowPower;
+  cfg.chargeBonus = run.chargeBonus;
+  cfg.squadBonus = run.squadBonus;
+  cfg.squares = run.squares;
+  cfg.lives = run.lives;
+  return cfg;
+};
+
+LF.startBattle = function (run) {
+  return LF.newGame(run.seed * 1000 + run.battle, LF.battleConfig(run));
+};
+
+LF.finishBattle = function (run, state) {
+  if (!state.won) {
+    run.over = true;
+    return 'lost';
+  }
+  run.lives = state.lives;
+  if (LF.currentStop(run).type === 'boss') {
+    run.over = true;
+    run.won = true;
+    return 'won';
+  }
+  return 'reward';
+};
+
+LF.rewardChoices = function (run, rng) {
+  var cur = LF.currentStop(run);
+  var elite = cur !== null && cur.type === 'elite';
+  var pool = LF.REWARDS.filter(function (r) { return (!r.can || r.can(run)) && (!elite || r.strong); });
+  var out = [], i;
+  while (out.length < 3 && pool.length > 0) {
+    i = Math.floor(rng() * pool.length);
+    out.push(pool.splice(i, 1)[0]);
+  }
+  return out;
+};
+
+LF.applyReward = function (run, id) {
+  var found = LF.REWARDS.filter(function (r) { return r.id === id; })[0];
+  if (!found) throw new Error('unknown reward ' + id);
+  found.apply(run);
+  run.taken.push(id);
+  run.battle += 1;
+  return found;
+};
+
+LF.drillKinds = function (run) {
+  return ['sword', 'bow', 'dragon'].filter(function (k) { return run.weights[k] > 1; });
+};
+
+LF.applyCamp = function (run, choice, kind) {
+  var cur = LF.currentStop(run);
+  if (!cur || cur.type !== 'camp') throw new Error('not at a camp');
+  if (choice === 'mend') {
+    run.lives = Math.max(run.lives, Math.min(LF.RUN_DEFAULTS.lives, run.lives + LF.MAP.campMend));
+  } else if (choice === 'drill') {
+    if (LF.drillKinds(run).indexOf(kind) < 0) throw new Error('cannot drill ' + kind);
+    run.weights[kind] -= 1;
+  } else {
+    throw new Error('unknown camp choice ' + choice);
+  }
+  run.camps.push(choice === 'drill' ? 'drill:' + kind : 'mend');
+  run.battle += 1;
+};
+
+if (typeof module !== 'undefined') module.exports = LF;

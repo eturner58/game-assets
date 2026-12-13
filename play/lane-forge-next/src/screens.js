@@ -23,7 +23,7 @@
   window.G = G;
   LF.ui.startBattleView(G);
 
-  var ROW_H = 84, STOP_H = 52, MAP_PAD = 104, MAP_W = 340;
+  var ROW_H = 84, STOP_H = 52, MAP_PAD = 104, MAP_W = 340, MAP_TAIL = 190;
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var PLAIN = 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Ccircle cx=%275%27 cy=%275%27 r=%274%27 fill=%27%23b9a98a%27/%3E%3C/svg%3E';
 
@@ -351,12 +351,27 @@
     return dist;
   }
 
-  function mapBanner() {
-    var boss = LF.MAP && RUN.map.steps[LF.MAP.steps - 1][0], info = LF.bossOf(boss.boss), b = el('div', 'banner');
-    b.style.top = '6px';
+  /* the goal, pinned at the top of the map panel whatever the strip's scroll */
+  function bossHeader() {
+    var boss = LF.MAP && RUN.map.steps[LF.MAP.steps - 1][0], info = LF.bossOf(boss.boss), b = el('div', 'bosshead');
     b.appendChild(icon((A.BOSS[info.id] || { icon: 'stop-boss' }).icon, 'bossimg'));
     b.appendChild(el('b', '', info.name));
     return b;
+  }
+
+  /* what the badges on the stops pay; shown once on the first map view of a run, a tap closes it */
+  function mapLegend() {
+    var g = el('button', 'maplegend');
+    g.id = 'map-legend';
+    g.type = 'button';
+    [['reward-card', 'Card'], ['relic-medal', 'Relic'], ['campfire', 'Camp']].forEach(function (d) {
+      var item = el('span', 'lg');
+      item.appendChild(icon(d[0]));
+      item.appendChild(el('span', '', d[1]));
+      g.appendChild(item);
+    });
+    g.addEventListener('click', function () { g.remove(); });
+    return g;
   }
 
   function glideMap(view, target, factor) {
@@ -380,8 +395,8 @@
   }
 
   function showMap() {
-    var M = LF.MAP, reach = {}, trail = {}, height = MAP_PAD + M.steps * ROW_H - (ROW_H - STOP_H) + 70, openNode = null, dist = mapDistances();
-    var openTops = [], view, shown = [];
+    var M = LF.MAP, reach = {}, trail = {}, height = MAP_PAD + M.steps * ROW_H - (ROW_H - STOP_H) + 70 + MAP_TAIL, openNode = null, dist = mapDistances();
+    var openTops = [], view, wrap, shown = [];
     LF.nextStops(RUN).forEach(function (s) { reach[s.id] = true; });
     RUN.trail.forEach(function (id) { trail[id] = true; });
     function look(stop) {
@@ -410,7 +425,6 @@
       });
     });
     box.appendChild(svg);
-    box.appendChild(mapBanner());
     RUN.map.steps.forEach(function (row) {
       row.forEach(function (stop) {
         var cls = 'stop ' + stop.type + ' ' + look(stop), dark = look(stop) !== 'clear';
@@ -459,13 +473,17 @@
     bar.appendChild(chipsRow('tiles', tiles));
     view = el('div', 'mapview');
     view.appendChild(box);
-    showCard([bar, view], 'map-card');
+    wrap = el('div', 'mapwrap');
+    wrap.appendChild(view);
+    wrap.appendChild(bossHeader());
+    if (!RUN.legendSeen) { RUN.legendSeen = true; wrap.appendChild(mapLegend()); }
+    showCard([bar, wrap], 'map-card');
     placeMarks(box, shown, box.clientWidth || MAP_W, reach);
-    var maxTop = height - view.clientHeight, focus = openTops.length ? openTops.reduce(function (a, v) { return a + v; }, 0) / openTops.length : height;
-    var target = Math.max(0, Math.min(maxTop, focus + STOP_H / 2 - view.clientHeight * 0.62));
+    var maxTop = height - view.clientHeight, here = RUN.pos ? stopTop(RUN.map.byId[RUN.pos]) + STOP_H / 2 : MAP_PAD + M.steps * ROW_H + 14;
+    var target = Math.max(0, Math.min(maxTop, here - view.clientHeight * 0.75));
     if (!RUN.pos && !RUN.mapGlided && !auto) {
       RUN.mapGlided = true;
-      glideMap(view, Math.max(0, maxTop), LF.choreo.T.laneSpeed);
+      glideMap(view, target, LF.choreo.T.laneSpeed);
     } else {
       RUN.mapGlided = true;
       view.scrollTop = target;
@@ -486,8 +504,8 @@
 
   function factionMark(stop) {
     var fac = el('span', 'sfaction fc-' + stop.faction);
-    if (stop.faction === 'bone' || stop.faction === 'mixed') fac.appendChild(icon('goblin-skull'));
-    if (stop.faction === 'imp' || stop.faction === 'mixed') fac.appendChild(img('icons/horns'));
+    if (stop.faction === 'bone' || stop.faction === 'mixed') fac.appendChild(icon('mark-bone'));
+    if (stop.faction === 'imp' || stop.faction === 'mixed') fac.appendChild(icon('mark-imp'));
     return fac;
   }
 

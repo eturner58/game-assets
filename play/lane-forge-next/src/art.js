@@ -19,8 +19,12 @@ LF.art = (function () {
     hero: 'hero'
   };
 
+  /* starter tile kinds whose -t1 art may be absent: named in PRESENT_TILES once the file is in assets/tiles, otherwise the bright-tile / disc fallback draws */
+  A.OPTIONAL_TILES = { weeds: 1, scrap: 1, bread: 1 };
+  A.PRESENT_TILES = ['weeds', 'scrap', 'bread'];
+
   /* strength tier of each tile form (1 quiet, 2 middle, 3 better); a form with no tier file falls back to the bright tile */
-  A.TIER = { stick: 1, rock: 1, soldier: 1, rubble: 1, club: 2, sling: 2, shield: 2, spear: 2, horse: 2, stakes: 2, palisade: 2, wall: 2, bricks: 3, sword: 3, bow: 3, hero: 3 };
+  A.TIER = { weeds: 1, scrap: 1, bread: 1, stick: 1, rock: 1, soldier: 1, rubble: 1, club: 2, sling: 2, shield: 2, spear: 2, horse: 2, stakes: 2, palisade: 2, wall: 2, bricks: 3, sword: 3, bow: 3, hero: 3 };
   /* tile kinds that go up to their elite (-t3) art when the run holds the kind's mastery or a relic that boosts the kind */
   A.ELITE_KINDS = { person: 1, shield: 1, spear: 1, dragon: 1 };
   A.MASTERY_KINDS = { wall: ['shield', 'spear'], horde: ['person'], cavalry: ['dragon'], skirmish: ['bow'], fort: ['sword', 'bow'], champion: ['hero'] };
@@ -123,7 +127,7 @@ LF.art = (function () {
     return A.tileArt(card.tile, run);
   };
 
-  A.REWARD_ICON = { card: 'icons/card-plus', relic: 'icons/relic-medal', camp: 'icons/relic-hearth', win: 'icons/trophy' };
+  A.REWARD_ICON = { card: 'icons/reward-card', relic: 'icons/relic-medal', camp: 'icons/campfire', win: 'icons/trophy' };
   A.STOP_ICON = { gate: 'stop-battle', survive: 'stop-hold', elite: 'stop-elite', camp: 'stop-camp', boss: 'stop-boss' };
   A.BOSS = {
     ironhide: { sheet: 'ogre', icon: 'boss-ogre' },
@@ -374,12 +378,12 @@ LF.art = (function () {
     var names = ['bg-battle', 'bg-board', 'bg-map', 'title'], k;
     ['starburst', 'ribbon', 'confetti-streamer', 'spark-star', 'confetti-chip-blue', 'confetti-chip-green', 'confetti-curl-pink', 'confetti-dot-gold', 'confetti-star-gold', 'spark-burst'].forEach(function (n) { names.push('fx/' + n); });
     Object.keys(A.TIER).forEach(function (f) {
-      if (A.generated('tiles/' + f + '-t' + A.TIER[f])) return;
+      if (A.generated('tiles/' + f + '-t' + A.TIER[f]) || (A.OPTIONAL_TILES[f] && A.PRESENT_TILES.indexOf(f) < 0)) return;
       names.push('tiles/' + f + '-t' + A.TIER[f]);
       if (A.TIER[f] < 3 && (f === 'soldier' || f === 'shield' || f === 'spear' || f === 'horse')) names.push('tiles/' + f + '-t3');
     });
     ['stick', 'club', 'sword', 'rock', 'sling', 'bow', 'spear', 'shield', 'soldier', 'horse', 'hero'].forEach(function (n) { names.push('tiles/' + n); });
-    names.push('tiles/rubble', 'tiles/stakes-t2', 'tiles/wall-t2', 'tiles/bricks-t3', 'icons/horns', 'parts/palisade');
+    names.push('base/post-tall', 'base/post-short', 'tiles/rubble', 'tiles/stakes-t2', 'tiles/wall-t2', 'tiles/bricks-t3', 'icons/horns', 'parts/palisade');
     var icons = ['stick', 'club', 'sword', 'rock', 'sling', 'bow', 'spear', 'shield', 'soldier', 'horse', 'heart', 'campfire',
       'goblin-skull', 'gate', 'trophy', 'stop-battle', 'stop-hold', 'stop-elite', 'stop-camp', 'stop-boss', 'boss-ogre',
       'boss-goblin-king', 'boss-siege-tower', 'card-plus', 'card-minus', 'card-fork', 'card-lock', 'hero-helmet'];

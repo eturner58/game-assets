@@ -409,9 +409,9 @@ LF.ui = {};
         u = snap.lanes[c][r];
         key = c + ',' + r;
         if (!u || (beat && beat.hide[key])) continue;
-        (function (obj, col, row, track) {
-          list.push({ y: S.rowY(row) + LH, fn: function () { S.drawGroup(ctx, obj, col * CW, S.rowY(row), { track: track, ms: v.ms, row: row }, now); } });
-        })(u, c, r, beat ? beat.tracks[key] : null);
+        (function (obj, col, row, track, rear) {
+          list.push({ y: S.rowY(row) + LH, fn: function () { S.drawGroup(ctx, obj, col * CW, S.rowY(row), { track: track, ms: v.ms, row: row, rear: rear }, now); } });
+        })(u, c, r, beat ? beat.tracks[key] : null, u.side !== 'enemy' && !u.air && !!snap.lanes[c][r + 1] && snap.lanes[c][r + 1].side !== 'enemy');
       }
       for (r = 0; r < LF.LANE_LEN; r++) {
         u = snap.air && snap.air[c][r];
@@ -424,7 +424,13 @@ LF.ui = {};
     }
     if (beat) beat.acts.forEach(function (a) { a(list, v.ms, now); });
     list.sort(function (a, b) { return a.y - b.y; });
+    (snap.base || []).forEach(function (b, col) {
+      if (!(beat && beat.hideBase && beat.hideBase[col])) list.unshift({ y: -1000, fn: function () { S.drawBase(ctx, col, b.stakes, b.rocks, {}); } });
+    });
+    list.sort(function (a, b) { return a.y - b.y; });
+    S.beginPlates();
     list.forEach(function (it) { it.fn(ctx); });
+    S.flushPlates();
     ctx.globalAlpha = 1;
 
     ent = snap.entrance;
@@ -432,7 +438,7 @@ LF.ui = {};
     if (pop) ent = beat.after.entrance;
     drawEntrance(ent, beat, pop ? S.ease(v.ms / beat.dur) : 1, pop ? pop.pop : null, now, v.ms);
     (snap.base || []).forEach(function (b, col) {
-      if (!(beat && beat.hideBase && beat.hideBase[col])) S.drawBase(ctx, col, b.stakes, b.rocks, {});
+      if (!(beat && beat.hideBase && beat.hideBase[col])) S.drawBasePlates(ctx, col, b.stakes, b.rocks);
     });
     (snap.raiders || []).forEach(function (n, col) {
       if (n > 0 && !(beat && beat.hideRaider && beat.hideRaider[col])) S.drawRaider(ctx, col, n, now, {});

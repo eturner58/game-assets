@@ -150,11 +150,16 @@ LF.stage = (function () {
 
   /* slot position inside a cell: x from the cell's left edge, y of the feet from its top */
   S.slot = function (i, cnt, enemy) {
-    var step = cnt <= 2 ? 19 : 16, w = (cnt - 1) * step;
-    return { x: CW / 2 - w / 2 + i * step, y: cnt === 3 && i === 1 ? 27.5 : 30 };
+    var step = cnt <= 2 ? 22 : 19, w = (cnt - 1) * step;
+    return { x: CW / 2 - w / 2 + i * step, y: cnt === 3 && i === 1 ? 29.5 : 32 };
   };
 
   var NO = {};
+  /* enemy count plates wait until every figure of the lanes is down, so a squad drawn later never covers one */
+  var plateQueue = null;
+  function later(fn) { if (plateQueue) plateQueue.push(fn); else fn(); }
+  S.beginPlates = function () { plateQueue = []; };
+  S.flushPlates = function () { var q = plateQueue; plateQueue = null; if (q) q.forEach(function (fn) { fn(); }); };
 
   /* figure state under a track of beat modifiers (see choreo.js) at beat time ms */
   function figState(track, i, f, ms, now, n) {
@@ -250,18 +255,19 @@ LF.stage = (function () {
   };
 
   /* count badge: a dark disc with a light rim, centred on (x, y) */
-  S.badge = function (ctx, n, x, y) {
+  S.badge = function (ctx, n, x, y, k) {
+    k = k || 1;
     ctx.fillStyle = '#17140f';
     ctx.beginPath();
-    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.arc(x, y, 7 * k, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#fff7dc';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
-    ctx.font = 'bold 10.5px Verdana, sans-serif';
+    ctx.font = 'bold ' + (9.5 * k) + 'px Verdana, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fff7dc';
-    ctx.fillText(String(n), x, y + 3.7);
+    ctx.fillText(String(n), x, y + 3.4 * k);
   };
 
   /* draw one lane object (a squad or an enemy group) with its top-left corner at (x, y).
@@ -286,12 +292,15 @@ LF.stage = (function () {
   }
 
   function drawSquad(ctx, obj, x, y, o, now) {
-    var figs, n, i, f, p, st, order = [], sc = o.s || 1, track = o.track, ms = o.ms || 0, h, alpha = o.alpha === undefined ? 1 : o.alpha;
+    var figs, n, i, f, p, st, fs, order = [], sc = o.s || 1, track = o.track, ms = o.ms || 0, h, alpha = o.alpha === undefined ? 1 : o.alpha;
     var hero = (obj.G || 0) > 0 && !o.noHero, hs = hero ? 0.85 : 1, hx = hero ? 9 * sc : 0, kk = 0, deadTotal, pos, q, label, hpNow, cx0, cy0, sh = shifted(o, x, y);
     x = sh.x; y = sh.y;
     figs = S.figList(obj);
     n = figs.length;
     if (n === 0 && !hero) return;
+    fs = (n >= 3 ? 0.9 : 1) * (o.rear ? 0.84 : 1);
+    if (o.rear) alpha *= 0.78;
+    if (o.row === LF.LANE_LEN - 1) y -= 3;
     if (!o.noNumber) {
       ctx.globalAlpha = alpha * 0.16;
       ctx.fillStyle = '#1f5fa8';
@@ -315,7 +324,7 @@ LF.stage = (function () {
     cy0 = y;
     order.forEach(function (it) {
       var px = cx0 + hx + (it.x - CW / 2) * sc * hs + CW / 2 * sc + (o.dx || 0) + it.st.dx, py = cy0 + it.y * sc + (o.dy || 0), set = A.SOLDIER_SPRITES[it.f.variant];
-      h = H_SOLDIER * sc * hs;
+      h = H_SOLDIER * sc * hs * fs;
       ctx.globalAlpha = alpha * it.st.alpha;
       if (!set || !drawFigure(ctx, set, { anim: it.st.anim, t: it.st.t, dead: it.st.dead, dx: 0, dy: it.st.dy }, px, py, h, o, now, it.i * 90)) blockFig(ctx, px, py, h, false);
     });
@@ -325,8 +334,8 @@ LF.stage = (function () {
       if (!o.noNumber && hpNow > 0) S.drawHeroHp(ctx, x + 32, y - 12, hpNow);
     }
     label = numAt(track, ms, obj.n);
-    if (label > n && n > 0 && !o.noNumber && !obj.fixedLabel) {
-      S.badge(ctx, label, x + CW - 9 + (o.dx || 0), y + LANE_H - 11 + (o.dy || 0));
+    if (label > n && label > 3 && n > 0 && !o.noNumber && !obj.fixedLabel) {
+      S.badge(ctx, label, x + CW - 5 + (o.dx || 0), y - 1 + (o.dy || 0), o.rear ? 0.85 : 1);
     }
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     ctx.globalAlpha = 1;
@@ -356,8 +365,11 @@ LF.stage = (function () {
     ctx.restore();
     if (o.noNumber) return;
     if (!obj.fixedLabel) {
-      S.plate(ctx, x + CW - 25, y + LANE_H - 15, 24, 15, 0.8);
-      S.text(ctx, String(Math.max(0, n)), x + CW - 13, y + LANE_H - 3.5, 11, '#fff7dc');
+      var px0 = x, py0 = y, num = Math.max(0, n);
+      later(function () {
+        S.plate(ctx, px0 + CW - 25, py0 + LANE_H - 15, 24, 15, 0.8);
+        S.text(ctx, String(num), px0 + CW - 13, py0 + LANE_H - 3.5, 11, '#fff7dc');
+      });
     }
     if (obj.stun) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     if (obj.fixedLabel && n > 0) {
@@ -392,34 +404,94 @@ LF.stage = (function () {
     ctx.drawImage(p.im, x - p.ax * k, y + size * 0.5 - p.ay * k, p.w * k, p.h * k);
   };
 
-  /* a prop is drawn at 0.15 of its file size, or smaller where that would outgrow its half of the cell */
-  function drawProp(ctx, kind, n, x, yb, k) {
-    var p = A.BASE_SPRITES[propKey(kind, n)], PROP_K;
-    if (!p || !A.ready1(p)) return;
-    PROP_K = Math.min(0.15, 29 / p.w, 24 / p.h);
-    ctx.save();
-    ctx.translate(x, yb);
-    ctx.scale(kind === 'rocks' ? Math.max(0.05, k) : 1, Math.max(0.05, k));
-    ctx.drawImage(p.im, -p.ax * PROP_K, -p.ay * PROP_K, p.w * PROP_K, p.h * PROP_K);
-    ctx.restore();
+  /* ---------- the lane's edge: wooden posts on the ground line, a rock wall just in front of them ---------- */
+  var GROUND = ENT_Y;
+  var COURSES = { pile: [5, 4, 3], wall: [4, 4, 4], bricks: [5, 5, 5] };
+
+  function postStyle() {
+    var c = S.cfg || {};
+    if (c.palisade) return { h: 30, w: 21, tall: true, rope: true };
+    if (c.sharpStakes) return { h: 24, w: 17, tall: true, rope: false };
+    return { h: 17, w: 13, tall: false, rope: false };
   }
 
-  /* the lane's base square: stakes (left) and rocks (right) as props sized by count (1, 2-3, 4-6) with a small number.
-     o.k below 1 scales the prop in (planting) */
+  /* one lane's posts: as many as the lane holds, spread across its width (they overlap when crowded); k below 1 plants them */
+  function drawPosts(ctx, x0, n, k) {
+    var st = postStyle(), i, span = CW - 6, gap = n <= 1 ? 0 : Math.min(st.w + 1, (span - st.w) / (n - 1)), left = x0 + CW / 2 - (gap * (n - 1) + st.w) / 2, h = st.h * Math.max(0.05, k), px, name, rr;
+    for (i = 0; i < n; i++) {
+      px = left + i * gap;
+      name = st.tall || i % 2 === 0 ? 'base/post-tall' : 'base/post-short';
+      rr = name === 'base/post-tall' ? 1 : 0.85;
+      A.draw(ctx, name, px, GROUND - h * rr, st.w, h * rr, '#b8702c');
+    }
+    if (st.rope && n > 1) {
+      ctx.fillStyle = '#4a2c14';
+      ctx.fillRect(left, GROUND - h * 0.42, gap * (n - 1) + st.w, 2.4);
+      ctx.fillRect(left, GROUND - h * 0.78, gap * (n - 1) + st.w, 2.4);
+      ctx.fillStyle = '#c98a4a';
+      ctx.fillRect(left, GROUND - h * 0.42, gap * (n - 1) + st.w, 0.8);
+      ctx.fillRect(left, GROUND - h * 0.78, gap * (n - 1) + st.w, 0.8);
+    }
+  }
+
+  function stone(ctx, x, y, w, h, fill, hi, j) {
+    var r = Math.min(3, h / 2.4);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = hi;
+    ctx.fillRect(x + 1.5, y + 1.2, w * (0.35 + 0.15 * j), 1.6);
+  }
+
+  /* the rock wall: 1 = a couple of stones, 2 = a low row, 3 = a wall across the lane, more stack a second and third course.
+     A stone wall has bigger, squarer stones; bricks are cut blocks in running bond. */
+  function drawRocks(ctx, x0, n, base, k) {
+    var c = S.cfg || {}, form = c.bricks ? 'bricks' : (c.stoneWall ? 'wall' : 'pile'), cap = COURSES[form], rest = n - 3, per = [], i, j, row, cnt, sw, sh, left, y, fill, hi, cols;
+    per[0] = n === 1 ? 2 : (n === 2 ? cap[0] - 1 : cap[0]);
+    per[1] = rest > 0 ? Math.min(cap[1], rest) : 0;
+    per[2] = rest > per[1] ? Math.min(cap[2], rest - per[1]) : 0;
+    sh = form === 'bricks' ? 6.5 : (form === 'wall' ? 8.5 : 7.5);
+    cols = form === 'pile' ? ['#9d978a', '#b3ad9f', '#8f897d'] : (form === 'wall' ? ['#8c97a4', '#9faab6', '#7f8a97'] : ['#c79d6e', '#d4ae82', '#b98f60']);
+    hi = form === 'bricks' ? '#ecd0a8' : '#d9d3c4';
+    for (row = 0; row < 3; row++) {
+      cnt = per[row];
+      if (!cnt) continue;
+      sw = form === 'pile' ? 10.5 : (form === 'wall' ? 13 : 10.5);
+      left = x0 + CW / 2 - cnt * sw / 2;
+      y = base - (row + 1) * (sh - 0.8) * Math.max(0.05, k);
+      for (i = 0; i < cnt; i++) {
+        j = (i * 3 + row * 2) % 3;
+        fill = cols[j];
+        stone(ctx, left + i * sw + (form === 'pile' ? ((i + row) % 2) * 0.8 - 0.4 : 0), y, sw, sh * Math.max(0.05, k) + (form === 'pile' ? (j - 1) * 0.5 : 0), fill, hi, j);
+      }
+    }
+  }
+
+  /* the lane's props on the field edge, drawn under the figures: stakes on the ground line, rocks just in front of them (field side).
+     o.k below 1 scales them in (planting) */
   S.drawBase = function (ctx, col, stakes, rocks, o) {
     o = o || NO;
-    var x0 = col * CW, yb = ENT_Y + ENT_H - 2, k = o.k === undefined ? 1 : o.k;
-    if (stakes > 0 || rocks > 0) {
-      ctx.fillStyle = 'rgba(20,12,6,0.55)';
-      ctx.fillRect(x0 + 2, ENT_Y + 17, CW - 4, ENT_H - 19);
-    }
+    var x0 = col * CW, k = o.k === undefined ? 1 : o.k, st = postStyle();
+    if (stakes > 0) drawPosts(ctx, x0, stakes, k);
+    if (rocks > 0) drawRocks(ctx, x0, rocks, GROUND - (stakes > 0 ? st.h - 5 : 1), k);
+  };
+
+  /* the numbers, on dark plates at the lane's bottom corners: stakes left, rocks right; drawn over the figures, only above 0 */
+  S.drawBasePlates = function (ctx, col, stakes, rocks) {
+    var x0 = col * CW, pw;
     if (stakes > 0) {
-      drawProp(ctx, 'stakes', stakes, x0 + 16, yb, k);
-      S.text(ctx, String(stakes), x0 + 28, yb - 0.5, 8, '#ffe9a8');
+      pw = String(stakes).length > 1 ? 18 : 13;
+      S.plate(ctx, x0 + 2, GROUND, pw, 14, 0.88);
+      S.text(ctx, String(stakes), x0 + 2 + pw / 2, GROUND + 11.5, 11, '#ffe9a8');
     }
     if (rocks > 0) {
-      drawProp(ctx, 'rocks', rocks, x0 + 44, yb, k);
-      S.text(ctx, String(rocks), x0 + 56, yb - 0.5, 8, '#e8e2d2');
+      pw = String(rocks).length > 1 ? 18 : 13;
+      S.plate(ctx, x0 + CW - 2 - pw, GROUND, pw, 14, 0.88);
+      S.text(ctx, String(rocks), x0 + CW - 2 - pw / 2, GROUND + 11.5, 11, '#e8e2d2');
     }
   };
 

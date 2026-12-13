@@ -234,11 +234,18 @@ LF.choreo = (function () {
     steps = [{ t0: -1, stakes: b.stakes, rocks: b.rocks, pop: 0 }];
     tl = this.baseTl[col] = { steps: steps };
     this.hideBase[col] = true;
-    this.overs.push(function (ctx, ms) {
-      var cur = steps[0], i, k;
+    function now(ms) {
+      var cur = steps[0], i;
       for (i = 0; i < steps.length; i++) if (ms >= steps[i].t0) cur = steps[i];
-      k = cur.pop ? S.clamp((ms - cur.t0) / cur.pop, 0, 1) : 1;
-      S.drawBase(ctx, col, cur.stakes, cur.rocks, { k: k });
+      return cur;
+    }
+    this.acts.push(function (list, ms) {
+      var cur = now(ms), k = cur.pop ? S.clamp((ms - cur.t0) / cur.pop, 0, 1) : 1;
+      list.push({ y: -1000, fn: function (ctx) { S.drawBase(ctx, col, cur.stakes, cur.rocks, { k: k }); } });
+    });
+    this.overs.push(function (ctx, ms) {
+      var cur = now(ms);
+      S.drawBasePlates(ctx, col, cur.stakes, cur.rocks);
     });
     return tl;
   };
@@ -747,6 +754,7 @@ LF.choreo = (function () {
   ACTS.stakes = function (B, ev) {
     var col = ev.col, row = ev.row, tgt = clone(B, col, row), t0 = B.lag(col) + 40, x = cx(col), y = S.rowY(row), tr, nAfter, now = B.baseNow(col);
     B.baseSet(col, t0 + 140, ev.stakes, now.rocks, 0);
+    B.addFx({ kind: 'chips', t0: t0 + 140, dur: 420, x: x, y: S.ENT_Y - 8, n: 8, size: 4, speed: 30, spread: 3.2, colour: '#a85d1f', colour2: '#e9b26a' });
     B.addFx({ kind: 'spikes', t0: t0 + 60, dur: 520, x: x, y: y + LH * 0.62, n: Math.max(2, Math.min(6, ev.used)), h: 20 });
     B.piece('spark', t0 + 150, 220, x, y + LH * 0.45, 22);
     B.piece('pow', t0 + 170, 320, x + 6, y + 10, 24);

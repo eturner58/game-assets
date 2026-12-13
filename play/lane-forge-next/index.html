@@ -89,11 +89,15 @@ canvas { display: block; touch-action: none; }
 #panel .chips.tiles img { width: 26px; height: 25px; }
 #panel .chips.relics img { width: 24px; height: 24px; }
 #panel .chips .sep { width: 1px; height: 22px; background: #3b2f22; opacity: 0.35; margin: 0 4px; }
-#panel .mapview { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; border-radius: 10px; border: 2px solid #3b2f22; background: #6f8f3a; }
+#panel .mapwrap { position: relative; flex: 1 1 auto; min-height: 0; }
+#panel .mapview { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; border-radius: 10px; border: 2px solid #3b2f22; background: #6f8f3a; }
 #panel .map { position: relative; margin: 0; background-size: cover; background-position: center; overflow: hidden; }
-#panel .banner { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
-#panel .banner .bossimg { width: 72px; height: 72px; }
-#panel .banner b { font-family: Impact, Haettenschweiler, 'Arial Black', sans-serif; font-size: 19px; letter-spacing: 1px; color: #fff3c4; -webkit-text-stroke: 3px #3b2512; paint-order: stroke fill; }
+#panel .bosshead { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 2px 12px 2px 4px; border: 2px solid #6b1f1f; border-radius: 22px; background: rgba(251, 244, 224, 0.94); pointer-events: none; white-space: nowrap; }
+#panel .bosshead .bossimg { width: 34px; height: 34px; object-fit: contain; }
+#panel .bosshead b { font-family: Impact, Haettenschweiler, 'Arial Black', sans-serif; font-size: 16px; letter-spacing: 1px; color: #6b1f1f; }
+#panel .maplegend { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-around; align-items: center; padding: 6px 4px; border: 2px solid #3b2f22; border-radius: 12px; background: rgba(251, 244, 224, 0.96); color: #3b2f22; font: bold 14px Verdana, sans-serif; cursor: pointer; }
+#panel .maplegend .lg { display: flex; align-items: center; gap: 5px; }
+#panel .maplegend img { width: 26px; height: 26px; object-fit: contain; }
 #panel .start { position: absolute; left: 50%; width: 44px; height: 44px; margin-left: -22px; display: flex; align-items: center; justify-content: center; border: 3px solid #3b2f22; border-radius: 50%; background: #e9d9b4; }
 #panel .start img { width: 32px; height: 32px; }
 #panel .start.here { background: #3b2f22; border-color: #f2b705; }

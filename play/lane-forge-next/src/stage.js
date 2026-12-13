@@ -19,11 +19,14 @@ LF.stage = (function () {
   S.lerp = function (a, b, k) { return a + (b - a) * k; };
 
   /* ---------- text with an outline so it reads over any background ---------- */
+  function snapSize(size) { return size <= 11.5 ? 11 : (size <= 14 ? 13 : (size <= 22 ? 15 : size)); }
+
   S.text = function (ctx, str, x, y, size, fill, align) {
+    size = snapSize(size);
     ctx.font = 'bold ' + size + 'px Verdana, sans-serif';
     ctx.textAlign = align || 'center';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(2.5, size / 3.4);
+    ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(40,28,18,0.92)';
     ctx.strokeText(str, x, y);
     ctx.fillStyle = fill || '#fff7dc';
@@ -70,7 +73,24 @@ LF.stage = (function () {
       if (o.moving) dy -= Math.abs(Math.sin(now / 110 + seed)) * 3;
     }
     if (!o.noShadow) A.drawShadow(ctx, x + dx, y - 1, h * 1.05, st.dead ? 0.6 * (1 - st.t) : 0.6);
+    drawRim(ctx, pose, x + dx, y + dy, h, sx, sy);
     return A.drawPose(ctx, pose, x + dx, y + dy, h, sx, sy);
+  }
+
+  /* a 1 px light rim round a figure: the sprite is drawn far off canvas and its zero-blur shadow lands round the real one, offset a pixel each way */
+  var RIM_FAR = 4000, RIM_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function drawRim(ctx, pose, x, y, h, sx, sy) {
+    var k = ctx.getTransform().a;
+    if (!A.ready1(pose)) return;
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,247,220,0.95)';
+    ctx.shadowBlur = 0;
+    RIM_STEPS.forEach(function (o) {
+      ctx.shadowOffsetX = (RIM_FAR + o[0]) * k;
+      ctx.shadowOffsetY = o[1] * k;
+      A.drawPose(ctx, pose, x - RIM_FAR, y, h, sx, sy);
+    });
+    ctx.restore();
   }
 
   /* a plain block stands in only while a sprite file has not loaded */
@@ -249,9 +269,9 @@ LF.stage = (function () {
   };
 
   S.drawHeroHp = function (ctx, x, y, hp) {
-    S.plate(ctx, x, y, 27, 13, 0.82);
-    LF.art.draw(ctx, 'icons/heart', x + 2, y + 1, 11, 11, '#d94a4a');
-    S.text(ctx, String(Math.max(0, hp)), x + 20, y + 10.5, 10, '#fff7dc');
+    S.plate(ctx, x, y, 33, 14, 0.82);
+    LF.art.draw(ctx, 'icons/heart', x + 2, y + 1.5, 11, 11, '#d94a4a');
+    S.text(ctx, String(Math.max(0, hp)), x + 23, y + 11.5, 11, '#fff7dc');
   };
 
   /* count badge: a dark disc with a light rim, centred on (x, y) */
@@ -259,15 +279,28 @@ LF.stage = (function () {
     k = k || 1;
     ctx.fillStyle = '#17140f';
     ctx.beginPath();
-    ctx.arc(x, y, 7 * k, 0, Math.PI * 2);
+    ctx.arc(x, y, Math.max(7.5, 8.5 * k), 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#fff7dc';
     ctx.lineWidth = 1.3;
     ctx.stroke();
-    ctx.font = 'bold ' + (9.5 * k) + 'px Verdana, sans-serif';
+    ctx.font = 'bold 11px Verdana, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fff7dc';
-    ctx.fillText(String(n), x, y + 3.4 * k);
+    ctx.fillText(String(n), x, y + 4);
+  };
+
+  /* toughness (shield blue "+N") and the weapon multiplier (gold "xN") of a squad, as small plates with their lower left corner at (x, y) */
+  S.drawTags = function (ctx, obj, x, y) {
+    var tags = [], m = Math.max(obj.xS || 1, obj.xL || 1, obj.xB || 1, obj.xH || 1), px = x;
+    if (m > 1) tags.push({ t: 'x' + m, c: '#ffd36a' });
+    if ((obj.tough || 0) > 0) tags.push({ t: '+' + obj.tough, c: '#8ec5ff' });
+    tags.forEach(function (g) {
+      var w = g.t.length * 7.4 + 4;
+      S.plate(ctx, px, y - 14, w, 14, 0.88);
+      S.text(ctx, g.t, px + w / 2, y - 2.5, 11, g.c);
+      px += w + 1;
+    });
   };
 
   /* draw one lane object (a squad or an enemy group) with its top-left corner at (x, y).
@@ -336,9 +369,13 @@ LF.stage = (function () {
     if (label > n && label > 3 && n > 0 && !o.noNumber && !obj.fixedLabel) {
       S.badge(ctx, label, x + CW - 5 + (o.dx || 0), y - 1 + (o.dy || 0), o.rear ? 0.85 : 1);
     }
+    if (!o.noNumber && n > 0) S.drawTags(ctx, obj, x + 2 + (o.dx || 0), y + LANE_H - 1 + (o.dy || 0));
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     ctx.globalAlpha = 1;
   }
+
+  function mudTurns(obj) { return Math.max(obj.mud || 0, typeof obj.stun === 'number' ? obj.stun : 0); }
+  function inMud(obj) { return obj.mud > 0 || obj.bogged || typeof obj.stun === 'number'; }
 
   /* the mud a bogged group stands in: a brown puddle under its feet, k 0..1 grows it in */
   S.drawMudSplat = function (ctx, cx, fy, k) {
@@ -374,7 +411,7 @@ LF.stage = (function () {
     if (alpha <= 0) return;
     ctx.save();
     ctx.globalAlpha = alpha;
-    if (obj.mud > 0 || obj.bogged) S.drawMudSplat(ctx, cx, fy, 1);
+    if (inMud(obj)) S.drawMudSplat(ctx, cx, fy, 1);
     bodyH = H_SOLDIER * (o.s || 1) * (obj.kind === 'greatshaman' ? 0.75 : 1);
     if (!spr || !drawFigure(ctx, spr, { anim: st.anim, t: st.t, dead: dead, dx: st.dx, dy: st.dy }, cx, fy, bodyH, { enemy: true, moving: o.moving, noShadow: o.noShadow }, now, x)) blockFig(ctx, cx, fy, bodyH, true);
     ctx.restore();
@@ -386,8 +423,8 @@ LF.stage = (function () {
         S.text(ctx, String(num), px0 + CW - 13, py0 + LANE_H - 3.5, 11, '#fff7dc');
       });
     }
-    if (obj.stun && !(obj.mud > 0)) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
-    if (obj.mud > 0 || obj.bogged) S.text(ctx, 'stuck', x + 17, y + 9, 8, '#e8c9a0');
+    if (obj.stun && !inMud(obj)) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
+    if (inMud(obj)) S.text(ctx, mudTurns(obj) > 1 ? 'x' + mudTurns(obj) : 'stuck', x + 17, y + 9, 11, '#e8c9a0');
     if (obj.fixedLabel && n > 0) {
       S.plate(ctx, x + 2, y + 6, 24, 15, 0.82);
       S.text(ctx, String(n), x + 14, y + 17.5, 11, '#ffb0a0');
@@ -398,8 +435,8 @@ LF.stage = (function () {
   /* a group held by the base's rocks: a stone pile under its feet with the turns it still holds */
   function drawHeld(ctx, x, y, turns) {
     S.drawBaseIcon(ctx, 'rocks', x + 11, y + LANE_H - 7, 17);
-    S.plate(ctx, x + 2, y + 1, 30, 11, 0.7);
-    S.text(ctx, turns > 0 ? 'hold ' + (turns + 1) : 'held', x + 17, y + 9.5, 8, '#e8e2d2');
+    S.plate(ctx, x + 2, y + 1, 46, 14, 0.78);
+    S.text(ctx, turns > 0 ? 'hold ' + (turns + 1) : 'held', x + 25, y + 12, 11, '#e8e2d2');
   }
   S.drawHeld = drawHeld;
 
@@ -549,10 +586,7 @@ LF.stage = (function () {
     var txt = String(n), pw = Math.max(18, txt.length * 7.8 + 3), px = col * CW + CW - 0.5 - pw, py = yMid - PLATE_H / 2;
     if (px < col * CW + X0 + 3 * st.gw + 2 * st.gap + 0.5) py = yAbove - PLATE_H - 1;
     S.plate(ctx, px, py, pw, PLATE_H, 0.95);
-    ctx.font = 'bold 11px Verdana, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(txt, px + pw / 2, py + 9.2);
+    S.text(ctx, txt, px + pw / 2, py + 9.6, 11, '#ffffff');
   }
 
   function drawRow(ctx, col, n, k, kind) {

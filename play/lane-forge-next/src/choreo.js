@@ -52,7 +52,7 @@ LF.choreo = (function () {
     return {
       lanes: s.lanes.map(function (col) { return col.map(cloneObj); }),
       air: (s.air || []).map(function (col) { return col.map(function (u) { return u ? Object.assign({}, u, { air: true }) : null; }); }),
-      entrance: s.entrance.map(function (e) { return { S: e.S, B: e.B, H: e.H || 0, L: e.L || 0, body: cloneObj(e.body) }; }),
+      entrance: s.entrance.map(function (e) { return { S: e.S, B: e.B, H: e.H || 0, L: e.L || 0, xS: e.xS, xL: e.xL, xB: e.xB, xH: e.xH, body: cloneObj(e.body) }; }),
       telegraphs: s.telegraphs.map(function (t) { return Object.assign({}, t); }),
       gateHp: s.gateHp,
       base: (s.base || []).map(function (b) { return { stakes: b.stakes, rocks: b.rocks }; }),
@@ -85,7 +85,7 @@ LF.choreo = (function () {
 
   function setSquad(t, a) {
     if (!t || !a) return;
-    t.n = a.n; t.S = a.S; t.B = a.B; t.H = a.H; t.L = a.L;
+    t.n = a.n; t.S = a.S; t.B = a.B; t.H = a.H; t.L = a.L; t.tough = a.tough || 0;
   }
 
   function layerOf(snap, air) { return air ? snap.air : snap.lanes; }
@@ -95,9 +95,10 @@ LF.choreo = (function () {
     var L = snap.lanes, E = snap.entrance, u, m, t, e, i, A = snap.air, lay;
     if (ev.type === 'unit') {
       if (!E[ev.col]) return;
-      u = LF.makeUnit(ev.n, ev.S, ev.B, ev.H, ev.L);
+      u = LF.makeUnit(ev.n, ev.S, ev.B, ev.H, ev.L, ev.tough);
       m = E[ev.col].body;
-      E[ev.col].body = m ? LF.makeUnit(m.n + u.n, m.S + u.S, m.B + u.B, (m.H || 0) + u.H, (m.L || 0) + u.L) : u;
+      E[ev.col].body = m ? LF.makeUnit(m.n + u.n, m.S + u.S, m.B + u.B, (m.H || 0) + u.H, (m.L || 0) + u.L, (m.tough || 0) + u.tough) : u;
+      if (m) ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { if (m[k] > 1) E[ev.col].body[k] = m[k]; });
       if (m && m.G) { E[ev.col].body.G = m.G; E[ev.col].body.GM = m.GM; }
       if (ev.hero) { E[ev.col].body.G = heroHp(); E[ev.col].body.GM = heroHp(); }
     } else if (ev.type === 'heroHeal') {
@@ -175,7 +176,7 @@ LF.choreo = (function () {
       });
     } else if (ev.type === 'mud') {
       e = typeof ev.row === 'number' && L[ev.col] && L[ev.col][ev.row];
-      if (e) { e.stun = true; e.mud = 1; }
+      if (e) { e.stun = ev.turns > 0 ? ev.turns : true; e.mud = Math.max(1, ev.turns || 1); }
     } else if (ev.type === 'unstun') {
       e = layerOf(snap, ev.air)[ev.col] && layerOf(snap, ev.air)[ev.col][ev.row];
       if (e) { e.stun = false; e.mud = 0; }
@@ -780,9 +781,11 @@ LF.choreo = (function () {
   ACTS.mud = function (B, ev) {
     var col = ev.col, row = ev.row, t0, x, y;
     if (typeof col !== 'number' || typeof row !== 'number') return;
-    t0 = B.lag(col) + 80; x = cx(col); y = S.rowY(row);
+    B.mudSeen = B.mudSeen || {};
+    t0 = B.lag(col) + 80 + 140 * (B.mudSeen[col] || 0); x = cx(col); y = S.rowY(row);
+    B.mudSeen[col] = (B.mudSeen[col] || 0) + 1;
     B.addFx({ kind: 'chips', t0: t0, dur: 420, x: x, y: y + LH - 6, n: 8, size: 4, speed: 22, spread: 3, colour: '#6b4a2a', colour2: '#8a6238' });
-    B.float('stuck', t0 + 80, x, y + 8, '#e8c9a0', 10);
+    B.float(ev.turns > 1 ? 'x' + ev.turns : 'stuck', t0 + 80, x, y + 8, '#e8c9a0', 11);
     B.acts.push(function (list, ms) {
       if (ms < t0) return;
       list.push({ y: y + LH - 0.5, fn: function (ctx) { S.drawMudSplat(ctx, x, y + LH - 3, S.clamp((ms - t0) / 180, 0, 1)); } });
@@ -1089,6 +1092,8 @@ LF.choreo = (function () {
       if (!f) return;
       if (e.S !== f.S || e.B !== f.B || e.H !== f.H || e.L !== f.L) any = true;
       e.S = f.S; e.B = f.B; e.H = f.H; e.L = f.L;
+      ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { if (f[k] > 1) e[k] = f[k]; else delete e[k]; });
+      if (units[c] && e.body && f.bodyX) ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { if (f.bodyX[k] > 1) e.body[k] = f.bodyX[k]; });
     });
     if (staged) {
       events.forEach(function (ev) { if (ev.type === 'base') replay(snap, ev); });

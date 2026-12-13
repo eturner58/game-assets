@@ -65,7 +65,7 @@ LF.counter = function (kind, key, dflt) {
 
 LF.POWER = {
   curseFuse: 3, curseCap: 12, graveMult: 2, greatHard: 6, greatShift: 5, shamanReach: 4,
-  crossguard: 6, shieldWall: 6, pike: 6, volley: 5,
+  crossguard: 3, shieldWall: 3, pike: 3, volley: 3, stampede: 2, masonKill: 2,
   phalanx: 4, phalanxPer: 2, bulwark: 4, warband: 3, quiver: 2, trample: 2, bannerBonus: 3,
   stakeCap: 3, rockCap: 3, formCap: 5, masonCap: 3, mason: 3, retort: 4, thrust: 2, upYield: 1,
   stakeDiv: 5, startKillCap: 1, sharpKill: 2, palisadeKill: 3, stoneHold: 2, brickHold: 3, advCap: 6, raidBonus: 2, raidGrace: 1, rubbleCap: 6, throwEvery: 3,
@@ -110,20 +110,20 @@ LF.MAP = {
   eliteFrom: 4, campFrom: 3,
   eliteChance: 1, campChance: 0.35, diagChance: 0,
   depth: [
-    { enemyBase: 3, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, gateHp: 10, turns: 12 },
-    { enemyBase: 4, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, gateHp: 10, turns: 12 },
-    { enemyBase: 4, enemyGrowth: 7, spawnEvery: 3, bruteFrom: 10, bruteEvery: 4, gateHp: 10, turns: 12 },
-    { enemyBase: 5, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 8, bruteEvery: 4, archerFrom: 99, archerEvery: 4, runnerFrom: 6, runnerEvery: 4, gateHp: 19, turns: 14 },
-    { enemyBase: 5, enemyGrowth: 6, spawnEvery: 2, bruteFrom: 6, bruteEvery: 3, archerFrom: 6, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 7, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 28, turns: 16 },
-    { enemyBase: 5, enemyGrowth: 6, spawnEvery: 2, bruteFrom: 5, bruteEvery: 3, archerFrom: 5, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 6, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 34, turns: 16 },
-    { enemyBase: 5, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 5, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 39, turns: 18 },
-    { enemyBase: 5, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 4, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 41, turns: 18 },
-    { enemyBase: 7, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 4, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 43, turns: 20 },
-    { enemyBase: 8, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 47, turns: 20 },
-    { enemyBase: 8, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 3, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 47, turns: 20 }
+    { enemyBase: 3, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, gateHp: 13, turns: 13 },
+    { enemyBase: 4, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, gateHp: 13, turns: 13 },
+    { enemyBase: 4, enemyGrowth: 7, spawnEvery: 3, bruteFrom: 10, bruteEvery: 4, gateHp: 13, turns: 13 },
+    { enemyBase: 6, enemyGrowth: 8, spawnEvery: 2, bruteFrom: 8, bruteEvery: 4, archerFrom: 99, archerEvery: 4, runnerFrom: 6, runnerEvery: 4, gateHp: 28, turns: 16 },
+    { enemyBase: 6, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 6, bruteEvery: 3, archerFrom: 6, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 7, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 28, turns: 16 },
+    { enemyBase: 6, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 5, bruteEvery: 3, archerFrom: 5, archerEvery: 4, runnerFrom: 5, runnerEvery: 4, shieldFrom: 6, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 34, turns: 16 },
+    { enemyBase: 7, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 5, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 39, turns: 18 },
+    { enemyBase: 7, enemyGrowth: 6, spawnEvery: 1, bruteFrom: 4, bruteEvery: 4, archerFrom: 4, archerEvery: 3, runnerFrom: 4, runnerEvery: 4, shieldFrom: 5, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 41, turns: 18 },
+    { enemyBase: 9, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 4, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 43, turns: 20 },
+    { enemyBase: 10, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 4, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 47, turns: 20 },
+    { enemyBase: 11, enemyGrowth: 5, spawnEvery: 1, bruteFrom: 3, bruteEvery: 3, archerFrom: 3, archerEvery: 2, runnerFrom: 3, runnerEvery: 4, shieldFrom: 3, shieldEvery: 3, shamanFrom: 4, shamanEvery: 5, gateHp: 47, turns: 20 }
   ],
   elite: { enemyBase: 1, bruteSooner: 1, archerSooner: 1, archerFirst: 7, archerFirstEvery: 4, gateMult: 1.2, turns: 2 },
-  boss: { type: 'gate', gateHp: 121, enemyBase: 16, enemyGrowth: 4, spawnEvery: 1, bruteFrom: 2, bruteEvery: 2, archerFrom: 3, archerEvery: 3 },
+  boss: { type: 'gate', gateHp: 97, enemyBase: 13, enemyGrowth: 4, spawnEvery: 1, bruteFrom: 2, bruteEvery: 2, archerFrom: 3, archerEvery: 3 },
   campMend: 2, throwElite: 0.5, flyerSpacing: 2
 };
 
@@ -196,13 +196,13 @@ LF.stopBattle = function (stop) {
 LF.BOSSES = [
   { id: 'ironhide', name: 'Iron Hide', faction: 'bone', of: 'shieldgob', text: 'Bone: ranged volleys do a sixth of their damage, and shield-bearers come in packs.',
     presses: ['shieldgob', 'brute'],
-    battle: Object.assign({}, LF.MAP.boss, { rangedDiv: 6, throw: { from: 3, every: 3, count: 2 }, enemyBase: 18, archerFrom: 99, bruteFrom: 3, bruteEvery: 4, shieldFrom: 2, shieldEvery: 2 }) },
+    battle: Object.assign({}, LF.MAP.boss, { rangedDiv: 6, throw: { from: 3, every: 3, count: 2 }, enemyBase: 14, archerFrom: 99, bruteFrom: 3, bruteEvery: 4, shieldFrom: 2, shieldEvery: 2 }) },
   { id: 'swarm', name: 'The Swarm', faction: 'imp', of: 'runner', text: 'Imps: hounds and flyers, two a turn. Spears and ranged tiles answer them.',
     presses: ['runner', 'flyer', 'imp'],
-    battle: { type: 'gate', double: true, gateHp: 102, enemyBase: 16, enemyGrowth: 3, spawnEvery: 1, bruteFrom: 99, bruteEvery: 4, archerFrom: 3, archerEvery: 3, runnerFrom: 3, runnerEvery: 2, shieldFrom: 99, throw: { from: 3, every: 2, count: 1 } } },
+    battle: { type: 'gate', double: true, gateHp: 82, enemyBase: 13, enemyGrowth: 3, spawnEvery: 1, bruteFrom: 99, bruteEvery: 4, archerFrom: 3, archerEvery: 3, runnerFrom: 3, runnerEvery: 2, shieldFrom: 99, throw: { from: 3, every: 2, count: 1 } } },
   { id: 'tower', name: 'The Tower', faction: 'bone', of: 'archer', text: 'A gate twice as strong, a turn limit, and skeleton archers on the wall.',
     presses: ['archer', 'brute'],
-    battle: Object.assign({}, LF.MAP.boss, { gateHp: Math.round(LF.MAP.boss.gateHp * 1.9), turnLimit: 26, throw: { from: 4, every: 4, count: 3 }, bruteFrom: 4, bruteEvery: 4, archerFrom: 2, archerEvery: 2, enemyBase: 18 }) },
+    battle: Object.assign({}, LF.MAP.boss, { gateHp: Math.round(LF.MAP.boss.gateHp * 1.9), turnLimit: 26, throw: { from: 4, every: 4, count: 3 }, bruteFrom: 4, bruteEvery: 4, archerFrom: 2, archerEvery: 2, enemyBase: 14 }) },
   { id: 'greatshaman', name: 'The Great Shaman', faction: 'bone', of: 'shaman', text: 'A shaman, enhanced: it stands in one lane behind guards and curses three tiles for every step. Cavalry and bows reach it; each hard hit drives it back a cell and clears its latest curses. It shifts lanes, telegraphed a turn ahead. Killing it wins; there is no gate.',
     presses: ['shaman'],
     battle: { type: 'hunt', great: { hp: 60 }, enemyBase: 2, enemyGrowth: 8, spawnEvery: 3, bruteFrom: 99, bruteEvery: 4, archerFrom: 99, shieldFrom: 5, shieldEvery: 3, shamanFrom: 5, shamanEvery: 4 } }
@@ -370,29 +370,29 @@ LF.RELICS = [
   { id: 'sharp', relic: true, req: { kinds: ['sword'], melee: 'weapon' }, kinds: ['sword'], title: 'Sharper swords', text: 'Each melee holder hits for 2 more.', apply: function (run) { run.swordPower += 2; } },
   { id: 'longbows', relic: true, req: { kinds: ['bow'], ranged: 'weapon' }, needs: ['bow'], title: 'Longbows', text: 'Each ranged holder shoots for 1 more.', apply: function (run) { run.bowPower += 1; } },
   { id: 'warhorses', relic: true, req: { kinds: ['dragon'] }, needs: ['dragon'], title: 'War horses', text: 'Every charge passes 2 more enemies.', apply: function (run) { run.chargeBonus += 2; } },
-  { id: 'veterans', relic: true, req: {}, kinds: [], title: 'Veterans', text: 'Every new squad gets 1 extra soldier.', apply: function (run) { run.squadBonus += 1; } },
+  { id: 'veterans', relic: true, req: {}, kinds: [], title: 'Veterans', text: 'Every new squad shrugs off 1 hit before a soldier falls.', apply: function (run) { run.squadBonus += 1; } },
   { id: 'hearth', relic: true, req: {}, kinds: [], title: 'Hearth', text: 'Restore 3 yard spaces now; every camp restores 1 more.', apply: function (run) { LF.restoreYard(run, 3); run.campBonus += 1; } },
   { id: 'ram', relic: true, req: {}, kinds: [], title: 'Battering ram', text: 'Gates take 2 more from each squad that reaches them.', apply: function (run) { run.gateBonus += 2; } },
   { id: 'mud', relic: true, req: {}, kinds: [], title: 'Muddy road', text: 'Brutes arrive 3 turns later.', apply: function (run) { run.bruteDelay += 3; } },
   { id: 'scouts', relic: true, req: {}, kinds: [], title: 'Scouts', text: 'The first enemy of each battle is half strength.', apply: function (run) { run.firstHalf = true; } },
   { id: 'watch', relic: true, req: {}, kinds: [], title: 'Short watch', text: 'Hold-the-line battles last 3 turns fewer.', apply: function (run) { run.turnsCut += 3; } },
   { id: 'muster', relic: true, req: {}, kinds: [], title: 'Slow muster', text: 'Enemy strength grows 3 turns more slowly.', apply: function (run) { run.growthBonus += 3; } },
-  { id: 'crossguard', relic: true, req: { kinds: ['sword'] }, kinds: ['sword'], title: 'Crossguard', text: 'A T of melee tiles gives quadruple melee points.', apply: function (run) { run.crossguard = true; } },
-  { id: 'shieldwall', relic: true, req: { kinds: ['shield'] }, needs: ['shield'], title: 'Shield wall', text: 'A 2 by 2 of shields matches and gives quadruple shield points.', apply: function (run) { run.shieldWall = true; } },
-  { id: 'pike', relic: true, req: { kinds: ['spear'] }, needs: ['spear'], title: 'Pike', text: 'A vertical line of 4 or more spears gives quadruple spear points.', apply: function (run) { run.pike = true; } },
-  { id: 'stampede', relic: true, req: { kinds: ['dragon'] }, needs: ['dragon'], title: 'Stampede', text: 'An L of horses also charges the lane on its foot side.', apply: function (run) { run.stampede = true; } },
+  { id: 'crossguard', relic: true, req: { kinds: ['sword'], melee: 'weapon' }, kinds: ['sword'], title: 'Crossguard', text: 'Squads armed from a T of melee tiles strike three times as hard.', apply: function (run) { run.crossguard = true; } },
+  { id: 'shieldwall', relic: true, req: { kinds: ['shield'] }, needs: ['shield'], title: 'Shield wall', text: 'A 2 by 2 of shields matches; its bearers soak three times as much.', apply: function (run) { run.shieldWall = true; } },
+  { id: 'pike', relic: true, req: { kinds: ['spear'] }, needs: ['spear'], title: 'Pike', text: 'Spears from a vertical 4+ line strike first three times as hard.', apply: function (run) { run.pike = true; } },
+  { id: 'stampede', relic: true, req: { kinds: ['dragon'] }, needs: ['dragon'], title: 'Stampede', text: 'Charges from an L of horses hit twice as hard.', apply: function (run) { run.stampede = true; } },
   { id: 'steadyaim', relic: true, req: { kinds: ['bow'], ranged: 'weapon' }, needs: ['bow'], title: 'Steady aim', text: 'Each ranged holder shoots for 1 more.', apply: function (run) { run.bowPower += 1; } },
-  { id: 'volley', relic: true, req: { kinds: ['bow'] }, needs: ['bow'], title: 'Volley', text: 'A level line of 4 or more ranged tiles gives quadruple ranged points.', apply: function (run) { run.volley = true; } },
+  { id: 'volley', relic: true, req: { kinds: ['bow'], ranged: 'weapon' }, needs: ['bow'], title: 'Volley', text: 'Archers from a level 4+ line shoot three times as hard.', apply: function (run) { run.volley = true; } },
   { id: 'phalanx', relic: true, req: { kinds: ['spear', 'shield'] }, needs: ['spear', 'shield'], title: 'Phalanx', text: 'Spearmen with a shield bearer in the squad strike first four times.', apply: function (run) { run.phalanx = true; } },
-  { id: 'horde', relic: true, req: {}, kinds: ['person'], title: 'Horde', text: 'Every squad of 6 or more soldiers gets 2 more soldiers.', apply: function (run) { run.horde = true; } },
+  { id: 'horde', relic: true, req: {}, kinds: ['person'], title: 'Horde', text: 'Every squad of 6 or more soldiers shrugs off 2 more hits.', apply: function (run) { run.horde = true; } },
   { id: 'bulwark', relic: true, req: { kinds: ['shield'] }, needs: ['shield'], title: 'Bulwark', text: 'Each shield bearer soaks three hits.', apply: function (run) { run.bulwark = true; } },
   { id: 'lancers', relic: true, req: { kinds: ['dragon', 'spear'] }, needs: ['dragon', 'spear'], title: 'Lancers', text: 'Riders on a charge take spears as well as swords.', apply: function (run) { run.lancers = true; } },
   { id: 'quiver', relic: true, req: { kinds: ['bow'], ranged: 'weapon' }, needs: ['bow'], title: 'Quiver', text: 'Archers shoot three times when no enemy is adjacent.', apply: function (run) { run.quiver = true; } },
   { id: 'warband', relic: true, req: {}, kinds: ['person'], title: 'Warband', text: 'Unarmed soldiers hit for 3.', apply: function (run) { run.warband = true; } },
   { id: 'battlements', relic: true, req: { advanced: true }, kinds: ['bow'], title: 'Battlements', text: 'A rock that holds a group also knocks a quarter off it.', apply: function (run) { run.battlements = true; } },
-  { id: 'mason', relic: true, req: { advanced: true }, kinds: ['sword', 'bow'], title: 'Mason', text: 'A 2 by 2 of sticks or of rocks matches and gives triple.', apply: function (run) { run.mason = true; } },
-  { id: 'banner', relic: true, req: { kinds: ['hero'] }, needs: ['hero'], title: 'Champion\'s banner', text: 'Squads in the hero\'s lane get 2 more soldiers.', apply: function (run) { run.banner = true; } },
-  { id: 'legend', relic: true, req: { kinds: ['hero'] }, needs: ['hero'], title: 'Legend', text: 'Heroes gain 6 hit points and strike for 6.', apply: function (run) { run.legend = true; } },
+  { id: 'mason', relic: true, req: { advanced: true }, kinds: ['sword', 'bow'], title: 'Mason', text: 'Sticks or rocks match in a 2 by 2; stakes kill double, rocks hold +1.', apply: function (run) { run.mason = true; } },
+  { id: 'banner', relic: true, req: { kinds: ['hero'] }, needs: ['hero'], title: 'Champion\'s banner', text: 'Squads in the hero\'s lane shrug off 3 more hits.', apply: function (run) { run.banner = true; } },
+  { id: 'legend', relic: true, req: { kinds: ['hero'] }, needs: ['hero'], title: 'Legend', text: 'Heroes gain 6 hit points and strike for 8.', apply: function (run) { run.legend = true; } },
   { id: 'spyglass', relic: true, req: {}, title: 'Spyglass', text: 'See the next tile that will fall into each column.', apply: function (run) { run.preview = true; } }
 ];
 
@@ -417,12 +417,12 @@ LF.FAMILY_CORE = {
 };
 
 LF.MASTERY = {
-  wall: { title: 'Iron wall', text: 'Shield bearers soak twice as many hits and spearmen strike first twice as hard.' },
-  horde: { title: 'Swarm', text: 'Every squad gets 2 more soldiers and unarmed soldiers hit for 5.' },
-  cavalry: { title: 'Thunder', text: 'Charges hit twice as hard and pass 3 more enemies.' },
-  skirmish: { title: 'Rain of arrows', text: 'Every ranged holder shoots for double.' },
+  wall: { title: 'Iron wall', text: 'Shield bearers soak 3 times as many hits and spearmen strike first 5 times as hard.' },
+  horde: { title: 'Swarm', text: 'Every squad shrugs off 2 more hits and unarmed soldiers hit for 3.' },
+  cavalry: { title: 'Thunder', text: 'Charges hit 8 times as hard and pass 4 more enemies.' },
+  skirmish: { title: 'Rain of arrows', text: 'Every ranged holder shoots half as hard again.' },
   fort: { title: 'Stronghold', text: 'Stakes kill twice as much again, rocks hold a turn longer and hit back, and the caps are higher.' },
-  champion: { title: 'Legend made flesh', text: 'Heroes strike twice as hard and have 6 more hit points.' }
+  champion: { title: 'Legend made flesh', text: 'Heroes strike twice as hard and have 8 more hit points.' }
 };
 
 LF.masteryOf = function (run) {

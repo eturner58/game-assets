@@ -165,19 +165,19 @@ LF.match = (function () {
   /* the product: grows with an overshoot, holds, flies in an arc to the lane, lands with a puff */
   function product(t0, m, T, o) {
     var grow = T.pop, hold = o.hold, fly = T.fly, puff = T.puff, tx = m.col * CW + CW / 2, ty = m.base ? ENT_Y + 2 : ENT_Y + ENT_H / 2;
-    var end = t0 + grow + hold + fly + puff;
+    var end = t0 + grow + hold + fly + puff, PS = m.psize || 76;
     add(t0, end, function (ctx, k, now) {
       var e = now - t0, u, s, x = m.cx, y = m.cy, size, a = 1;
       if (e < grow) {
         s = easeBack(e / grow);
-        size = 76 * s;
+        size = PS * s;
       } else if (e < grow + hold) {
-        size = 76 * (1 + 0.04 * Math.sin((e - grow) / 40));
+        size = PS * (1 + 0.04 * Math.sin((e - grow) / 40));
       } else if (e < grow + hold + fly) {
         u = S.ease((e - grow - hold) / fly);
         x = S.lerp(m.cx, tx, u);
         y = S.lerp(m.cy, ty, u) - Math.sin(u * Math.PI) * 34;
-        size = S.lerp(76, 34, u);
+        size = S.lerp(PS, 34, u);
       } else {
         u = (e - grow - hold - fly) / puff;
         ctx.save();
@@ -194,7 +194,6 @@ LF.match = (function () {
       ctx.save();
       ctx.globalAlpha = a;
       drawProduct(ctx, m.kind, x, y, size, now, m.base);
-      if (m.count > 1 && m.kind !== 'scrap' && m.kind !== 'mud') S.text(ctx, '+' + m.count, x + size * 0.42, y + size * 0.5, 20, '#fff7dc', 'center');
       ctx.restore();
     });
   }
@@ -229,7 +228,10 @@ LF.match = (function () {
       if (m.big) shapeFlash(flashAt, popAt, m);
       confetti(popAt, m, step, o);
       if (m.big || (o.fire && step >= 1)) ring(popAt, m, o.fire ? step : 0);
-      product(popAt, m, T, o);
+      if (m.kind === 'hero' || m.cells.length < 2) product(popAt, m, T, o);
+      else m.cells.forEach(function (x) {
+        product(popAt, Object.assign({}, m, { cells: [x], cx: x.c * CW + CW / 2, cy: GRID_Y + x.r * CH + CH / 2, col: x.c, count: 1, big: false, psize: 56 }), T, o);
+      });
     });
     if (step >= 1) {
       add(flashAt, endAt, function (ctx, k, now) {

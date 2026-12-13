@@ -368,9 +368,42 @@ LF.art = (function () {
     return BASE + name + '.png';
   };
 
+  /* hostile tiles whose icon sat too close to its own face: the face colour is recoloured in code (texture kept) so the icon reads at 3:1 or better */
+  var FACE_TINT = {
+    'tiles/rubble-t1': { face: [191, 162, 141], to: [238, 226, 210] },
+    'tiles/grave-t1': { face: [68, 58, 74], to: [32, 26, 38] },
+    'tiles/scrap-t1': { face: [157, 65, 52], to: [92, 36, 28] }
+  };
+  var tinted = {};
+
+  function tintFace(im, spec) {
+    var cv = document.createElement('canvas'), g, d, i, f = spec.face, t = spec.to, dist, w, k;
+    cv.width = im.naturalWidth;
+    cv.height = im.naturalHeight;
+    g = cv.getContext('2d');
+    try {
+      g.drawImage(im, 0, 0);
+      d = g.getImageData(0, 0, cv.width, cv.height);
+    } catch (e) { return im; }
+    for (i = 0; i < d.data.length; i += 4) {
+      if (d.data[i + 3] === 0) continue;
+      dist = Math.sqrt(Math.pow(d.data[i] - f[0], 2) + Math.pow(d.data[i + 1] - f[1], 2) + Math.pow(d.data[i + 2] - f[2], 2));
+      w = dist <= 22 ? 1 : (dist >= 52 ? 0 : (52 - dist) / 30);
+      if (w === 0) continue;
+      for (k = 0; k < 3; k++) d.data[i + k] = Math.max(0, Math.min(255, d.data[i + k] + w * (d.data[i + k] * t[k] / f[k] - d.data[i + k])));
+    }
+    g.putImageData(d, 0, 0);
+    return cv;
+  }
+
   A.img = function (name) {
     var im = imgs[name];
-    return im && im.complete && im.naturalWidth > 0 ? im : null;
+    if (!(im && im.complete && im.naturalWidth > 0)) return null;
+    if (FACE_TINT[name]) {
+      if (!tinted[name]) tinted[name] = tintFace(im, FACE_TINT[name]);
+      return tinted[name];
+    }
+    return im;
   };
 
   /* draw an image, or a plain rounded block in `colour` when the image is missing */

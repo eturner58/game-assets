@@ -138,12 +138,12 @@ LF.ui = {};
       fe = st.totE[c] > 0 ? Math.min(1, accE[c] / st.totE[c]) : 1;
       if (st.hero[c]) ent.push(p);
       else {
-        e = { S: mix(p.S, q.S, fe), B: mix(p.B, q.B, fe), H: mix(p.H, q.H, fe), L: mix(p.L, q.L, fe), body: p.body };
+        e = { S: mix(p.S, q.S, fe), B: mix(p.B, q.B, fe), H: mix(p.H, q.H, fe), L: mix(p.L, q.L, fe), xS: q.xS, xL: q.xL, xB: q.xB, xH: q.xH, body: p.body };
         pb = p.body;
         qb = q.body;
         if (qb) {
           n = mix(pb ? pb.n : 0, qb.n, fe);
-          if (n > 0) e.body = Object.assign({}, qb, { n: n, S: mix(pb ? pb.S : 0, qb.S, fe), B: mix(pb ? pb.B : 0, qb.B, fe), H: mix(pb ? pb.H : 0, qb.H, fe), L: mix(pb ? pb.L : 0, qb.L, fe) });
+          if (n > 0) e.body = Object.assign({}, qb, { n: n, S: mix(pb ? pb.S : 0, qb.S, fe), B: mix(pb ? pb.B : 0, qb.B, fe), H: mix(pb ? pb.H : 0, qb.H, fe), L: mix(pb ? pb.L : 0, qb.L, fe), tough: mix(pb ? pb.tough || 0 : 0, qb.tough || 0, fe) });
         }
         ent.push(e);
       }
@@ -163,7 +163,12 @@ LF.ui = {};
     var events = LF.applyMove(G, r1, c1, r2, c2);
     window.G = G;
     if (G.over) endPending = true;
-    var entFinal = G.entrance.map(function (e) { return { S: e.S, B: e.B, H: e.H || 0, L: e.L || 0 }; });
+    var entFinal = G.entrance.map(function (e, c) {
+      var b = e.body, i, u, o = { S: e.S, B: e.B, H: e.H || 0, L: e.L || 0, xS: e.xS, xL: e.xL, xB: e.xB, xH: e.xH };
+      if (!b) for (i = 0; i < LF.LANE_LEN && !b; i++) { u = G.lanes[c][i]; if (u && u.side === 'player') b = u; }
+      if (b) o.bodyX = { xS: b.xS, xL: b.xL, xB: b.xB, xH: b.xH };
+      return o;
+    });
     var cur = LF.copyGrid(preGrid), tmp = cur[r1][c1], step = 0, list = [], turn, at = gv;
     var fire = T.gridSpeed < 2, holdMs = fire ? T.hold : T.holdFast;
     var staged = laneQ.length === 0 && !bBusy, stageEv = [], totE = [0, 0, 0, 0, 0, 0], totB = [0, 0, 0, 0, 0, 0];
@@ -201,9 +206,10 @@ LF.ui = {};
           var land = popAt + T.pop + holdMs * f + T.fly, lane;
           if (m.shatter) return;
           if (m.base) {
-            lane = LF.groupLane(m);
-            stageEv.push({ t: land, b: true, lane: lane, w: m.cells.length });
-            totB[lane] += m.cells.length;
+            m.cells.forEach(function (x) {
+              stageEv.push({ t: land, b: true, lane: x.c, w: 1 });
+              totB[x.c] += 1;
+            });
           } else if (STAGE_KINDS[m.kind]) {
             m.cells.forEach(function (x) {
               stageEv.push({ t: land, b: false, lane: x.c, w: 1 });
@@ -362,7 +368,15 @@ LF.ui = {};
 
   /* the countdown badge on a cursed tile: how many turns until it goes off */
   function drawFuse(x, y, turns) {
-    A.draw(ctx, 'fx/fuse-' + Math.max(1, Math.min(3, turns)), x + CW - 30, y + 1, 29, 29, '#f2b705');
+    var cx0 = x + CW - 13, cy0 = y + 13;
+    ctx.fillStyle = '#14100c';
+    ctx.beginPath();
+    ctx.arc(cx0, cy0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff7dc';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    S.text(ctx, String(Math.max(1, Math.min(3, turns))), cx0, cy0 + 5, 15, '#fff7dc');
   }
 
   function drawSwell(kind, c, r, k) {
@@ -682,7 +696,7 @@ LF.ui = {};
   }
 
   function drawEntrance(ent, beat, popK, popCols, now, ms) {
-    var c, x, y = ENT_Y, e, body, spares, i, sx, sy;
+    var c, x, y = ENT_Y, e, body, spares, i, sx, sy, tags;
     for (c = 0; c < LF.COLS; c++) {
       x = c * CW;
       e = ent[c];
@@ -700,7 +714,7 @@ LF.ui = {};
           S.drawHeroHp(ctx, x + 32, y + 8, body.G);
         }
         ctx.globalAlpha = 1;
-        if (body.n > S.MAXFIG) S.text(ctx, String(body.n), x + 15, y + 21, 10, '#fff7dc');
+        if (body.n > S.MAXFIG) S.text(ctx, String(body.n), x + 15, y + 21, 11, '#fff7dc');
       }
       spares = [['H', e.H || 0], ['S', e.S || 0], ['L', e.L || 0], ['B', e.B || 0]].filter(function (sp) { return sp[1] > 0; });
       spares.forEach(function (sp, j) {
@@ -708,8 +722,11 @@ LF.ui = {};
         sx = x + 32 + (j % 2) * 14;
         sy = y + 2 + Math.floor(j / 2) * 13;
         A.draw(ctx, 'icons/' + A.iconName(A.tileName(kind, window.RUN)), sx, sy, 12, 12, A.tileColour(kind));
-        S.text(ctx, String(sp[1]), sx + 10, sy + 12, 8.5, '#fff7dc');
+        S.text(ctx, String(sp[1]), sx + 10, sy + 12, 11, '#fff7dc');
       });
+      tags = { tough: body ? body.tough : 0 };
+      ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { tags[k] = Math.max(body && body[k] || 1, e[k] || 1); });
+      S.drawTags(ctx, tags, x + 17, y - 4);
     }
   }
 

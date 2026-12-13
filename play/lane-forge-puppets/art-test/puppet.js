@@ -14,10 +14,10 @@ var SOLDIER = {
   pieces: {
     torso: { img: 'soldier-torso', pivot: [36, 76], attach: [0, -70], z: 5 },
     head:  { img: 'soldier-head', parent: 'torso', pivot: [50, 78], attach: [36, 10], z: 9 },
-    uarmF: { img: 'soldier-upper-arm-front', parent: 'torso', pivot: [12.5, 9], attach: [61, 27], z: 10, elbow: [10, 34] },
-    farmF: { img: 'soldier-forearm-front', parent: 'uarmF', pivot: [10.5, 5], attach: [10, 34], z: 10.2, hand: [16.8, 35.4] },
-    uarmB: { img: 'soldier-upper-arm-back', parent: 'torso', pivot: [12.5, 9], attach: [4, 31], z: 2, elbow: [10, 35] },
-    farmB: { img: 'soldier-forearm-back', parent: 'uarmB', pivot: [10.5, 5], attach: [10, 35], z: 2.2, hand: [17.2, 36.1] },
+    uarmF: { img: 'soldier-upper-arm-back', parent: 'torso', pivot: [15, 11], attach: [48, 30], z: 2, elbow: [12, 42] },
+    farmF: { img: 'soldier-forearm-back', parent: 'uarmF', pivot: [13, 6], attach: [12, 42], z: 2.2, hand: [21, 43.2] },
+    uarmB: { img: 'soldier-upper-arm-front', parent: 'torso', pivot: [15, 11], attach: [10, 32], z: 10, elbow: [12, 41] },
+    farmB: { img: 'soldier-forearm-front', parent: 'uarmB', pivot: [13, 6], attach: [12, 41], z: 10.2, hand: [20.5, 43.2] },
     legF:  { img: 'soldier-leg-front', parent: 'torso', pivot: [26, 10], attach: [42, 76], z: 4 },
     legB:  { img: 'soldier-leg-back', parent: 'torso', pivot: [28, 10], attach: [28, 76], z: 3 }
   },
@@ -27,23 +27,22 @@ var SOLDIER = {
 /* what the fists hold. hands = rest positions of the two fists in torso-image coordinates.
    held items attach at the fist (the hole in the soldier fist); abs = angle in the figure frame */
 var HELD = {
-  none:   { hands: { F: [74, 70], B: [18, 86] } },
-  sword:  { hands: { F: [80, 50], B: [18, 86] },
-            add: { held: { img: 'sword', parent: 'farmF', pivot: [21, 68], z: 10.1, rest: -40, abs: true } } },
-  bow:    { hands: { F: [112, 8], B: [58, 14] },
-            tweak: { uarmB: { z: 8 }, farmB: { z: 10.5 } },
+  none:   { hands: { F: [82, 78], B: [6, 78] } },
+  sword:  { hands: { F: [84, 52], B: [6, 78] },
+            add: { held: { img: 'sword', parent: 'farmF', pivot: [21, 68], z: 8.5, rest: -40, abs: true } } },
+  bow:    { hands: { F: [112, 24], B: [62, 22] },
             add: { held:  { img: 'bow', parent: 'farmF', pivot: [74, 48], z: 10.1, rest: 0, abs: true },
                    arrow: { img: 'arrow-thick', parent: 'torso', pivot: [3, 16], z: 10.3, follow: 'B', aim: 'F' } } },
-  shield: { hands: { F: [76, 56], B: [18, 86] },
-            add: { held: { img: 'shield', parent: 'farmF', pivot: [68, 45], z: 10.1, rest: 0, abs: true } } },
-  spear:  { hands: { F: [80, 52], B: [18, 86] },
-            add: { held: { img: 'spear', parent: 'farmF', pivot: [70, 49], z: 10.1, rest: -42, abs: true } } },
-  stick:  { hands: { F: [80, 50], B: [18, 86] },
-            add: { held: { img: 'stick', parent: 'farmF', pivot: [16, 12], z: 10.1, rest: -65, abs: true } } },
-  club:   { hands: { F: [80, 50], B: [18, 86] },
-            add: { held: { img: 'club', parent: 'farmF', pivot: [22, 19], z: 10.1, rest: -60, abs: true } } },
-  rock:   { hands: { F: [76, 46], B: [18, 86] },
-            add: { held: { img: 'rock', parent: 'farmF', pivot: [18, 15], z: 10.1, rest: 0, abs: true } } }
+  shield: { hands: { F: [82, 60], B: [6, 78] },
+            add: { held: { img: 'shield', parent: 'farmF', pivot: [46, 45], z: 11, rest: 0, abs: true } } },
+  spear:  { hands: { F: [86, 50], B: [6, 78] },
+            add: { held: { img: 'spear', parent: 'farmF', pivot: [70, 49], z: 8.5, rest: -42, abs: true } } },
+  stick:  { hands: { F: [84, 52], B: [6, 78] },
+            add: { held: { img: 'stick', parent: 'farmF', pivot: [16, 12], z: 8.5, rest: -65, abs: true } } },
+  club:   { hands: { F: [84, 52], B: [6, 78] },
+            add: { held: { img: 'club', parent: 'farmF', pivot: [22, 19], z: 8.5, rest: -60, abs: true } } },
+  rock:   { hands: { F: [84, 48], B: [6, 78] },
+            add: { held: { img: 'rock', parent: 'farmF', pivot: [18, 15], z: 8.5, rest: 0, abs: true } } }
 };
 
 var GOBLIN = {
@@ -51,18 +50,18 @@ var GOBLIN = {
   pieces: {
     torso: { img: 'goblin-torso', pivot: [35, 76], attach: [0, -60], z: 5 },
     head:  { img: 'goblin-head', parent: 'torso', pivot: [68, 74], attach: [35, 8], z: 9 },
-    uarmF: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [18, 28], z: 10, elbow: [14, 34] },
-    farmF: { img: 'goblin-forearm', parent: 'uarmF', pivot: [16, 6], attach: [14, 34], z: 10.2, hand: [11, 34] },
-    uarmB: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [58, 28], z: 2, elbow: [14, 34] },
-    farmB: { img: 'goblin-forearm', parent: 'uarmB', pivot: [16, 6], attach: [14, 34], z: 2.2, hand: [11, 34] },
+    uarmF: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [30, 28], z: 2, elbow: [14, 34] },
+    farmF: { img: 'goblin-forearm', parent: 'uarmF', pivot: [16, 6], attach: [14, 34], z: 2.2, hand: [11, 34] },
+    uarmB: { img: 'goblin-upper-arm', parent: 'torso', pivot: [9, 8], attach: [60, 28], z: 10, elbow: [14, 34] },
+    farmB: { img: 'goblin-forearm', parent: 'uarmB', pivot: [16, 6], attach: [14, 34], z: 10.2, hand: [11, 34] },
     legF:  { img: 'goblin-leg-front', parent: 'torso', pivot: [40, 10], attach: [26, 76], z: 4 },
     legB:  { img: 'goblin-leg-back', parent: 'torso', pivot: [21, 10], attach: [44, 76], z: 3, fx: true }
   },
   arms: { F: { up: 'uarmF', fore: 'farmF' }, B: { up: 'uarmB', fore: 'farmB' } },
-  hands: { F: [4, 62], B: [76, 66] }
+  hands: { F: [-2, 58], B: [72, 74] }
 };
-var GOBLIN_SWORD = { hands: { F: [6, 54], B: [76, 66] },
-  add: { held: { img: 'goblin-sword', parent: 'farmF', pivot: [12, 30], z: 10.1, rest: 40, abs: true, fx: true } } };
+var GOBLIN_SWORD = { hands: { F: [2, 52], B: [72, 74] },
+  add: { held: { img: 'goblin-sword', parent: 'farmF', pivot: [12, 30], z: 8.5, rest: 40, abs: true, fx: true } } };
 
 var RIDER = {
   face: 1, H: 230,
@@ -73,14 +72,14 @@ var RIDER = {
     tail:  { img: 'horse-tail', parent: 'body', pivot: [95, 10], attach: [16, 66], z: -0.5 },
     torso: { img: 'soldier-torso', parent: 'body', pivot: [36, 76], attach: [58, 72], z: 2, s: 0.8 },
     head:  { img: 'soldier-head', parent: 'torso', pivot: [50, 78], attach: [36, 10], z: 6 },
-    uarmF: { img: 'soldier-upper-arm-front', parent: 'torso', pivot: [12.5, 9], attach: [61, 27], z: 5, elbow: [10, 34] },
-    farmF: { img: 'soldier-forearm-front', parent: 'uarmF', pivot: [10.5, 5], attach: [10, 34], z: 5.2, hand: [16.8, 35.4] },
-    uarmB: { img: 'soldier-upper-arm-back', parent: 'torso', pivot: [12.5, 9], attach: [9, 30], z: 1, elbow: [10, 35] },
-    farmB: { img: 'soldier-forearm-back', parent: 'uarmB', pivot: [10.5, 5], attach: [10, 35], z: 1.2, hand: [17.2, 36.1] },
+    uarmF: { img: 'soldier-upper-arm-back', parent: 'torso', pivot: [15, 11], attach: [48, 30], z: 1, elbow: [12, 42] },
+    farmF: { img: 'soldier-forearm-back', parent: 'uarmF', pivot: [13, 6], attach: [12, 42], z: 1.2, hand: [21, 43.2] },
+    uarmB: { img: 'soldier-upper-arm-front', parent: 'torso', pivot: [15, 11], attach: [10, 32], z: 5, elbow: [12, 41] },
+    farmB: { img: 'soldier-forearm-front', parent: 'uarmB', pivot: [13, 6], attach: [12, 41], z: 5.2, hand: [20.5, 43.2] },
     legF:  { img: 'rider-leg', parent: 'torso', pivot: [18, 8], attach: [34, 72], z: 3, rest: 0 }
   },
   arms: { F: { up: 'uarmF', fore: 'farmF' }, B: { up: 'uarmB', fore: 'farmB' } },
-  hands: { F: [84, 52], B: [64, 60] }
+  hands: { F: [90, 50], B: [70, 62] }
 };
 
 function buildFig(base, heldKind) {
@@ -114,7 +113,7 @@ var ANIMS = {
     root:  [[0, 0, 0, 0], [110, 0, -10, 0, 'out'], [165, 0, 24, 0, 'in'], [260, 0, 14, 0], [350, 0, 0, 0]],
     torso: [[0, 0], [110, -10], [165, 14], [350, 0]],
     head:  [[0, 0], [110, -6], [165, 6], [350, 0]],
-    handF: [[0, 0, 0, 0], [110, 0, 6, -34, 'out'], [165, 0, 24, -6, 'in'], [250, 0, 16, 4], [350, 0, 0, 0]],
+    handF: [[0, 0, 0, 0], [110, 0, -50, -62, 'out'], [165, 0, 24, -4, 'in'], [250, 0, 16, 4], [350, 0, 0, 0]],
     held:  [[0, 0], [110, -85, 0, 0, 'out'], [165, 65, 0, 0, 'in'], [250, 35], [350, 0]],
     handB: [[0, 0, 0, 0], [110, 0, -4, -10], [165, 0, 4, 4], [350, 0, 0, 0]],
     legF:  [[0, 0], [110, -10], [165, 15], [350, 0]],
@@ -122,7 +121,7 @@ var ANIMS = {
   smash: { dur: 380, tracks: {
     root:  [[0, 0, 0, 0], [120, 0, -8, 0, 'out'], [190, 0, 22, 0, 'in'], [380, 0, 0, 0]],
     torso: [[0, 0], [120, -12], [190, 16], [380, 0]],
-    handF: [[0, 0, 0, 0], [120, 0, 4, -76, 'out'], [190, 0, 26, 10, 'in'], [260, 0, 14, 8], [380, 0, 0, 0]],
+    handF: [[0, 0, 0, 0], [120, 0, 8, -70, 'out'], [190, 0, 26, 8, 'in'], [260, 0, 14, 8], [380, 0, 0, 0]],
     held:  [[0, 0], [120, -45, 0, 0, 'out'], [190, 100, 0, 0, 'in'], [260, 85], [380, 0]],
     handB: [[0, 0, 0, 0], [120, 0, -8, -12], [190, 0, 4, 6], [380, 0, 0, 0]],
     legF:  [[0, 0], [190, 14], [380, 0]],
@@ -144,14 +143,13 @@ var ANIMS = {
   shoot: { dur: 520, tracks: {
     root:  [[0, 0, 0, 0], [180, 0, -3, 0], [260, 0, -6, 0, 'in'], [520, 0, 0, 0]],
     torso: [[0, 0], [180, -4], [260, 3], [520, 0]],
-    handB: [[0, 0, 0, 0], [180, 0, -22, -20, 'out'], [235, 0, -22, -20], [265, 0, -36, -22, 'in'], [340, 0, -20, 0], [520, 0, 0, 0]],
-    handF: [[0, 0, 0, 0], [180, 0, 2, 0], [265, 0, -5, 0], [520, 0, 0, 0]] },
-    hide: { arrow: [[265, 440]] },
-    zs: { farmB: [[110, 330, 10.5]] } },
+    handB: [[0, 0, 0, 0], [180, 0, -22, -9, 'out'], [235, 0, -22, -9], [265, 0, -34, -8, 'in'], [340, 0, -16, -2], [520, 0, 0, 0]],
+    handF: [[0, 0, 0, 0], [180, 0, 1, 0], [265, 0, -4, 0], [520, 0, 0, 0]] },
+    hide: { arrow: [[265, 440]] } },
   throw: { dur: 440, tracks: {
     root:  [[0, 0, 0, 0], [140, 0, -8, 0, 'out'], [200, 0, 14, 0, 'in'], [440, 0, 0, 0]],
     torso: [[0, 0], [140, -12], [200, 14], [440, 0]],
-    handF: [[0, 0, 0, 0], [140, 0, 6, -72, 'out'], [200, 0, 30, -50, 'in'], [290, 0, 14, 14], [440, 0, 0, 0]],
+    handF: [[0, 0, 0, 0], [140, 0, -54, -56, 'out'], [200, 0, 24, -48, 'in'], [290, 0, 14, 14], [440, 0, 0, 0]],
     handB: [[0, 0, 0, 0], [140, 0, 4, -14], [200, 0, 4, -4], [440, 0, 0, 0]],
     legF:  [[0, 0], [200, 12], [440, 0]],
     legB:  [[0, 0], [200, -12], [440, 0]] },
@@ -560,7 +558,7 @@ function scSwing(sc, t0) {
       s.play('throw', n);
       sc.at(n, 200, function (n2) {
         sc.fx.push({ type: 'proj', img: 'rock', px: 18, py: 15, t0: n2, dur: 230, scale: sc.rockScale, ang: 0, spin: 9, arc: 10 * m,
-          x0: s.x + f[0] * 8 * m, y0: s.y - sc.arrowY, x1: s.x + f[0] * (f[1] ? 0 : 110) + 0, y1: s.y - sc.arrowY + f[1] * 60 });
+          x0: s.x + f[0] * sc.rockX, y0: s.y - sc.arrowY, x1: s.x + f[0] * (f[1] ? 0 : 110) + 0, y1: s.y - sc.arrowY + f[1] * 60 });
       });
     });
   });
@@ -645,7 +643,7 @@ function buildFigs() {
 
 function buildStrip(cv) {
   var sc = new Scene(cv, 360, 216);
-  sc.fwd = [0, -1]; sc.mv = 1; sc.arrowScale = 0.3; sc.arrowY = 18; sc.rockScale = 0.22;
+  sc.fwd = [0, -1]; sc.mv = 1; sc.arrowScale = 0.3; sc.arrowY = 18; sc.rockScale = 0.22; sc.rockX = 11;
   sc.chargeVec = -270; sc.chargeRot = -35; sc.trailV = [0, 7]; sc.chargeMs = 650;
   sc.bg = function (ctx, k) {
     ctx.fillStyle = 'rgba(59,47,34,0.06)';
@@ -683,7 +681,7 @@ function buildStrip(cv) {
 
 function buildBig(cv) {
   var sc = new Scene(cv, 360, 1260);
-  sc.fwd = [1, 0]; sc.mv = 1.4; sc.arrowScale = 0.9; sc.arrowY = 88; sc.rockScale = 0.6;
+  sc.fwd = [1, 0]; sc.mv = 1.4; sc.arrowScale = 0.9; sc.arrowY = 88; sc.rockScale = 0.6; sc.rockX = 44;
   sc.chargeVec = 0; sc.chargeRot = 0; sc.trailV = [-14, 0]; sc.chargeMs = 650;
   sc.bg = function (ctx, k) {
     ctx.fillStyle = 'rgba(59,47,34,0.06)';

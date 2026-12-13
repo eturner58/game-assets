@@ -11,6 +11,8 @@ LF.newRun = function (seed) {
     crossguard: d.crossguard, shieldWall: d.shieldWall, pike: d.pike, stampede: d.stampede,
     volley: d.volley, phalanx: d.phalanx, horde: d.horde, startRelic: null, gateBonus: d.gateBonus, bruteDelay: d.bruteDelay,
     firstHalf: d.firstHalf, turnsCut: d.turnsCut, growthBonus: d.growthBonus,
+    rubble: d.rubble, bulwark: d.bulwark, lancers: d.lancers, quiver: d.quiver, warband: d.warband,
+    mason: d.mason, banner: d.banner, legend: d.legend, battlements: d.battlements,
     taken: [], relics: [], camps: [], over: false, won: false
   };
 };
@@ -48,7 +50,21 @@ LF.battleConfig = function (run) {
   cfg.spearPower = run.spearPower;
   cfg.crossguard = run.crossguard;
   cfg.shieldWall = run.shieldWall;
-  cfg.squareKinds = run.shieldWall ? ['shield'] : null;
+  cfg.squareKinds = (run.shieldWall ? ['shield'] : []).concat(run.mason ? ['rubble'] : []);
+  if (cfg.squareKinds.length === 0) cfg.squareKinds = null;
+  cfg.palisade = run.rubble === 'palisade';
+  cfg.traps = run.rubble === 'traps';
+  cfg.mason = run.mason;
+  cfg.battlements = run.battlements;
+  cfg.shatter = true;
+  cfg.mastery = LF.masteryOf(run);
+  cfg.bulwark = run.bulwark;
+  cfg.lancers = run.lancers;
+  cfg.quiver = run.quiver;
+  cfg.warband = run.warband;
+  cfg.banner = run.banner;
+  cfg.legend = run.legend;
+  cfg.trample = LF.POWER.trample;
   cfg.pike = run.pike;
   cfg.stampede = run.stampede;
   cfg.volley = run.volley;
@@ -88,18 +104,90 @@ LF.relicFits = function (run, relic) {
   return (relic.needs || []).every(function (k) { return run.weights[k] > 0; });
 };
 
+LF.namedKinds = function (run) {
+  var out = [];
+  run.relics.forEach(function (id) {
+    var relic = LF.RELICS.filter(function (x) { return x.id === id; })[0];
+    LF.relicKinds(relic).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+  });
+  return out;
+};
+
+LF.missingNamed = function (run) {
+  return LF.namedKinds(run).filter(function (k) { return !(run.weights[k] > 0); });
+};
+
+LF.relicNamesHeld = function (run, relic) {
+  var kinds = LF.relicKinds(relic);
+  return kinds.length > 0 && kinds.every(function (k) { return run.weights[k] > 0; });
+};
+
+LF.relicNamesLacking = function (run, relic) {
+  return LF.relicKinds(relic).some(function (k) { return !(run.weights[k] > 0); });
+};
+
+function takeRandom(list, rng) {
+  return list.splice(Math.floor(rng() * list.length), 1)[0];
+}
+
+var START_KIT = ['person', 'sword', 'bow', 'rubble'];
+
+LF.relicWeight = function (run, relic) {
+  var w = 1;
+  LF.relicKinds(relic).forEach(function (k) {
+    if (run.weights[k] > 0 && START_KIT.indexOf(k) < 0) w += 5;
+  });
+  Object.keys(LF.FAMILIES).forEach(function (f) {
+    if (LF.FAMILIES[f].indexOf(relic.id) < 0) return;
+    w += LF.FAMILY_LEAN * LF.FAMILIES[f].filter(function (id) { return run.relics.indexOf(id) >= 0; }).length;
+  });
+  return w;
+};
+
+function takeWeighted(list, run, rng) {
+  var total = 0, x, i;
+  list.forEach(function (rl) { total += LF.relicWeight(run, rl); });
+  x = rng() * total;
+  for (i = 0; i < list.length; i++) {
+    x -= LF.relicWeight(run, list[i]);
+    if (x < 0) break;
+  }
+  return list.splice(Math.min(i, list.length - 1), 1)[0];
+}
+
 LF.relicChoices = function (run, rng, count) {
-  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0 && LF.relicFits(run, r); });
-  var out = [], i, want = count || 2;
+  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0; });
+  var out = [], held, i, want = count || 3;
+  held = pool.filter(function (r) { return LF.relicNamesHeld(run, r); });
+  while (held.length > 0 && out.length < want - 1) {
+    i = takeWeighted(held, run, rng);
+    out.push(i);
+    pool.splice(pool.indexOf(i), 1);
+  }
   while (out.length < want && pool.length > 0) {
-    i = Math.floor(rng() * pool.length);
-    out.push(pool.splice(i, 1)[0]);
+    i = takeWeighted(pool, run, rng);
+    out.push(i);
   }
   return out;
 };
 
 LF.startRelicChoices = function (run, rng) {
-  return LF.relicChoices(run, rng, 3);
+  var pool = LF.RELICS.filter(function (r) { return run.relics.indexOf(r.id) < 0; });
+  var held = pool.filter(function (r) { return LF.relicNamesHeld(run, r); });
+  var lacking = pool.filter(function (r) { return LF.relicNamesLacking(run, r); });
+  var out = [], x;
+  while (out.length < 2 && held.length > 0) {
+    x = takeWeighted(held, run, rng);
+    out.push(x);
+    pool.splice(pool.indexOf(x), 1);
+  }
+  if (lacking.length > 0) {
+    x = takeRandom(lacking, rng);
+    out.push(x);
+    pool.splice(pool.indexOf(x), 1);
+  }
+  while (out.length < 3 && pool.length > 0) out.push(takeRandom(pool, rng));
+  return out;
 };
 
 LF.applyStartRelic = function (run, id) {
@@ -119,19 +207,26 @@ LF.cardsConflict = function (card, offer) {
 
 LF.cardChoices = function (run, rng) {
   var pool = LF.CARDS.filter(function (c) { return c.can(run); });
-  var special = pool.filter(function (c) { return c.kind === 'fork' || c.kind === 'new'; });
-  var out = [], i, k, tmp, rest;
-  if (special.length > 0) {
-    i = Math.floor(rng() * special.length);
-    out.push(special[i]);
-    pool.splice(pool.indexOf(special[i]), 1);
+  var named = LF.namedKinds(run), missing = LF.missingNamed(run);
+  var out = [], i, k, tmp, lack, lean, rest;
+  function weighted(list, liked) {
+    var bag = [];
+    list.forEach(function (c) { for (k = 0; k < (liked(c) ? 6 : 1); k++) bag.push(c); });
+    return bag[Math.floor(rng() * bag.length)];
   }
+  function add(c) {
+    out.push(c);
+    pool.splice(pool.indexOf(c), 1);
+  }
+  lack = pool.filter(function (c) { return c.kind === 'new' && missing.indexOf(c.tile) >= 0; });
+  if (lack.length === 0) lack = pool.filter(function (c) { return c.kind === 'new' || c.kind === 'fork'; });
+  if (lack.length > 0) add(weighted(lack, function (c) { return named.indexOf(c.tile) >= 0; }));
+  lean = pool.filter(function (c) { return (c.kind === 'more' || c.kind === 'fork') && !LF.cardsConflict(c, out); });
+  if (lean.length > 0) add(weighted(lean, function (c) { return named.indexOf(c.tile) >= 0; }));
   while (out.length < 3) {
     rest = pool.filter(function (c) { return !LF.cardsConflict(c, out); });
     if (rest.length === 0) break;
-    i = Math.floor(rng() * rest.length);
-    out.push(rest[i]);
-    pool.splice(pool.indexOf(rest[i]), 1);
+    add(weighted(rest, function (c) { return c.kind === 'new' && missing.indexOf(c.tile) >= 0; }));
   }
   for (k = out.length - 1; k > 0; k--) {
     i = Math.floor(rng() * (k + 1));
@@ -146,7 +241,7 @@ LF.rewardChoices = function (run, rng) {
   var cur = LF.currentStop(run);
   var out;
   if (cur !== null && cur.type === 'elite') {
-    out = LF.relicChoices(run, rng, 2);
+    out = LF.relicChoices(run, rng, 3);
     if (out.length > 0) return out;
   }
   return LF.cardChoices(run, rng);

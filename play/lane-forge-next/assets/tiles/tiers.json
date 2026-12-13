@@ -1,0 +1,71 @@
+{
+ "note": "t1 and t2: quiet majority tiles (flat, one hue per kind). t3: \"better\" (richer, thin gold edge, no sparkle). t3x: \"prize\" (gold, sparkle, glow). hero t3x is the one over-the-top tile (hero-t3.png is the same art); hero t2 is the existing full-colour tile. A form with no file at a tier uses the highest defined tier below it, else its lowest. The starburst is a separate fx piece. \"bright\" maps to the original tiles.",
+ "tiers": {
+  "stick": {
+   "t1": "stick-t1.png"
+  },
+  "club": {
+   "t2": "club-t2.png"
+  },
+  "sword": {
+   "t3": "sword-t3.png",
+   "t3x": "sword-t3x.png"
+  },
+  "rock": {
+   "t1": "rock-t1.png"
+  },
+  "sling": {
+   "t2": "sling-t2.png"
+  },
+  "bow": {
+   "t3": "bow-t3.png",
+   "t3x": "bow-t3x.png"
+  },
+  "soldier": {
+   "t1": "soldier-t1.png",
+   "t3": "soldier-t3.png",
+   "t3x": "soldier-t3x.png"
+  },
+  "shield": {
+   "t2": "shield-t2.png",
+   "t3": "shield-t3.png",
+   "t3x": "shield-t3x.png"
+  },
+  "spear": {
+   "t2": "spear-t2.png",
+   "t3": "spear-t3.png",
+   "t3x": "spear-t3x.png"
+  },
+  "horse": {
+   "t2": "horse-t2.png",
+   "t3": "horse-t3.png",
+   "t3x": "horse-t3x.png"
+  },
+  "hero": {
+   "t2": "hero.png",
+   "t3x": "hero-t3x.png"
+  },
+  "rubble": {
+   "t1": "rubble-t1.png"
+  },
+  "palisade": {
+   "t2": "palisade-t2.png"
+  },
+  "trap": {
+   "t2": "trap-t2.png"
+  }
+ },
+ "bright": {
+  "bow": "bow.png",
+  "club": "club.png",
+  "hero": "hero.png",
+  "horse": "horse.png",
+  "rock": "rock.png",
+  "shield": "shield.png",
+  "sling": "sling.png",
+  "soldier": "soldier.png",
+  "spear": "spear.png",
+  "stick": "stick.png",
+  "sword": "sword.png"
+ }
+}

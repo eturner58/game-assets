@@ -12,6 +12,7 @@ LF.botCloneState = function (state, rngSeed) {
   c.lanes = JSON.parse(JSON.stringify(state.lanes));
   c.entrance = JSON.parse(JSON.stringify(state.entrance));
   c.telegraphs = JSON.parse(JSON.stringify(state.telegraphs));
+  c.base = JSON.parse(JSON.stringify(state.base));
   c.rng = LF.makeRng(rngSeed);
   return c;
 };
@@ -27,14 +28,26 @@ LF.botEnemyDanger = function (state) {
   return total;
 };
 
+LF.botWall = function (state) {
+  var total = 0, c;
+  for (c = 0; c < LF.COLS; c++) total += state.base[c].wall + (state.base[c].trap ? 3 : 0);
+  return total;
+};
+
+LF.botArms = function (u) {
+  return (u.H || 0) * 0.6 + (u.L || 0) * 0.5 + u.S * 0.3 + u.B * 0.3 + (u.G || 0) * 0.2;
+};
+
 LF.botSquadStrength = function (state) {
-  var total = 0, c, r, u;
+  var total = 0, c, r, u, ent;
   for (c = 0; c < LF.COLS; c++) {
     for (r = 0; r < LF.LANE_LEN; r++) {
       u = state.lanes[c][r];
-      if (u && u.side === 'player') total += u.n;
+      if (u && u.side === 'player') total += u.n + LF.botArms(u);
     }
-    if (state.entrance[c].body) total += state.entrance[c].body.n;
+    ent = state.entrance[c];
+    if (ent.body) total += ent.body.n + LF.botArms(ent.body);
+    total += LF.botArms({ H: ent.H, L: ent.L, S: ent.S, B: ent.B });
   }
   return total;
 };
@@ -48,6 +61,7 @@ LF.botScore = function (before, after) {
   if (before.gateHp !== null) s += before.gateHp - after.gateHp;
   s += 12 * (after.lives - before.lives);
   s += 0.3 * (LF.botSquadStrength(after) - LF.botSquadStrength(before));
+  s += 0.25 * (LF.botWall(after) - LF.botWall(before));
   if (after.over) s += after.won ? 60 : -60;
   return s;
 };

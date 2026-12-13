@@ -1,4 +1,5 @@
 (function () {
+  var A = LF.art;
   var panel = document.getElementById('panel');
   var panelCard = panel.querySelector('.card');
   var params = new URLSearchParams(location.search);
@@ -22,9 +23,9 @@
   window.G = G;
   LF.ui.startBattleView(G);
 
-  var STOP_WORD = { gate: 'Gate', survive: 'Hold', elite: 'Elite', camp: 'Camp', boss: 'Boss' };
-  var ROW_H = 56, STOP_H = 42;
+  var ROW_H = 84, STOP_H = 52, MAP_PAD = 104, MAP_W = 340;
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var PLAIN = 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Ccircle cx=%275%27 cy=%275%27 r=%274%27 fill=%27%23b9a98a%27/%3E%3C/svg%3E';
 
   function panelShowing() { return panel.classList.contains('show'); }
 
@@ -35,63 +36,261 @@
     return node;
   }
 
-  function button(id, label, onTap) {
-    var b = el('button', 'btn', label);
+  /* an image that shows a plain disc instead of erroring when its file is missing */
+  function img(name, cls) {
+    var im = el('img', cls || '');
+    im.alt = '';
+    im.onerror = function () {
+      var alt = /-t\d$/.test(name) ? A.brightOf(name) : null;
+      im.onerror = function () { im.onerror = null; im.src = PLAIN; };
+      if (alt) im.src = A.src(alt); else im.src = PLAIN;
+    };
+    im.src = A.src(name);
+    return im;
+  }
+  function icon(name, cls) { return img('icons/' + name, cls); }
+  function tileIcon(kind, cls) { return img(A.tileArt(kind, RUN), cls); }
+
+  function button(id, label, onTap, cls) {
+    var b = el('button', 'btn' + (cls ? ' ' + cls : ''), label);
     b.id = id;
     b.type = 'button';
     b.addEventListener('click', onTap);
     return b;
   }
 
-  function showCard(title, lines, controls, cardClass) {
+  function goButton(id, onTap) {
+    var b = button(id, '', onTap);
+    b.setAttribute('aria-label', 'Continue');
+    b.appendChild(el('span', 'go'));
+    return b;
+  }
+
+  function showCard(nodes, cardClass, panelClass) {
     while (panelCard.firstChild) panelCard.removeChild(panelCard.firstChild);
     panelCard.className = cardClass ? 'card ' + cardClass : 'card';
-    panelCard.appendChild(el('h2', '', title));
-    lines.forEach(function (t) { panelCard.appendChild(el('p', '', t)); });
-    controls.forEach(function (node) { panelCard.appendChild(node); });
-    panel.classList.add('show');
+    panel.className = 'show' + (panelClass ? ' ' + panelClass : '');
+    panel.style.backgroundImage = panelClass === 'title' ? 'url(' + A.src('title') + ')' : '';
+    nodes.forEach(function (node) { panelCard.appendChild(node); });
+    panelCard.scrollTop = 0;
   }
 
   function beginBattle() { panel.classList.remove('show'); }
 
-  function stopLabel(stop) {
-    if (stop.type === 'gate') return 'Gate battle';
-    if (stop.type === 'survive') return 'Hold the line';
-    if (stop.type === 'elite') return 'Elite ' + (stop.battle === 'gate' ? 'gate battle' : 'hold the line');
-    if (stop.type === 'camp') return 'Camp';
-    return 'Boss';
+  function head(name) {
+    var h = el('div', 'head');
+    h.appendChild(icon(name));
+    return h;
   }
 
-  var PICK_KIND = { fork: 'Fork', new: 'New tile', more: 'More', trim: 'Trim', relic: 'Relic' };
+  function stat(iconName, text) {
+    var s = el('span', 'stat');
+    s.appendChild(icon(iconName));
+    s.appendChild(el('span', '', text));
+    return s;
+  }
+
+  function heartsRow(lives, cap) {
+    var row = el('div', 'chips'), i, h;
+    for (i = 0; i < cap; i++) {
+      h = icon('heart');
+      if (i >= lives) h.style.opacity = '0.25';
+      row.appendChild(h);
+    }
+    return row;
+  }
+
+  /* ---------- mastery: a family switches on when two of its relics are held and the board matches its core ---------- */
+  function masterySet() {
+    var m = LF.masteryOf(RUN), out = {};
+    Object.keys(LF.FAMILIES).forEach(function (f) { out[f] = !!m[f]; });
+    return out;
+  }
+
+  function showMasteryBanner(family) {
+    var info = LF.MASTERY[family], b, old = document.getElementById('mastery-banner');
+    if (!info) return;
+    if (old) old.remove();
+    b = el('div', 'mastery-banner');
+    b.id = 'mastery-banner';
+    b.appendChild(img(A.MASTERY_ICON[family] || 'icons/relic-medal'));
+    b.appendChild(el('b', '', 'Mastery: ' + info.title));
+    b.appendChild(el('span', '', info.text));
+    document.body.appendChild(b);
+    setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 3200);
+  }
+  LF.ui.masteryBanner = showMasteryBanner;
+
+  /* ---------- a tile kind changes form: the old tile flips, a starburst opens, the new tile lands in confetti (about 1.2 s at Full speed) ---------- */
+  var REVEAL_BITS = ['confetti-chip-blue', 'confetti-chip-green', 'confetti-curl-pink', 'confetti-dot-gold', 'confetti-star-gold', 'confetti-streamer', 'spark-star'];
+
+  function artSnapshot() {
+    var out = {};
+    LF.heldKinds(RUN).forEach(function (k) { out[k] = A.tileArt(k, RUN); });
+    return out;
+  }
+
+  function artChange(before) {
+    var kinds = Object.keys(before), i;
+    for (i = 0; i < kinds.length; i++) if (A.tileArt(kinds[i], RUN) !== before[kinds[i]]) return { from: before[kinds[i]], to: A.tileArt(kinds[i], RUN) };
+    return null;
+  }
+
+  function showReveal(from, to, done) {
+    var k = 1 / Math.max(0.25, LF.choreo.T.laneSpeed), stage = el('div', 'reveal'), oldT = img(from, 'rt old'), newT = img(to, 'rt new'), burst = img('fx/starburst', 'burst'), i, bit, a, finished = false;
+    function anim(node, name, dur, delay) {
+      node.style.animationName = name;
+      node.style.animationDuration = (dur * k).toFixed(3) + 's';
+      node.style.animationDelay = (delay * k).toFixed(3) + 's';
+    }
+    anim(burst, 'rv-burst', 0.9, 0.25);
+    anim(oldT, 'rv-flip', 0.3, 0);
+    anim(newT, 'rv-land', 0.5, 0.3);
+    stage.appendChild(burst);
+    stage.appendChild(oldT);
+    stage.appendChild(newT);
+    for (i = 0; i < 18; i++) {
+      bit = img('fx/' + REVEAL_BITS[i % REVEAL_BITS.length], 'bit');
+      a = i / 18 * Math.PI * 2 + (i % 3) * 0.2;
+      bit.style.setProperty('--dx', Math.round(Math.cos(a) * (80 + (i % 4) * 14)) + 'px');
+      bit.style.setProperty('--dy', Math.round(Math.sin(a) * (70 + (i % 3) * 14) + 40) + 'px');
+      bit.style.setProperty('--r', (i * 47 % 360) + 'deg');
+      anim(bit, 'rv-bit', 0.8, 0.42);
+      stage.appendChild(bit);
+    }
+    function finish() {
+      if (finished) return;
+      finished = true;
+      done();
+    }
+    stage.addEventListener('click', finish);
+    showCard([stage], 'bare reveal-card');
+    setTimeout(finish, 1200 * k + 250);
+  }
+  LF.ui.tileReveal = function (from, to, done) { showReveal(from, to, done || function () {}); };
+
+  function afterPick(before, art0) {
+    var change = artChange(art0);
+    if (change) showReveal(change.from, change.to, function () { showMap(); announceNew(before); });
+    else { showMap(); announceNew(before); }
+  }
+
+  function announceNew(before) {
+    var now = masterySet(), fresh = Object.keys(now).filter(function (f) { return now[f] && !before[f]; });
+    if (fresh.length) showMasteryBanner(fresh[0]);
+  }
+
+  /* ---------- upgrade cards: icon first, a corner symbol, at most two words, one line behind "?" or a long press ---------- */
+  function twoWords(text) { return String(text).split(' ').slice(0, 2).join(' '); }
+
+  function cardView(card) {
+    var v = { kind: card.relic ? 'relic' : card.kind, text: card.text };
+    if (card.relic) {
+      v.iconName = A.relicArt(card.id);
+      v.word = A.RELIC_WORD[card.id] || twoWords(card.title);
+      v.shape = A.RELIC_SHAPE[card.id] || null;
+    } else {
+      v.iconName = A.cardArt(card, RUN);
+      v.sym = A.CARD_SYMBOL[card.kind] || null;
+      v.word = A.CARD_WORD[card.id] || twoWords(card.title);
+    }
+    return v;
+  }
+
+  function shapeNode(shape) {
+    var g = el('div', 'shape'), maxW = 0;
+    shape.rows.forEach(function (r) { maxW = Math.max(maxW, r.length); });
+    g.style.gridTemplateColumns = 'repeat(' + maxW + ', 13px)';
+    shape.rows.forEach(function (r) {
+      var i;
+      for (i = 0; i < maxW; i++) g.appendChild(r.charAt(i) === 'x' ? tileIcon(shape.kind) : el('span', 'gap'));
+    });
+    return g;
+  }
 
   function pickCard(card, id, onTap) {
-    var b = el('button', 'btn pick ' + (card.relic ? 'relic' : card.kind), '');
+    var v = cardView(card), b = el('button', 'icard ' + v.kind), held = false, timer = null, why, tip;
     b.id = id;
     b.type = 'button';
-    b.appendChild(el('span', 'pick-kind', PICK_KIND[card.relic ? 'relic' : card.kind]));
-    b.appendChild(el('strong', '', card.title));
-    b.appendChild(el('span', 'reward-text', card.text));
-    b.addEventListener('click', onTap);
+    b.appendChild(img(v.iconName, 'big'));
+    if (v.sym) b.appendChild(icon(v.sym, 'sym'));
+    b.appendChild(el('span', 'word', v.word));
+    if (v.shape) b.appendChild(shapeNode(v.shape));
+    why = el('span', 'why', '?');
+    why.setAttribute('role', 'button');
+    tip = el('div', 'tip', v.text);
+    b.appendChild(why);
+    b.appendChild(tip);
+    function hideTip() { b.classList.remove('tipping'); }
+    b.addEventListener('pointerdown', function (e) {
+      if (e.target === why) return;
+      held = false;
+      timer = setTimeout(function () { held = true; b.classList.add('tipping'); }, 420);
+    });
+    function release() {
+      clearTimeout(timer);
+      if (held) hideTip();
+    }
+    b.addEventListener('pointerup', release);
+    b.addEventListener('pointerleave', release);
+    b.addEventListener('pointercancel', release);
+    why.addEventListener('click', function (e) {
+      e.stopPropagation();
+      b.classList.toggle('tipping');
+      if (b.classList.contains('tipping')) setTimeout(hideTip, 3500);
+    });
+    b.addEventListener('click', function () {
+      if (held) { held = false; return; }
+      if (b.classList.contains('tipping')) { hideTip(); return; }
+      onTap();
+    });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     return b;
   }
 
+  /* fork cards of one weapon line sit together as a pair under a signpost */
+  function offerRow(choices, idOf, onPick) {
+    var row = el('div', 'icards'), done = {};
+    choices.forEach(function (card, i) {
+      var mate, pair;
+      if (done[i]) return;
+      if (card.kind === 'fork' && !card.relic) {
+        mate = -1;
+        choices.forEach(function (o, j) { if (j > i && !done[j] && o.kind === 'fork' && o.tile === card.tile) mate = j; });
+        if (mate >= 0) {
+          done[mate] = true;
+          pair = el('div', 'pair');
+          pair.appendChild(icon('card-fork', 'sign'));
+          pair.appendChild(pickCard(card, idOf(i), function () { onPick(card); }));
+          pair.appendChild(pickCard(choices[mate], idOf(mate), function () { onPick(choices[mate]); }));
+          row.appendChild(pair);
+          return;
+        }
+      }
+      row.appendChild(pickCard(card, idOf(i), function () { onPick(card); }));
+    });
+    return row;
+  }
+
+  /* ---------- title and start ---------- */
   function showTitle() {
-    var boss = LF.bossOf(RUN.map.steps[LF.MAP.steps - 1][0].boss);
-    var line = auto ? 'Twelve steps to ' + boss.name + '. Bot (' + auto + ') plays the battles.' : 'Twelve steps. Choose your path to ' + boss.name + '.';
-    showCard('Lane Forge', [line], [button('start-run', 'Start run', showStartRelic)]);
+    var name = el('h1', 'name');
+    name.appendChild(document.createTextNode('Lane'));
+    name.appendChild(el('br'));
+    name.appendChild(document.createTextNode('Forge'));
+    showCard([name, button('start-run', 'Start', showStartRelic, 'start')], 'bare', 'title');
   }
 
   function showStartRelic() {
     var choices = LF.startRelicChoices(RUN, LF.makeRng(RUN.seed * 57 + 3));
-    var controls = choices.map(function (relic, i) {
-      return pickCard(relic, 'start-relic-' + i, function () {
-        LF.applyStartRelic(RUN, relic.id);
-        showMap();
-      });
-    });
-    showCard('Starting relic', ['Choose one'], controls);
+    showCard([head('hero-helmet'), offerRow(choices, function (i) { return 'start-relic-' + i; }, function (relic) {
+      var before = masterySet(), art0 = artSnapshot();
+      LF.applyStartRelic(RUN, relic.id);
+      afterPick(before, art0);
+    })]);
   }
 
+  /* ---------- the map ---------- */
   function svgEl(tag, attrs) {
     var node = document.createElementNS(SVG_NS, tag);
     Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
@@ -103,63 +302,170 @@
     return 100 * (stop.index + 0.5) / n;
   }
 
-  function stopTop(stop) { return (LF.MAP.steps - stop.step) * ROW_H; }
+  function stopTop(stop) { return MAP_PAD + (LF.MAP.steps - stop.step) * ROW_H; }
+
+  function stopIcon(stop) {
+    if (stop.type === 'boss') return (A.BOSS[LF.bossOf(stop.boss).id] || { icon: 'stop-boss' }).icon;
+    return A.STOP_ICON[stop.type] || 'stop-battle';
+  }
+
+  function chipsRow(cls, nodes) {
+    var row = el('div', 'chips ' + cls);
+    nodes.forEach(function (n) { row.appendChild(n); });
+    return row;
+  }
+
+  /* how many steps ahead each stop is, counting from the stops that can be chosen now; unreachable stops have no entry */
+  function mapDistances() {
+    var dist = {}, queue = LF.nextStops(RUN).slice(), cur;
+    queue.forEach(function (st) { dist[st.id] = 1; });
+    while (queue.length) {
+      cur = queue.shift();
+      cur.next.forEach(function (id) {
+        if (dist[id] === undefined) { dist[id] = dist[cur.id] + 1; queue.push(RUN.map.byId[id]); }
+      });
+    }
+    return dist;
+  }
+
+  /* paper clouds over the far part of the map; seeded by the stop ids so they do not shuffle between visits */
+  function fogClouds(fromStep, height) {
+    var g = svgEl('g', {}), top = stopTop({ step: LF.MAP.steps - 1 }) - 18, bottom = stopTop({ step: fromStep }) + STOP_H + 6, y, n = 0, x, r;
+    for (y = bottom; y > top; y -= 38) {
+      n++;
+      [0, 1].forEach(function (k) {
+        x = ((n * 97 + k * 151) % 300) + 20 + (n % 2) * 14;
+        r = 24 + ((n * 13 + k * 7) % 14);
+        [[0, 0, r], [-r * 0.7, 6, r * 0.7], [r * 0.75, 7, r * 0.65]].forEach(function (c) {
+          g.appendChild(svgEl('circle', { cx: x + c[0], cy: y + c[1], r: c[2], fill: '#f3ead2', 'fill-opacity': '0.5', stroke: '#3b2f22', 'stroke-opacity': '0.3', 'stroke-width': '2' }));
+        });
+      });
+    }
+    return g;
+  }
+
+  function mapBanner() {
+    var boss = LF.MAP && RUN.map.steps[LF.MAP.steps - 1][0], info = LF.bossOf(boss.boss), b = el('div', 'banner');
+    b.style.top = '6px';
+    b.appendChild(icon((A.BOSS[info.id] || { icon: 'stop-boss' }).icon, 'bossimg'));
+    b.appendChild(el('b', '', info.name));
+    return b;
+  }
+
+  function glideMap(view, target, factor) {
+    var cancelled = false, t0 = 0, from = 0, dur = 1200 / factor;
+    function stop() { cancelled = true; }
+    function frameStep(now) {
+      var u;
+      if (cancelled || !view.isConnected) return;
+      u = Math.min(1, (now - t0) / dur);
+      view.scrollTop = from + (target - from) * (u * u * (3 - 2 * u));
+      if (u < 1) requestAnimationFrame(frameStep);
+    }
+    view.scrollTop = 0;
+    view.addEventListener('pointerdown', function () { stop(); view.scrollTop = target; }, { once: true });
+    setTimeout(function () {
+      if (cancelled || !view.isConnected) return;
+      t0 = performance.now();
+      from = view.scrollTop;
+      requestAnimationFrame(frameStep);
+    }, 800 / factor);
+  }
 
   function showMap() {
-    var M = LF.MAP, reach = {}, trail = {}, height = M.steps * ROW_H - (ROW_H - STOP_H);
+    var M = LF.MAP, reach = {}, trail = {}, height = MAP_PAD + M.steps * ROW_H - (ROW_H - STOP_H) + 70, openNode = null, dist = mapDistances();
+    var cur = LF.currentStop(RUN), curStep = cur ? cur.step : 0, openTops = [], fogFrom = curStep + 3, view, bossStep = M.steps;
     LF.nextStops(RUN).forEach(function (s) { reach[s.id] = true; });
     RUN.trail.forEach(function (id) { trail[id] = true; });
+    function look(stop) {
+      if (trail[stop.id] || RUN.pos === stop.id || stop.type === 'boss') return 'clear';
+      if (dist[stop.id] === undefined) return 'dead';
+      return dist[stop.id] <= 2 ? 'clear' : 'far';
+    }
     var box = el('div', 'map');
     box.style.height = height + 'px';
-    var svg = svgEl('svg', { viewBox: '0 0 100 ' + height, preserveAspectRatio: 'none', width: '100%', height: String(height) });
+    box.style.backgroundImage = 'url(' + A.src('bg-map') + ')';
+    var svg = svgEl('svg', { viewBox: '0 0 ' + MAP_W + ' ' + height, preserveAspectRatio: 'none', width: '100%', height: String(height) });
     svg.setAttribute('class', 'map-lines');
     RUN.map.steps.forEach(function (row) {
       row.forEach(function (stop) {
         stop.next.forEach(function (id) {
-          var to = RUN.map.byId[id];
-          var used = trail[stop.id] && trail[id];
-          var open = RUN.pos === stop.id;
-          var line = svgEl('line', {
-            x1: stopCentre(stop), y1: stopTop(stop), x2: stopCentre(to), y2: stopTop(to) + STOP_H,
-            stroke: used ? '#3b2f22' : (open ? '#7a5a2e' : '#b9a98a'), 'stroke-width': used || open ? 3 : 1.5,
-            'vector-effect': 'non-scaling-stroke'
-          });
-          svg.appendChild(line);
+          var to = RUN.map.byId[id], used = trail[stop.id] && trail[id], open = RUN.pos === stop.id, lk = look(to), op = 0.7, w = 2;
+          if (used || open) w = 4;
+          else if (lk === 'dead' || look(stop) === 'dead') op = 0.12;
+          else if (lk === 'far' || look(stop) === 'far') op = 0.3;
+          svg.appendChild(svgEl('line', {
+            x1: stopCentre(stop) * MAP_W / 100, y1: stopTop(stop) + STOP_H / 2, x2: stopCentre(to) * MAP_W / 100, y2: stopTop(to) + STOP_H / 2,
+            stroke: used ? '#3b2f22' : (open ? '#f2b705' : 'rgba(255,247,220,' + op + ')'), 'stroke-width': w,
+            'stroke-dasharray': used || open ? '' : '5 4', 'vector-effect': 'non-scaling-stroke'
+          }));
         });
       });
     });
     box.appendChild(svg);
+    box.appendChild(mapBanner());
     RUN.map.steps.forEach(function (row) {
       row.forEach(function (stop) {
-        var cls = 'stop ' + stop.type;
+        var cls = 'stop ' + stop.type + ' ' + look(stop);
         if (RUN.pos === stop.id) cls += ' here';
         else if (trail[stop.id]) cls += ' done';
         else if (reach[stop.id]) cls += ' open';
-        var b = el('button', cls, STOP_WORD[stop.type]);
+        var b = el('button', cls);
         b.id = 'stop-' + stop.id;
         b.type = 'button';
+        b.appendChild(icon(stopIcon(stop)));
         b.style.top = stopTop(stop) + 'px';
-        b.style.height = STOP_H + 'px';
         b.style.left = stopCentre(stop) + '%';
-        b.style.width = row.length === 3 ? '29%' : '38%';
         if (reach[stop.id]) {
           b.addEventListener('click', function () { pickStop(stop.id); });
+          if (!openNode) openNode = b;
+          openTops.push(stopTop(stop));
         } else {
           b.disabled = true;
         }
         box.appendChild(b);
       });
     });
-    var head = el('p', 'map-head', (RUN.step === 0 ? 'Pick your first stop' : 'Step ' + RUN.step + ' of ' + M.steps + ' done') + ' · Lives ' + RUN.lives);
-    var held = RUN.relics.map(function (id) {
-      return LF.RELICS.filter(function (r) { return r.id === id; })[0].title;
+    if (fogFrom < bossStep) {
+      var fog = svgEl('svg', { viewBox: '0 0 ' + MAP_W + ' ' + height, preserveAspectRatio: 'none', width: '100%', height: String(height) });
+      fog.setAttribute('class', 'map-fog');
+      fog.appendChild(fogClouds(fogFrom, height));
+      box.appendChild(fog);
+    }
+    var start = el('div', 'start' + (RUN.pos ? '' : ' here'));
+    start.style.top = (MAP_PAD + M.steps * ROW_H - 8) + 'px';
+    start.appendChild(icon('hero-helmet'));
+    box.appendChild(start);
+    var held = RUN.relics.map(function (id) { return img(A.relicArt(id)); });
+    var badges = Object.keys(LF.FAMILIES).filter(function (f) { return LF.masteryOf(RUN)[f]; }).map(function (f) {
+      var b = el('span', 'mbadge');
+      b.title = LF.MASTERY[f].title;
+      b.appendChild(img(A.MASTERY_ICON[f]));
+      return b;
     });
-    var relics = el('p', 'map-relics', 'Relics: ' + (held.length ? held.join(', ') : 'none'));
-    var boss = LF.bossOf(RUN.map.steps[M.steps - 1][0].boss);
-    var bossLine = el('p', 'map-boss', 'Boss: ' + boss.name + ' \u2014 ' + boss.text);
-    var kit = el('p', 'map-kit', 'Tiles: ' + LF.heldKinds(RUN).map(function (k) { return LF.tileLabel(k) + ' ' + RUN.weights[k]; }).join(', ') +
-      ' \u00b7 ' + LF.MELEE[RUN.melee].label + ', ' + LF.RANGED[RUN.ranged].label);
-    showCard('Choose your path', [], [head, bossLine, relics, kit, box], 'map-card');
+    var tiles = LF.heldKinds(RUN).map(function (k) {
+      var chip = el('span', 'chip');
+      chip.appendChild(tileIcon(k));
+      chip.appendChild(el('b', '', String(RUN.weights[k])));
+      return chip;
+    });
+    var bar = el('div', 'mapbar');
+    bar.appendChild(heartsRow(RUN.lives, RUN.maxLives));
+    if (badges.length) bar.appendChild(chipsRow('mastery', badges));
+    if (held.length) bar.appendChild(chipsRow('relics', held));
+    bar.appendChild(chipsRow('tiles', tiles));
+    view = el('div', 'mapview');
+    view.appendChild(box);
+    showCard([bar, view], 'map-card');
+    var maxTop = height - view.clientHeight, focus = openTops.length ? openTops.reduce(function (a, v) { return a + v; }, 0) / openTops.length : height;
+    var target = Math.max(0, Math.min(maxTop, focus + STOP_H / 2 - view.clientHeight * 0.62));
+    if (!RUN.pos && !RUN.mapGlided && !auto) {
+      RUN.mapGlided = true;
+      glideMap(view, Math.max(0, maxTop), LF.choreo.T.laneSpeed);
+    } else {
+      RUN.mapGlided = true;
+      view.scrollTop = target;
+    }
   }
 
   function pickStop(id) {
@@ -169,57 +475,76 @@
   }
 
   function showIntro() {
-    var stop = LF.currentStop(RUN);
+    var stop = LF.currentStop(RUN), stats = el('div', 'stats');
     G = LF.startBattle(RUN);
     window.G = G;
     LF.ui.startBattleView(G);
-    var line = G.config.type === 'gate'
-      ? 'Break the gate at the far end.'
-      : 'Hold the line for ' + G.config.turns + ' turns.';
-    showCard(stopLabel(stop) + ' · step ' + stop.step + ' of ' + LF.MAP.steps, [line],
-      [button('begin-battle', 'Begin', auto ? runAuto : beginBattle)]);
+    if (G.config.type === 'gate') {
+      stats.appendChild(stat('gate', String(G.config.gateHp)));
+      if (G.config.turnLimit) stats.appendChild(stat('relic-hourglass', String(G.config.turnLimit)));
+    } else {
+      stats.appendChild(stat('relic-hourglass', String(G.config.turns)));
+    }
+    showCard([head(stopIcon(stop)), stats, goButton('begin-battle', auto ? runAuto : beginBattle)]);
   }
 
   function runAuto() {
-    var res = LF.botBattle(G, auto);
-    showCard(res.won ? 'Battle won' : 'Battle lost',
-      ['Turns: ' + res.turns, 'Lives lost: ' + res.livesLost],
-      [button('result-continue', 'Continue', onBattleEnd)]);
+    var res = LF.botBattle(G, auto), stats = el('div', 'stats');
+    stats.appendChild(stat('relic-hourglass', String(res.turns)));
+    stats.appendChild(stat('heart', '-' + res.livesLost));
+    showCard([head(res.won ? 'trophy' : 'goblin-skull'), stats, goButton('result-continue', onBattleEnd)]);
   }
 
   function showReward() {
     var choices = LF.rewardChoices(RUN, LF.makeRng(RUN.seed * 31 + RUN.battle + 1));
-    var controls = choices.map(function (choice, i) {
-      return pickCard(choice, 'reward-' + i, function () {
-        LF.applyReward(RUN, choice.id);
-        showMap();
-      });
-    });
-    showCard(choices[0].relic ? 'Relic' : 'Victory', ['Choose one'], controls);
+    showCard([head(choices[0].relic ? 'relic-medal' : 'trophy'), offerRow(choices, function (i) { return 'reward-' + i; }, function (choice) {
+      var before = masterySet(), art0 = artSnapshot();
+      LF.applyReward(RUN, choice.id);
+      afterPick(before, art0);
+    })]);
   }
 
+  /* ---------- camp ---------- */
   function leaveCamp(choice, kind) {
     LF.applyCamp(RUN, choice, kind);
     showMap();
   }
 
+  function campButton(id, iconName, symName, num, onTap) {
+    var b = el('button', 'camp-btn');
+    b.id = id;
+    b.type = 'button';
+    b.appendChild(icon(iconName, 'big'));
+    if (symName) b.appendChild(icon(symName, 'sym'));
+    if (num) b.appendChild(el('span', 'num', num));
+    b.addEventListener('click', onTap);
+    return b;
+  }
+
   function showCamp() {
-    var cap = RUN.maxLives;
-    var drill = button('camp-drill', 'Drill: fewer of one tile kind', showDrill);
+    var pair = el('div', 'camp-pair'), drill;
+    pair.appendChild(campButton('camp-mend', 'heart', 'card-plus', '+' + LF.MAP.campMend, function () { leaveCamp('mend'); }));
+    drill = campButton('camp-drill', 'hero-helmet', 'card-minus', '', showDrill);
     if (LF.drillKinds(RUN).length === 0) drill.disabled = true;
-    showCard('Camp', ['Lives ' + RUN.lives + ' of ' + cap],
-      [button('camp-mend', 'Mend: regain ' + LF.MAP.campMend + ' lives', function () { leaveCamp('mend'); }), drill]);
+    pair.appendChild(drill);
+    showCard([head('campfire'), heartsRow(RUN.lives, RUN.maxLives), pair]);
   }
 
   function showDrill() {
-    var names = { sword: 'swords', bow: 'bows', dragon: 'horses', shield: 'shields', spear: 'spears' };
-    var controls = LF.drillChoices(RUN, LF.makeRng(RUN.seed * 17 + RUN.battle + 1)).map(function (kind) {
-      return button('drill-' + kind, 'Fewer ' + names[kind] + ' (now ' + RUN.weights[kind] + ')', function () { leaveCamp('drill', kind); });
+    var kinds = LF.drillChoices(RUN, LF.makeRng(RUN.seed * 17 + RUN.battle + 1)), row = el('div', 'icards');
+    kinds.forEach(function (kind) {
+      var card = { id: 'drill-' + kind, kind: 'trim', tile: kind, title: '', text: 'One fewer on the board.' };
+      var b = pickCard(card, 'drill-' + kind, function () { leaveCamp('drill', kind); });
+      b.querySelector('.word').textContent = RUN.weights[kind] + ' → ' + (RUN.weights[kind] - 1);
+      row.appendChild(b);
     });
-    controls.push(button('drill-back', 'Back', showCamp));
-    showCard('Drill', ['Choose a tile kind'], controls);
+    var back = button('drill-back', '', showCamp, 'small');
+    back.setAttribute('aria-label', 'Back');
+    back.appendChild(el('span', 'go back'));
+    showCard([head('hero-helmet'), row, back]);
   }
 
+  /* ---------- end of run ---------- */
   function newRun() {
     RUN = LF.newRun(Math.floor(Math.random() * 1e9));
     window.RUN = RUN;
@@ -227,11 +552,15 @@
   }
 
   function showLost() {
-    showCard('Overrun', ['You fell at step ' + RUN.step + ' of ' + LF.MAP.steps + '.'], [button('new-run', 'New run', newRun)]);
+    var stats = el('div', 'stats');
+    stats.appendChild(stat('stop-battle', RUN.step + '/' + LF.MAP.steps));
+    showCard([head('goblin-skull'), stats, button('new-run', 'Again', newRun)]);
   }
 
   function showWon() {
-    showCard('Run complete', ['Lives left: ' + RUN.lives], [button('new-run', 'New run', newRun)]);
+    var stats = el('div', 'stats');
+    stats.appendChild(stat('heart', String(RUN.lives)));
+    showCard([head('trophy'), stats, button('new-run', 'Again', newRun)]);
   }
 
   function onBattleEnd() {
@@ -243,5 +572,5 @@
   LF.ui.onBattleEnd = onBattleEnd;
   LF.ui.panelShowing = panelShowing;
 
-  showTitle();
+  A.load(showTitle);
 })();

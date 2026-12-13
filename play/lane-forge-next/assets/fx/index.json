@@ -1,0 +1,58 @@
+{
+ "starburst": {
+  "file": "starburst.png",
+  "desc": "gold sunray disc"
+ },
+ "ribbon": {
+  "file": "ribbon.png",
+  "desc": "blank red ribbon banner"
+ },
+ "coin-glint": {
+  "file": "coin-glint.png",
+  "desc": "gold coin with sparkle"
+ },
+ "frame-bronze": {
+  "file": "frame-bronze.png",
+  "desc": "card frame, bronze"
+ },
+ "frame-silver": {
+  "file": "frame-silver.png",
+  "desc": "card frame, silver"
+ },
+ "frame-gold": {
+  "file": "frame-gold.png",
+  "desc": "card frame, gold with jewels"
+ },
+ "confetti-streamer": {
+  "file": "confetti-streamer.png",
+  "desc": "red streamer"
+ },
+ "spark-star": {
+  "file": "spark-star.png",
+  "desc": "gold four-point sparkle"
+ },
+ "confetti-chip-blue": {
+  "file": "confetti-chip-blue.png",
+  "desc": "blue confetti chip"
+ },
+ "confetti-dot-gold": {
+  "file": "confetti-dot-gold.png",
+  "desc": "gold confetti dot"
+ },
+ "confetti-chip-green": {
+  "file": "confetti-chip-green.png",
+  "desc": "green confetti chip"
+ },
+ "confetti-star-gold": {
+  "file": "confetti-star-gold.png",
+  "desc": "gold star"
+ },
+ "confetti-curl-pink": {
+  "file": "confetti-curl-pink.png",
+  "desc": "pink ribbon curl"
+ },
+ "spark-burst": {
+  "file": "spark-burst.png",
+  "desc": "white and gold spark burst"
+ }
+}

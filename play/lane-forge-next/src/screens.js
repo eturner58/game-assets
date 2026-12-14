@@ -302,7 +302,140 @@
     name.appendChild(document.createTextNode('Lane'));
     name.appendChild(el('br'));
     name.appendChild(document.createTextNode('Forge'));
-    showCard([name, button('start-run', 'Start', showStartRelic, 'start')], 'bare', 'title');
+    showCard([name, button('start-run', 'Start', showStartRelic, 'start'), button('open-sandbox', 'Sandbox', showSandbox, 'corner')], 'bare', 'title');
+  }
+
+  /* ---------- sandbox: feel one of three key moments from a stored snapshot, with a chosen build ---------- */
+  var SB = null;
+  var MOMENT_INFO = [
+    { id: 'early', name: 'Early', target: 'I’m learning, and it works.' },
+    { id: 'climax', name: 'Climax', target: 'My build is being tested.' },
+    { id: 'end', name: 'End', target: 'Everything I built goes off.' }
+  ];
+  var rawApplyMove = LF.applyMove;
+  LF.applyMove = function (state) {
+    var ev = rawApplyMove.apply(this, arguments), steps = 0;
+    if (SB && SB.live && state === G && ev) {
+      SB.tally.turns += 1;
+      ev.forEach(function (e) {
+        if (e.type === 'combo') SB.tally.combos += 1;
+        else if (e.type === 'clear') steps += 1;
+      });
+      SB.tally.cascade = Math.max(SB.tally.cascade, steps);
+    }
+    return ev;
+  };
+
+  function momentInfo(id) { return MOMENT_INFO.filter(function (m) { return m.id === id; })[0]; }
+
+  function showSandbox() {
+    var list = el('div', 'sb-moments'), back = button('sandbox-title', 'Title', showTitle, 'small');
+    SB = SB || {};
+    SB.live = false;
+    MOMENT_INFO.forEach(function (m) {
+      var b = el('button', 'sb-moment ' + m.id);
+      b.id = 'moment-' + m.id;
+      b.type = 'button';
+      b.appendChild(el('b', '', m.name));
+      b.appendChild(el('span', '', m.target));
+      b.addEventListener('click', function () { showSandboxBuilds(m.id); });
+      list.appendChild(b);
+    });
+    showCard([el('h2', 'sb-title', 'Sandbox'), el('p', 'sb-sub', 'Pick a moment of a run.'), list, back], 'sb-card');
+  }
+
+  function snapIcon(snap, kind) { return img(A.tileArt(kind, snap)); }
+
+  function feelCell(label, value, span) {
+    var c = el('span', 'fc s' + span);
+    c.appendChild(el('i', '', label));
+    c.appendChild(el('b', '', value));
+    return c;
+  }
+
+  function feelGrid(f) {
+    var g = el('div', 'feel');
+    g.appendChild(feelCell('Wins', f.win + '%', 3));
+    g.appendChild(feelCell('Turns', String(f.turns), 3));
+    g.appendChild(feelCell('Yard lost', String(f.lost), 3));
+    g.appendChild(feelCell('Close calls', f.close + '%', 3));
+    g.appendChild(feelCell('Combos per turn', String(f.combos), 6));
+    g.appendChild(feelCell('Biggest cascade', String(f.cascade), 6));
+    g.appendChild(feelCell('Crowding', f.crowdEnemies + ' foes, ' + f.crowdSquads + ' squads', 12));
+    return g;
+  }
+
+  function buildRow(momentId, policy) {
+    var d = LF.MOMENTS.moments[momentId][policy.id], b = el('button', 'sb-row'), tiles = [], relics;
+    b.id = 'build-' + policy.id.replace(/[^a-z]/g, '');
+    b.type = 'button';
+    b.appendChild(el('b', 'sb-name', d.label));
+    LF.heldKinds(d.snap).forEach(function (k) {
+      var chip = el('span', 'chip');
+      chip.appendChild(snapIcon(d.snap, k));
+      chip.appendChild(el('b', '', String(d.snap.weights[k])));
+      tiles.push(chip);
+    });
+    b.appendChild(chipsRow('tiles', tiles));
+    relics = d.snap.relics.map(function (id) { return img(A.relicArt(id)); });
+    if (relics.length) b.appendChild(chipsRow('relics', relics));
+    b.appendChild(feelGrid(d.feel));
+    b.addEventListener('click', function () { sandboxStart(momentId, policy.id); });
+    return b;
+  }
+
+  function showSandboxBuilds(momentId) {
+    var info = momentInfo(momentId), list = el('div', 'sb-list'), back = button('builds-back', 'Moments', showSandbox, 'small');
+    SB = SB || {};
+    SB.live = false;
+    LF.MOMENTS.policies.forEach(function (p) {
+      if (LF.MOMENTS.moments[momentId][p.id]) list.appendChild(buildRow(momentId, p));
+    });
+    showCard([el('h2', 'sb-title', info.name), el('p', 'sb-sub', info.target), list, back], 'sb-card sb-tall');
+    list.scrollTop = 0;
+  }
+
+  /* start the stored battle; a new seed (Again) plays the same snapshot as a different random battle */
+  function sandboxStart(momentId, policyId, newSeed) {
+    var d = LF.MOMENTS.moments[momentId][policyId];
+    SB = { moment: momentId, policy: policyId, data: d, tally: { turns: 0, combos: 0, cascade: 0 }, live: true };
+    RUN = JSON.parse(JSON.stringify(d.snap));
+    window.RUN = RUN;
+    G = newSeed === undefined ? LF.startBattle(RUN) : LF.newGame(newSeed, LF.battleConfig(RUN));
+    window.G = G;
+    SB.startYard = LF.yardTotal(G.heights);
+    LF.ui.startBattleView(G);
+    if (auto) {
+      LF.botBattle(G, auto);
+      showSandboxResult();
+    } else {
+      beginBattle();
+    }
+  }
+
+  function resultRow(label, mine, bots) {
+    var r = el('div', 'sb-rrow');
+    r.appendChild(el('span', 'rl', label));
+    r.appendChild(el('b', '', String(mine)));
+    r.appendChild(el('span', 'rb', String(bots)));
+    return r;
+  }
+
+  function showSandboxResult() {
+    var d = SB.data, f = d.feel, t = SB.tally, lost = SB.startYard - LF.yardTotal(G.heights), table = el('div', 'sb-res'), btns = el('div', 'sb-btns'), headRow = el('div', 'sb-rrow hd');
+    SB.live = false;
+    headRow.appendChild(el('span', 'rl', ''));
+    headRow.appendChild(el('b', '', 'This play'));
+    headRow.appendChild(el('span', 'rb', 'Bots'));
+    table.appendChild(headRow);
+    table.appendChild(resultRow('Turns', t.turns, f.turns));
+    table.appendChild(resultRow('Yard lost', lost, f.lost));
+    table.appendChild(resultRow('Combos fired', t.combos, f.combosFired));
+    table.appendChild(resultRow('Biggest cascade', t.cascade, f.cascade));
+    btns.appendChild(button('sb-again', 'Again', function () { sandboxStart(SB.moment, SB.policy, Math.floor(Math.random() * 1e9)); }, 'small'));
+    btns.appendChild(button('sb-builds', 'Builds', function () { showSandboxBuilds(SB.moment); }, 'small'));
+    btns.appendChild(button('sb-moments', 'Moments', showSandbox, 'small'));
+    showCard([head(G.won ? 'trophy' : 'goblin-skull'), el('h2', 'sb-title', G.won ? 'Won' : 'Lost'), el('p', 'sb-sub', momentInfo(SB.moment).name + ' · ' + d.label), table, btns], 'sb-card');
   }
 
   function showStartRelic() {
@@ -698,6 +831,7 @@
   }
 
   function onBattleEnd() {
+    if (SB && SB.live) { showSandboxResult(); return; }
     var result = LF.finishBattle(RUN, G);
     if (result === 'lost') showLost();
     else if (result === 'won') showWon();
@@ -706,5 +840,5 @@
   LF.ui.onBattleEnd = onBattleEnd;
   LF.ui.panelShowing = panelShowing;
 
-  A.load(showTitle);
+  A.load(params.get('sandbox') === '1' ? showSandbox : showTitle);
 })();

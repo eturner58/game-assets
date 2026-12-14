@@ -163,6 +163,43 @@ canvas { display: block; touch-action: none; }
 #panel .inspect .nm { flex: 1 1 auto; font-size: 14px; color: #3b2f22; }
 #panel .inspect .dots { display: flex; gap: 3px; }
 #panel .inspect .dots u { width: 7px; height: 7px; border-radius: 50%; background: #3b2f22; }
+#panel .btn.corner { position: fixed; right: 8px; top: max(8px, env(safe-area-inset-top)); min-width: 44px; min-height: 44px; padding: 4px 12px; font-size: 14px; font-weight: normal; background: rgba(30, 20, 10, 0.55); color: #fff7dc; border: 0; border-radius: 10px; box-shadow: none; }
+
+#panel .card.sb-card { width: min(96vw, 372px); }
+#panel .card.sb-tall { height: calc(100vh - 16px); height: calc(100dvh - 16px); display: flex; flex-direction: column; }
+#panel .sb-title { margin: 0 0 4px; font-family: Impact, Haettenschweiler, 'Arial Black', sans-serif; font-size: 28px; letter-spacing: 1px; }
+#panel .sb-sub { margin: 0 0 10px; font-size: 14px; line-height: 1.3; }
+#panel .sb-moments { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+#panel .sb-moment { min-height: 92px; box-sizing: border-box; padding: 8px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; color: #3b2f22; background: #f5ecd2; border: 3px solid #8a6d1c; border-radius: 14px; cursor: pointer; box-shadow: 0 4px 0 rgba(59, 47, 34, 0.55); }
+#panel .sb-moment:active { transform: translateY(2px); }
+#panel .sb-moment b { font-size: 26px; }
+#panel .sb-moment span { font-size: 14px; line-height: 1.25; }
+#panel .sb-moment.early { background: #d3ecc8; border-color: #3d7a2a; }
+#panel .sb-moment.climax { background: #f6e8b3; border-color: #a8851d; }
+#panel .sb-moment.end { background: #e8d6f0; border-color: #6b3a8a; }
+#panel .sb-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; padding: 0 2px 4px; }
+#panel .sb-row { flex: 0 0 auto; min-height: 44px; box-sizing: border-box; padding: 8px 8px 8px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left; font: inherit; color: #3b2f22; background: #f5ecd2; border: 3px solid #8a6d1c; border-radius: 12px; cursor: pointer; box-shadow: 0 3px 0 rgba(59, 47, 34, 0.55); }
+#panel .sb-row:active { transform: translateY(2px); }
+#panel .sb-row .sb-name { font-size: 17px; }
+#panel .sb-row .chips { flex-wrap: wrap; justify-content: flex-start; gap: 4px 6px; }
+#panel .sb-row .chips.tiles img { width: 30px; height: 29px; }
+#panel .sb-row .chips.relics img { width: 26px; height: 26px; }
+#panel .feel { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px 4px; }
+#panel .feel .fc { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+#panel .feel .fc.s3 { grid-column: span 3; }
+#panel .feel .fc.s6 { grid-column: span 6; }
+#panel .feel .fc.s12 { grid-column: span 12; }
+#panel .feel i { font-style: normal; font-size: 12px; line-height: 1.15; color: #6b5a44; }
+#panel .feel b { font-size: 14px; line-height: 1.2; }
+#panel .sb-res { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
+#panel .sb-rrow { display: grid; grid-template-columns: 1fr 84px 84px; align-items: center; gap: 6px; padding: 6px 8px; min-height: 32px; box-sizing: border-box; text-align: left; font-size: 14px; background: #f5ecd2; border-radius: 8px; }
+#panel .sb-rrow.hd { background: transparent; font-size: 12px; }
+#panel .sb-rrow b { font-size: 18px; text-align: center; }
+#panel .sb-rrow .rb { text-align: center; font-size: 16px; color: #6b5a44; }
+#panel .sb-rrow.hd b, #panel .sb-rrow.hd .rb { font-size: 12px; }
+#panel .sb-btns { display: flex; gap: 8px; justify-content: center; }
+#panel .sb-btns .btn { min-width: 0; flex: 1 1 0; min-height: 48px; font-size: 16px; padding: 4px 6px; }
+#panel .sb-card > .btn.small, #panel .sb-tall > .btn.small { min-height: 48px; }
 </style>
 </head>
 <body>
@@ -173,6 +210,7 @@ canvas { display: block; touch-action: none; }
 <script src="src/logic.js"></script>
 <script src="src/map.js"></script>
 <script src="src/run.js"></script>
+<script src="src/moments-data.js"></script>
 <script src="src/bot.js"></script>
 <script src="src/puppets.js"></script>
 <script src="src/art.js"></script>

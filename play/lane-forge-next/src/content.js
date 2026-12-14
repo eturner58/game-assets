@@ -71,7 +71,7 @@ LF.POWER = {
   mason: 3, retort: 4, thrust: 2, upYield: 1,
   stakeDiv: 5, startKillCap: 1, sharpKill: 2, palisadeKill: 3, stoneHold: 2, brickHold: 3, raidBonus: 2, raidGrace: 1, rubbleCap: 6, throwEvery: 3,
   mWallSoak: 3, mWallSpear: 5, mHordeStrike: 3, mHordeBonus: 2, mSquad: 8, mCavDmg: 8, mCavPass: 4, mBow: 1.5, mFortKill: 2, mFortHold: 1, mHero: 2, mHeroHp: 8,
-  heroHp: 10, heroHeal: 3, heroCap: 16, heroStrike: 5, legendHp: 6, legendStrike: 8, heroArrive: 14,
+  heroHp: 10, heroStrike: 5, legendHp: 6, legendStrike: 8, heroArrive: 14,
   echoDiv: 3, shieldSoak: 2, lancePass: 1, lancers: 2, throwRange: 4, scrapChips: 3, scrapDmg: 1
 };
 
@@ -283,7 +283,7 @@ LF.TILE_FLOOR = { person: 3 };
 LF.NEW_TILE_SOLDIERS = 4;
 LF.SKIP_SOLDIERS = 2;
 LF.DROP_SOLDIERS = 2;
-LF.MAX_KINDS = 6;
+LF.MAX_KINDS = 10;
 // Calm refill by the number of weak starters still held: the board calms down as the player clears them.
 LF.CALM_FILL = { 0: 0.2, 1: 0.4, 2: 0.7, 3: 1 };
 LF.WEAK_KINDS = ['weeds', 'mud', 'scrap'];
@@ -302,17 +302,6 @@ LF.slotKinds = function (run) {
   return LF.heldKinds(run).filter(function (k) { return k !== 'rubble'; });
 };
 
-// While the run holds a weak starter, a new tile card replaces one of them (round 14: a new kind never adds to the board while clutter
-// remains). With none held, at the cap it replaces any held kind but soldiers, sticks and rocks. At most three are offered. Weeds go first,
-// then mud, then scrap (the order of LF.WEAK_KINDS).
-LF.replaceChoices = function (run) {
-  var held = LF.slotKinds(run), pool;
-  pool = held.filter(function (k) { return LF.WEAK_KINDS.indexOf(k) >= 0; });
-  if (pool.length === 0 && held.length < LF.MAX_KINDS) return [];
-  if (pool.length === 0) pool = held.filter(function (k) { return k !== 'person' && k !== 'sword' && k !== 'bow'; });
-  return pool.sort(function (a, b) { return LF.WEAK_KINDS.indexOf(a) - LF.WEAK_KINDS.indexOf(b) || run.weights[a] - run.weights[b] || LF.ALL_KINDS.indexOf(a) - LF.ALL_KINDS.indexOf(b); }).slice(0, 3);
-};
-
 LF.tileLabel = function (k) {
   return LF.TILES.filter(function (t) { return t.id === k; })[0].label;
 };
@@ -326,7 +315,7 @@ LF.forkCard = function (line, form, label, text, from) {
 
 LF.newTileCard = function (tile, title, text, weight, soldiers) {
   return { id: 'new_' + tile, kind: 'new', tile: tile, title: title, text: text,
-    can: function (run) { return !(run.weights[tile] > 0) && (LF.slotKinds(run).length < LF.MAX_KINDS || LF.replaceChoices(run).length > 0); },
+    can: function (run) { return !(run.weights[tile] > 0); },
     apply: function (run) { run.weights[tile] = weight || 2; run.weights.person += soldiers === undefined ? LF.NEW_TILE_SOLDIERS : soldiers; } };
 };
 

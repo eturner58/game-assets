@@ -219,8 +219,13 @@ LF.useTough = function (u, hits) {
   return used;
 };
 
+// Living heroes in a squad: G is the front hero's hit points, GX the hit points of the heroes behind it.
+LF.heroCount = function (u) {
+  return (u.G || 0) > 0 ? 1 + (u.GX ? u.GX.length : 0) : 0;
+};
+
 LF.plainOf = function (u) {
-  return u.n - (u.S || 0) - (u.L || 0) - u.B - ((u.G || 0) > 0 ? 1 : 0) - Math.max(0, (u.H || 0) - (u.S || 0) - (u.L || 0));
+  return u.n - (u.S || 0) - (u.L || 0) - u.B - LF.heroCount(u) - Math.max(0, (u.H || 0) - (u.S || 0) - (u.L || 0));
 };
 
 // Shield bearers stand at the front and take the hits first (round 15, Evan's ruling): a bearer with only a shield falls first, then a
@@ -229,7 +234,10 @@ LF.plainOf = function (u) {
 LF.fallFront = function (u, holdLine) {
   if ((u.G || 0) > 0) {
     u.G -= 1;
-    if (u.G === 0) u.n -= 1;
+    if (u.G === 0) {
+      u.n -= 1;
+      if (u.GX && u.GX.length) u.G = u.GX.shift();
+    }
     return;
   }
   if ((u.H || 0) > 0) {
@@ -581,7 +589,7 @@ LF.hitEnemy = function (state, col, row, dmg, fromRow, events) {
 // (times a Crossguard multiplier), each spearman a thrust when spears are weapons, every other soldier 1 (3 with the Swarm mastery);
 // Warband adds 1 per sword, club or spear holder; the Iron wall mastery adds 1 per shield bearer. The hero strikes on his own.
 LF.squadStrike = function (squad, cfg) {
-  var P = LF.POWER, m = cfg.mastery || {}, soldiers = Math.max(0, squad.n - ((squad.G || 0) > 0 ? 1 : 0));
+  var P = LF.POWER, m = cfg.mastery || {}, soldiers = Math.max(0, squad.n - LF.heroCount(squad));
   var s = Math.min(squad.S || 0, soldiers), l = Math.min(squad.L || 0, soldiers - s), rest = soldiers - s - l;
   var unarmed = m.horde ? P.mHordeStrike : 1, spearArmed = cfg.spearPower > 1;
   var out = s * cfg.swordPower * (squad.xS || 1) + l * (spearArmed ? Math.max(P.thrust, unarmed) : unarmed) + rest * unarmed;
@@ -668,8 +676,8 @@ LF.clash = function (squad, enemy, config, behind) {
     enemy.n -= spearDealt;
   }
   while (squad.n > 0 && enemy.n > 0) {
-    hero = (squad.G || 0) > 0;
-    soldiers = squad.n - (hero ? 1 : 0);
+    hero = LF.heroCount(squad);
+    soldiers = squad.n - hero;
     armed = squad.S > 0 || ((squad.L || 0) > 0 && cfg.spearPower > 1);
     base = LF.squadStrike(squad, cfg);
     extra = 0;
@@ -687,7 +695,7 @@ LF.clash = function (squad, enemy, config, behind) {
         broke = broke || (squad.S > 0 ? 'melee' : 'spear');
       } else base = 0;
     }
-    cut = (soldiers > 0 ? base : 0) + extra + (hero ? (cfg.legend ? P.legendStrike : P.heroStrike) * (m.champion ? P.mHero : 1) * heroMult : 0);
+    cut = (soldiers > 0 ? base : 0) + extra + hero * (cfg.legend ? P.legendStrike : P.heroStrike) * (m.champion ? P.mHero : 1) * heroMult;
     cut = Math.min(cut, enemy.n);
     enemy.n -= cut;
     dealt += cut;
@@ -1268,22 +1276,20 @@ LF.findHero = function (state, c) {
 };
 
 LF.callHero = function (state, c, events) {
-  var P = LF.POWER, cfg = state.config, hero = LF.findHero(state, c), ent = state.entrance[c], hp;
-  if (hero) {
-    hero.GM = Math.min(P.heroCap, (hero.GM || P.heroHp) + P.heroHeal);
-    hero.G = hero.GM;
-    events.push({ type: 'heroHeal', col: c, G: hero.G });
-    return;
-  }
+  var P = LF.POWER, cfg = state.config, ent = state.entrance[c], hp;
   hp = P.heroHp + (cfg.legend ? P.legendHp : 0) + (cfg.mastery && cfg.mastery.champion ? P.mHeroHp : 0);
   if (ent.body) {
     ent.body.n += 1;
   } else {
     ent.body = LF.makeUnit(1, 0, 0, 0, 0);
   }
-  ent.body.G = hp;
-  ent.body.GM = hp;
-  events.push({ type: 'unit', col: c, n: 1, S: 0, B: 0, H: 0, L: 0, hero: true });
+  if ((ent.body.G || 0) > 0) {
+    ent.body.GX = (ent.body.GX || []).concat([hp]);
+  } else {
+    ent.body.G = hp;
+    ent.body.GM = hp;
+  }
+  events.push({ type: 'unit', col: c, n: 1, S: 0, B: 0, H: 0, L: 0, hero: true, heroes: LF.heroCount(ent.body) });
   LF.heroArrive(state, c, events);
 };
 
@@ -1658,6 +1664,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
         if (b.G) {
           ent.body.G = b.G;
           ent.body.GM = b.GM;
+          if (b.GX) ent.body.GX = b.GX;
         }
       } else {
         ent.body = u;

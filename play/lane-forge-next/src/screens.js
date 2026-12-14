@@ -574,41 +574,15 @@
   }
 
   function showReward() {
-    var choices = LF.rewardChoices(RUN, LF.makeRng(RUN.seed * 31 + RUN.battle + 1)), nodes = [head(choices[0].relic ? 'relic-medal' : 'trophy'), offerRow(choices, function (i) { return 'reward-' + i; }, function (choice) {
-      if (!choice.relic && choice.kind === 'new' && LF.replaceChoices(RUN).length > 0) showReplace(choice);
-      else takeReward(choice);
-    })];
+    var choices = LF.rewardChoices(RUN, LF.makeRng(RUN.seed * 31 + RUN.battle + 1)), nodes = [head(choices[0].relic ? 'relic-medal' : 'trophy'), offerRow(choices, function (i) { return 'reward-' + i; }, takeReward)];
     if (!choices[0].relic && LF.canSkip(RUN)) nodes.push(skipButton());
     showCard(nodes);
   }
 
-  function takeReward(choice, replaceKind) {
+  function takeReward(choice) {
     var before = masterySet(), art0 = artSnapshot();
-    LF.applyReward(RUN, choice.id, replaceKind);
+    LF.applyReward(RUN, choice.id);
     afterPick(before, art0);
-  }
-
-  /* the board is full: a new tile takes the place of one of at most three held kinds; each option shows the tile leaving and the tile arriving */
-  function showReplace(card) {
-    var col = el('div', 'swaps'), back;
-    LF.replaceChoices(RUN).forEach(function (kind) {
-      var b = el('button', 'swap'), out = el('span', 'side out'), arriving = el('span', 'side in');
-      b.id = 'replace-' + kind;
-      b.type = 'button';
-      out.appendChild(tileIcon(kind));
-      out.appendChild(el('span', '', LF.tileLabel(kind) + ' leaves'));
-      arriving.appendChild(tileIcon(card.tile));
-      arriving.appendChild(el('span', '', LF.tileLabel(card.tile) + ' joins'));
-      b.appendChild(out);
-      b.appendChild(el('span', 'go'));
-      b.appendChild(arriving);
-      b.addEventListener('click', function () { takeReward(card, kind); });
-      col.appendChild(b);
-    });
-    back = button('drop-replace-back', '', showReward, 'small');
-    back.setAttribute('aria-label', 'Back');
-    back.appendChild(el('span', 'go back'));
-    showCard([head('card-lock'), col, back]);
   }
 
   /* skip the offer: restores one yard space, or two soldiers on the board when the yard is whole */

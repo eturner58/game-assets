@@ -163,14 +163,6 @@ canvas { display: block; touch-action: none; }
 #panel .inspect .nm { flex: 1 1 auto; font-size: 14px; color: #3b2f22; }
 #panel .inspect .dots { display: flex; gap: 3px; }
 #panel .inspect .dots u { width: 7px; height: 7px; border-radius: 50%; background: #3b2f22; }
-#panel .swaps { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
-#panel .swap { display: flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; width: 100%; min-height: 92px; padding: 6px 14px; font: inherit; color: #3b2f22; background: #f5ecd2; border: 3px solid #3b2f22; border-radius: 12px; box-shadow: 0 4px 0 rgba(30, 20, 10, 0.5); cursor: pointer; }
-#panel .swap:active { transform: translateY(2px); }
-#panel .swap .side { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px; font-size: 13px; font-weight: bold; }
-#panel .swap .side img { width: 62px; height: 62px; object-fit: contain; }
-#panel .swap .side.out img { opacity: 0.55; filter: grayscale(0.6); }
-#panel .swap .side.out::after { content: ''; position: absolute; left: 14px; top: 28px; width: 76px; height: 5px; margin-top: -2px; background: #c23b3b; border: 1px solid #3b2f22; border-radius: 3px; transform: rotate(-32deg); }
-#panel .swap .side.in { color: #2f6a1f; }
 </style>
 </head>
 <body>

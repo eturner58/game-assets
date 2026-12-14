@@ -263,6 +263,20 @@ LF.stage = (function () {
     return v;
   }
 
+  /* the heroes alive in the squad at this time (a beat's hp entries carry N once a hero falls) */
+  function heroesAt(track, ms, n) {
+    var k, v = n;
+    if (!track) return n;
+    for (k = 0; k < track.hp.length; k++) if (ms >= track.hp[k].t0 && track.hp[k].N !== undefined) v = track.hp[k].N;
+    return v;
+  }
+
+  /* a second hero standing slightly behind and to the right of the front one (heroes beyond two show only in the count) */
+  S.drawHeroBehind = function (ctx, obj, cx, fy, size, o, now) {
+    if (LF.heroCount(obj) < 2) return;
+    S.drawHeroFig(ctx, { G: obj.GX[0] }, cx + size * 0.17, fy - size * 0.04, size * 0.96, o, now, null, 0);
+  };
+
   /* the hero sprite, 1.6 soldier heights tall: cx is the figure's centre, fy its feet, size the old lane size (80 in a lane).
      track.sheet marks attack and death beats. Returns the hero's hit points at this time. */
   S.drawHeroFig = function (ctx, obj, cx, fy, size, o, now, track, ms) {
@@ -282,12 +296,32 @@ LF.stage = (function () {
   };
 
   /* the hero's hit points: a heart and the number on a plate, its top left corner (or, with right set, its top right corner) at (x, y) */
-  S.drawHeroHp = function (ctx, x, y, hp, right) {
-    var str = String(Math.max(0, hp)), w = Math.ceil(textWidth(ctx, str)) + 14;
+  /* with count above 1 (heroes in the squad) a small x2 / x3 follows the front hero's hit points on the same plate */
+  function heroHpWidth(ctx, hp, count) {
+    var w = Math.ceil(textWidth(ctx, String(Math.max(0, hp)))) + 14;
+    if (count > 1) {
+      ctx.font = 'bold 9px Verdana, sans-serif';
+      w += Math.ceil(ctx.measureText('x' + count).width) + 1;
+    }
+    return w;
+  }
+  S.drawHeroHp = function (ctx, x, y, hp, right, count) {
+    var str = String(Math.max(0, hp)), w = heroHpWidth(ctx, hp, count), tw = textWidth(ctx, str), cs = count > 1 ? 'x' + count : '', cw;
     if (right) x -= w;
+    if (cs) {
+      /* the wider plate with a count is a little shorter and sits half a pixel higher, so it stays clear of a weapon picture above the bottom row */
+      y -= 0.5;
+      S.plate(ctx, x, y, w, CHIPH - 1.5, 0.88);
+      LF.art.draw(ctx, 'icons/heart', x + 1.5, y + 0.5, 9, 9, '#d94a4a');
+      ctx.font = 'bold 9px Verdana, sans-serif';
+      cw = Math.ceil(ctx.measureText(cs).width);
+      S.text(ctx, str, x + 12 + tw / 2, y + CHIPH - 3, 11, '#fff7dc');
+      S.text(ctx, cs, x + w - 1.5 - cw / 2, y + CHIPH - 3.5, 9, '#ffd36a');
+      return w;
+    }
     S.plate(ctx, x, y, w, CHIPH, 0.88);
     LF.art.draw(ctx, 'icons/heart', x + 1.5, y + 1, 10, 10, '#d94a4a');
-    S.text(ctx, str, x + w - 1.5 - textWidth(ctx, str) / 2, y + CHIPH - 2, 11, '#fff7dc');
+    S.text(ctx, str, x + w - 1.5 - tw / 2, y + CHIPH - 2, 11, '#fff7dc');
     return w;
   };
 
@@ -358,13 +392,13 @@ LF.stage = (function () {
 
   /* the top row from the left edge up to `right`: combo dots first, then (waiting squads only) the hero's hit points, then the weapon
      multiplier; an item that does not fit before `right` is left out, so nothing ever overlaps */
-  S.drawTopRow = function (ctx, u, ids, x, y, right, hp) {
+  S.drawTopRow = function (ctx, u, ids, x, y, right, hp, heroes) {
     var tx = x + 1, m = Math.max(u.xS || 1, u.xL || 1, u.xB || 1, u.xH || 1), w, shownIds = ids.filter(function (id, j) { return tx + (j + 1) * 10 <= right; });
     S.drawComboPips(ctx, shownIds, tx + 5, y + 6);
     tx += shownIds.length * 10 + (shownIds.length ? 1 : 0);
     if (hp > 0) {
-      w = Math.ceil(textWidth(ctx, String(hp))) + 14;
-      if (tx + w <= right) tx += S.drawHeroHp(ctx, tx, y + 1, hp) + 1;
+      w = heroHpWidth(ctx, hp, heroes);
+      if (tx + w <= right) tx += S.drawHeroHp(ctx, tx, y + 1, hp, false, heroes) + 1;
     }
     if (m > 1) {
       w = Math.ceil(textWidth(ctx, 'x' + m)) + 3;
@@ -385,7 +419,7 @@ LF.stage = (function () {
   /* the badges of a waiting squad and its loose weapons, in the entrance cell whose top left corner is (x, y): the same bottom row as a
      squad in the lane, combo dots, multiplier and the hero's hit points on the top left, loose weapons (a faint picture behind each
      number) on the top right */
-  S.drawWaiting = function (ctx, x, y, body, e, ids, hp) {
+  S.drawWaiting = function (ctx, x, y, body, e, ids, hp, heroes) {
     var m, spares, row1 = [], row2 = [], used = 0;
     S.cell = { x: x, y: y, w: CW, h: ENT_H };
     if (body && body.n > 0) S.drawBadgeRow(ctx, body, x, y, ENT_H, body.n, S.cfg ? LF.squadStrike(body, S.cfg) : 0, false, true);
@@ -404,7 +438,7 @@ LF.stage = (function () {
       });
     });
     m = { xS: Math.max((body && body.xS) || 1, e.xS || 1), xL: Math.max((body && body.xL) || 1, e.xL || 1), xB: Math.max((body && body.xB) || 1, e.xB || 1), xH: Math.max((body && body.xH) || 1, e.xH || 1) };
-    S.drawTopRow(ctx, m, ids, x, y, x + CW - used - 1, hp);
+    S.drawTopRow(ctx, m, ids, x, y, x + CW - used - 1, hp, heroes);
     S.cell = null;
   };
 
@@ -458,20 +492,21 @@ LF.stage = (function () {
       if (!set || !drawFigure(ctx, set, { anim: it.st.anim, t: it.st.t, dead: it.st.dead, dx: 0, dy: it.st.dy }, px, py, h, o, now, it.i * 90)) blockFig(ctx, px, py, h, false);
     });
     ctx.globalAlpha = alpha;
+    if (hero) S.drawHeroBehind(ctx, obj, x + 20 * sc + (o.dx || 0), y + LANE_H - 4 + (o.dy || 0), 80 * sc, o, now);
     if (hero) hpNow = S.drawHeroFig(ctx, obj, x + 20 * sc + (o.dx || 0), y + LANE_H - 4 + (o.dy || 0), 80 * sc, o, now, track, ms);
     label = numAt(track, ms, obj.n);
     if (!o.noNumber) {
-      later((function (bx, by, lab, hp, calm) {
+      later((function (bx, by, lab, hp, calm, heroes) {
         return function () {
           var right = bx + CW - 1;
           ctx.save();
           ctx.globalAlpha = alpha;
           if (lab > 0 && n > 0) S.drawBadgeRow(ctx, obj, bx, by, LANE_H, lab, calm ? LF.squadStrike(obj, S.cfg) : 0, o.blocked);
-          if (hp > 0) right -= S.drawHeroHp(ctx, right, by + 0.5, hp, true) + 1;
+          if (hp > 0) right -= S.drawHeroHp(ctx, right, by + 0.5, hp, true, heroes) + 1;
           S.drawTopRow(ctx, obj, S.comboIds(obj), bx, by, right);
           ctx.restore();
         };
-      })(x + (o.dx || 0), y + (o.dy || 0), label, hero ? hpNow : 0, !!S.cfg && !(track && track.dead > 0)));
+      })(x + (o.dx || 0), y + (o.dy || 0), label, hero ? hpNow : 0, !!S.cfg && !(track && track.dead > 0), hero ? heroesAt(track, ms, LF.heroCount(obj)) : 0));
     }
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     ctx.globalAlpha = 1;

@@ -724,10 +724,14 @@ LF.ui = {};
         }
         ctx.globalAlpha = k;
         S.drawGroup(ctx, body, x - 15, y + 4, { s: 0.5 * (0.6 + 0.4 * k), noNumber: true, noHero: true }, now);
-        if ((body.G || 0) > 0) S.drawHeroFig(ctx, body, x + 15, y + 21 + drop, 38, { alpha: k }, now, null, 0);
+        if ((body.G || 0) > 0) {
+          /* with two or more heroes the newest drops in behind the front one; with one, that one drops */
+          S.drawHeroBehind(ctx, body, x + 15, y + 21 + drop, 38, { alpha: k }, now);
+          S.drawHeroFig(ctx, body, x + 15, y + 21 + (LF.heroCount(body) > 1 ? 0 : drop), 38, { alpha: k }, now, null, 0);
+        }
         ctx.globalAlpha = 1;
       }
-      S.drawWaiting(ctx, x, y, body, e, S.cfg && S.cfg.combos ? LF.entranceCombos({ body: body }) : [], body ? body.G || 0 : 0);
+      S.drawWaiting(ctx, x, y, body, e, S.cfg && S.cfg.combos ? LF.entranceCombos({ body: body }) : [], body ? body.G || 0 : 0, body ? LF.heroCount(body) : 0);
     }
   }
 

@@ -35,7 +35,7 @@ LF.choreo = (function () {
      act = a staged beat (ACTS); grid = the grid playback in render.js; form = the squad-forming beat; replay = applied to the picture silently */
   C.EVENTS = {
     swap: 'grid', clear: 'grid', fall: 'grid', reshuffle: 'grid',
-    unit: 'form', arm: 'form', mountedShot: 'act (with its hit and kill)', heroHeal: 'act', heroArrive: 'act (with its hit and kill)', base: 'act',
+    unit: 'form', arm: 'form', mountedShot: 'act (with its hit and kill)', heroArrive: 'act (with its hit and kill)', base: 'act',
     charge: 'act', hit: 'act', kill: 'act', clash: 'act', volley: 'act', passThrough: 'act',
     step: 'act', enemyStep: 'act', enter: 'act', spawn: 'act', leave: 'act', gateHit: 'act', airStep: 'act',
     cascade: 'grid', scrap: 'act', curse: 'act', fuse: 'act', graveRise: 'act', emberSpread: 'act', curseCleared: 'act',
@@ -48,7 +48,11 @@ LF.choreo = (function () {
   function cx(col) { return col * CW + CW / 2; }
 
   /* ---------- snapshots of the lane picture ---------- */
-  function cloneObj(u) { return u ? Object.assign({}, u) : null; }
+  function cloneObj(u) {
+    var c = u ? Object.assign({}, u) : null;
+    if (c && c.GX) c.GX = c.GX.slice();
+    return c;
+  }
   function cloneSnap(s) {
     return {
       lanes: s.lanes.map(function (col) { return col.map(cloneObj); }),
@@ -68,21 +72,24 @@ LF.choreo = (function () {
     return P.heroHp + (cfg.legend ? P.legendHp : 0) + (cfg.mastery && cfg.mastery.champion ? P.mHeroHp : 0);
   }
 
-  /* where the hero stands in a lane or its entrance: { obj, row } (row -1 is the entrance body) */
-  function findHeroIn(snap, col) {
-    var r, u;
-    for (r = 0; r < ROWS; r++) {
-      u = snap.lanes[col] && snap.lanes[col][r];
-      if (u && u.side === 'player' && (u.G || 0) > 0) return { obj: u, row: r };
+  /* the heroes take the first falls, one hit point each: when the front hero's points run out the next one in GX steps up (as LF.fallFront does) */
+  function applyHeroFalls(u, fallen) {
+    var total, i;
+    if (!u || (u.G || 0) <= 0 || fallen <= 0) return;
+    total = u.G + (u.GX || []).reduce(function (a, b) { return a + b; }, 0);
+    if (fallen >= total) { u.G = 0; u.GX = []; return; }
+    for (i = 0; i < fallen; i++) {
+      u.G -= 1;
+      if (u.G === 0 && u.GX && u.GX.length) u.G = u.GX.shift();
     }
-    u = snap.entrance[col] && snap.entrance[col].body;
-    return u && (u.G || 0) > 0 ? { obj: u, row: -1 } : null;
   }
 
-  /* a squad with a hero: the soldiers shown exclude the hero, and the hero takes the first falls */
+  /* a squad with heroes: the soldiers shown exclude the heroes, and the heroes take the first falls */
   function heroSplit(obj, nAfter, fallen) {
-    var g = obj && (obj.G || 0) > 0 ? obj.G : 0, gA = g ? Math.max(0, g - fallen) : 0;
-    return { g: g, gA: gA, nb: obj.n - (g > 0 ? 1 : 0), na: nAfter - (gA > 0 ? 1 : 0) };
+    var g = obj && (obj.G || 0) > 0 ? obj.G : 0, after = { G: g, GX: obj && obj.GX ? obj.GX.slice() : [] }, cB = g > 0 ? LF.heroCount(obj) : 0, cA;
+    applyHeroFalls(after, fallen);
+    cA = after.G > 0 ? 1 + after.GX.length : 0;
+    return { g: g, gA: after.G, cB: cB, cA: cA, nb: obj.n - cB, na: nAfter - cA };
   }
 
   function setSquad(t, a) {
@@ -101,14 +108,17 @@ LF.choreo = (function () {
       m = E[ev.col].body;
       E[ev.col].body = m ? LF.makeUnit(m.n + u.n, m.S + u.S, m.B + u.B, (m.H || 0) + u.H, (m.L || 0) + u.L, (m.tough || 0) + u.tough) : u;
       if (m) ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { if (m[k] > 1) E[ev.col].body[k] = m[k]; });
-      if (m && m.G) { E[ev.col].body.G = m.G; E[ev.col].body.GM = m.GM; }
-      if (ev.hero) { E[ev.col].body.G = heroHp(); E[ev.col].body.GM = heroHp(); }
+      if (m && m.G) {
+        E[ev.col].body.G = m.G; E[ev.col].body.GM = m.GM;
+        if (m.GX && m.GX.length) E[ev.col].body.GX = m.GX.slice();
+      }
+      if (ev.hero) {
+        if ((E[ev.col].body.G || 0) > 0) E[ev.col].body.GX = (E[ev.col].body.GX || []).concat([heroHp()]);
+        else { E[ev.col].body.G = heroHp(); E[ev.col].body.GM = heroHp(); }
+      }
     } else if (ev.type === 'arm') {
       m = E[ev.col] && E[ev.col].body;
       if (m) { m.S = (m.S || 0) + ev.S; m.B = (m.B || 0) + ev.B; m.H = (m.H || 0) + ev.H; m.L = (m.L || 0) + ev.L; }
-    } else if (ev.type === 'heroHeal') {
-      m = findHeroIn(snap, ev.col);
-      if (m) { m.obj.G = ev.G; m.obj.GM = ev.G; }
     } else if (ev.type === 'base') {
       if (snap.base[ev.col]) snap.base[ev.col] = { stakes: ev.stakes, rocks: ev.rocks };
     } else if (ev.type === 'stakes') {
@@ -147,7 +157,7 @@ LF.choreo = (function () {
       m = E[ev.col] && E[ev.col].body;
       if (m) {
         setSquad(m, ev.squadAfter);
-        if ((m.G || 0) > 0) m.G = Math.max(0, m.G - ev.fallen);
+        applyHeroFalls(m, ev.fallen);
         if (ev.killedA) E[ev.col].body = null;
       }
       if (ev.target === 'raider') snap.raiders[ev.col] = ev.killedB ? 0 : ev.enemyAfter;
@@ -165,14 +175,14 @@ LF.choreo = (function () {
       if (!L[ev.col]) return;
       t = L[ev.col][ev.rowA];
       e = L[ev.col][ev.rowB];
-      if (t && (t.G || 0) > 0) t.G = Math.max(0, t.G - ev.fallen);
+      applyHeroFalls(t, ev.fallen);
       setSquad(t, ev.squadAfter);
       if (e) e.n = ev.enemyAfter;
       if (ev.killedA) L[ev.col][ev.rowA] = null;
       if (ev.killedB) L[ev.col][ev.rowB] = null;
     } else if (ev.type === 'volley' || ev.type === 'passThrough') {
       t = L[ev.col] && L[ev.col][ev.rowB];
-      if (t && (t.G || 0) > 0) t.G = Math.max(0, t.G - ev.fallen);
+      applyHeroFalls(t, ev.fallen);
       setSquad(t, ev.squadAfter);
       if (ev.killed && L[ev.col]) L[ev.col][ev.rowB] = null;
     } else if (ev.type === 'charge') {
@@ -327,7 +337,7 @@ LF.choreo = (function () {
   function heroTrack(tr, hs, t0) {
     if (hs.g <= 0) return;
     tr.sheet.push({ mode: 'attack', t0: t0, dur: 600 });
-    tr.hp.push({ t0: t0 + 250, G: hs.gA });
+    tr.hp.push({ t0: t0 + 250, G: hs.gA, N: hs.cA });
     if (hs.gA === 0) tr.sheet.push({ mode: 'death', t0: t0 + 250, dur: 600 });
   }
 
@@ -507,7 +517,7 @@ LF.choreo = (function () {
     if ((obj.G || 0) > 0) {
       casualties(tr, heroSplit(obj, 0, 1e9).nb, 0, 0, { gap: 30 });
       tr.sheet.push({ mode: 'death', t0: 0, dur: 600 });
-      tr.hp.push({ t0: 0, G: 0 });
+      tr.hp.push({ t0: 0, G: 0, N: 0 });
     } else casualties(tr, obj.n, 0, 0, { gap: 30 });
     B.endAt(700);
   };
@@ -1205,22 +1215,6 @@ LF.choreo = (function () {
     B.endAt(800);
   };
 
-  /* a match of heroes with a hero already on the field: heals him */
-  ACTS.heroHeal = function (B, ev) {
-    var h = findHeroIn(B.cur, ev.col), t0 = B.lag(ev.col) + 60, x = cx(ev.col), y, tr, gain;
-    if (!h) return;
-    gain = ev.G - h.obj.G;
-    y = h.row >= 0 ? S.rowY(h.row) + LH * 0.5 : S.ENT_Y + 14;
-    if (h.row >= 0) {
-      tr = B.track(ev.col, h.row);
-      tr.hp.push({ t0: t0 + 120, G: ev.G });
-    }
-    B.addFx({ kind: 'icon', name: 'icons/hero-helmet', t0: t0, dur: 650, x: x - 8, y: y, size: 18 });
-    B.addFx({ kind: 'ring', t0: t0, dur: 420, x: x, y: y + LH * 0.3, r: 26, colour: '#9fe8a8' });
-    if (gain > 0) B.float('+' + gain, t0 + 60, x + 6, y - 8, '#9fe8a8', 13);
-    B.endAt(t0 + 440);
-  };
-
   /* ---------- turn assembly ---------- */
   function movementOnly(evs) {
     return evs.every(function (e) { return MOVE_ONLY[e.type] && !e.knock; });
@@ -1305,7 +1299,7 @@ LF.choreo = (function () {
     });
     if (any && !(staged && !heroFx.length && !armFx.length)) beats.push(fixedBeat(before, cloneSnap(snap), heroFx.length ? T.heroBeat : (armFx.length ? T.armBeat : T.form), { pop: staged ? heroCols : units, heroCols: heroCols, fx: heroFx.concat(armFx), armBefore: armBefore, armAt: T.armAt }));
 
-    evs = events.filter(function (ev) { return (ev.type === 'base' && !staged) || ev.type === 'heroHeal'; });
+    evs = events.filter(function (ev) { return ev.type === 'base' && !staged; });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, T.build));

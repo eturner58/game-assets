@@ -365,8 +365,7 @@ LF.rewardChoices = function (run, rng) {
   return LF.cardChoices(run, rng);
 };
 
-// replaceKind: for a new tile card on a full board, the kind that leaves (one of LF.replaceChoices; the first if omitted).
-LF.applyReward = function (run, id, replaceKind) {
+LF.applyReward = function (run, id) {
   var found = LF.CARDS.filter(function (r) { return r.id === id; })[0];
   var relic = found ? null : LF.RELICS.filter(function (r) { return r.id === id; })[0];
   if (!found && !relic) throw new Error('unknown reward ' + id);
@@ -376,15 +375,6 @@ LF.applyReward = function (run, id, replaceKind) {
     run.relics.push(id);
   } else {
     if (!found.can(run)) throw new Error('card ' + id + ' is not possible now');
-    if (found.kind === 'new') {
-      var out = LF.replaceChoices(run);
-      if (out.length > 0) {
-        if (replaceKind === undefined) replaceKind = out[0];
-        if (out.indexOf(replaceKind) < 0) throw new Error('cannot replace ' + replaceKind);
-        run.weights[replaceKind] = 0;
-        run.replaced = (run.replaced || []).concat(replaceKind);
-      }
-    }
     found.apply(run);
     run.taken.push(id);
   }

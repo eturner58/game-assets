@@ -322,6 +322,7 @@
         else if (e.type === 'clear') steps += 1;
       });
       SB.tally.cascade = Math.max(SB.tally.cascade, steps);
+      if (SB.tally.firstHit === null && LF.yardTotal(G.heights) < SB.startYard) SB.tally.firstHit = SB.tally.turns;
     }
     return ev;
   };
@@ -355,13 +356,17 @@
 
   function feelGrid(f) {
     var g = el('div', 'feel');
-    g.appendChild(feelCell('Wins', f.win + '%', 3));
-    g.appendChild(feelCell('Turns', String(f.turns), 3));
-    g.appendChild(feelCell('Yard lost', String(f.lost), 3));
-    g.appendChild(feelCell('Close calls', f.close + '%', 3));
-    g.appendChild(feelCell('Combos per turn', String(f.combos), 6));
+    g.appendChild(feelCell('Wins', f.win + '%', 4));
+    g.appendChild(feelCell('Yard lost', String(f.lost), 4));
+    g.appendChild(feelCell('Close calls', f.close + '%', 4));
+    g.appendChild(feelCell('Yard lost (worst 10%)', String(f.lostWorst), 6));
+    g.appendChild(feelCell('First yard hit', f.firstHitShare === 0 ? 'never' : 'turn ' + f.firstHitTurn + ' (' + f.firstHitShare + '%)', 6));
+    g.appendChild(feelCell('Combos per battle', f.combosMean.toFixed(2), 6));
+    g.appendChild(feelCell('Battles with a combo', f.comboShare + '%', 6));
     g.appendChild(feelCell('Biggest cascade', String(f.cascade), 6));
-    g.appendChild(feelCell('Crowding', f.crowdEnemies + ' foes, ' + f.crowdSquads + ' squads', 12));
+    g.appendChild(feelCell('Soldiers per turn', String(f.soldiersPerTurn), 6));
+    g.appendChild(feelCell('Peak foes in lanes', String(f.peakFoes), 6));
+    g.appendChild(feelCell('Peak soldiers on field', String(f.peakSoldiers), 6));
     return g;
   }
 
@@ -380,6 +385,7 @@
     relics = d.snap.relics.map(function (id) { return img(A.relicArt(id)); });
     if (relics.length) b.appendChild(chipsRow('relics', relics));
     b.appendChild(feelGrid(d.feel));
+    b.appendChild(el('span', 'sb-typical', 'Typical runs of this build: ' + d.population.win + '% win here'));
     b.addEventListener('click', function () { sandboxStart(momentId, policy.id); });
     return b;
   }
@@ -398,7 +404,7 @@
   /* start the stored battle; a new seed (Again) plays the same snapshot as a different random battle */
   function sandboxStart(momentId, policyId, newSeed) {
     var d = LF.MOMENTS.moments[momentId][policyId];
-    SB = { moment: momentId, policy: policyId, data: d, tally: { turns: 0, combos: 0, cascade: 0 }, live: true };
+    SB = { moment: momentId, policy: policyId, data: d, tally: { turns: 0, combos: 0, cascade: 0, firstHit: null }, live: true };
     RUN = JSON.parse(JSON.stringify(d.snap));
     window.RUN = RUN;
     G = newSeed === undefined ? LF.startBattle(RUN) : LF.newGame(newSeed, LF.battleConfig(RUN));
@@ -429,8 +435,9 @@
     headRow.appendChild(el('span', 'rb', 'Bots'));
     table.appendChild(headRow);
     table.appendChild(resultRow('Turns', t.turns, f.turns));
+    table.appendChild(resultRow('First yard hit', t.firstHit === null ? 'never' : t.firstHit, f.firstHitShare === 0 ? 'never' : f.firstHitTurn + ' (' + f.firstHitShare + '%)'));
     table.appendChild(resultRow('Yard lost', lost, f.lost));
-    table.appendChild(resultRow('Combos fired', t.combos, f.combosFired));
+    table.appendChild(resultRow('Combos fired', t.combos, f.combosMean.toFixed(2)));
     table.appendChild(resultRow('Biggest cascade', t.cascade, f.cascade));
     btns.appendChild(button('sb-again', 'Again', function () { sandboxStart(SB.moment, SB.policy, Math.floor(Math.random() * 1e9)); }, 'small'));
     btns.appendChild(button('sb-builds', 'Builds', function () { showSandboxBuilds(SB.moment); }, 'small'));

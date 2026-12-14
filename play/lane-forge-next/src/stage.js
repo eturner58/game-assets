@@ -352,7 +352,7 @@ LF.stage = (function () {
   S.drawBadgeRow = function (ctx, u, x, y, h, count, strike, blocked, inside) {
     var by = y + h - CHIPH - 0.5;
     if (count > 0) S.chip(ctx, shown(count), x + 1, by, '#fff7dc');
-    if (strike > 1 || blocked) S.chip(ctx, blocked ? '0' : shown(strike), x + 1 + SLOT, by, blocked ? '#ff9a8a' : '#ffe9a8', 'icons/' + A.iconName((S.cfg && S.cfg.melee) || 'stick'), inside);
+    if ((strike > 1 && strike !== count) || blocked) S.chip(ctx, blocked ? '0' : shown(strike), x + 1 + SLOT, by, blocked ? '#ff9a8a' : '#ffe9a8', 'icons/' + A.iconName((S.cfg && S.cfg.melee) || 'stick'), inside);
     if ((u.tough || 0) > 0) S.chip(ctx, shown(u.tough), x + 1 + 2 * SLOT, by, '#8ec5ff', 'icons/heart', inside);
   };
 

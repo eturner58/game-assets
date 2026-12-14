@@ -41,6 +41,7 @@ LF.choreo = (function () {
     cascade: 'grid', scrap: 'act', curse: 'act', fuse: 'act', graveRise: 'act', emberSpread: 'act', curseCleared: 'act',
     bossDriven: 'act', shiftTelegraph: 'act', laneShift: 'act', bossDown: 'act',
     stakes: 'act', mud: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
+    shieldBreak: 'act', combo: 'act', shoulder: 'act',
     unstun: 'replay'
   };
 
@@ -114,6 +115,9 @@ LF.choreo = (function () {
       e = L[ev.col] && L[ev.col][ev.row];
       if (snap.base[ev.col]) snap.base[ev.col].rocks = ev.rocks;
       if (e) { e.n = ev.nAfter; e.hold = ev.turnsLeft; if (ev.killed) L[ev.col][ev.row] = null; }
+    } else if (ev.type === 'shieldBreak') {
+      e = L[ev.col] && L[ev.col][ev.row];
+      if (e) e.broken = true;
     } else if (ev.type === 'enter') {
       if (!E[ev.col] || !L[ev.col]) return;
       L[ev.col][LF.ROWS - 1] = E[ev.col].body;
@@ -381,8 +385,15 @@ LF.choreo = (function () {
     }
   };
   ACTS.enemyStep = function (B, ev) {
+    var t0, x;
     if (ev.knock && B.skip['knock' + ev.col + ',' + ev.from]) return;
     ACTS.step(B, ev);
+    if (ev.push) {
+      t0 = B.lag(ev.col) + 40; x = cx(ev.col);
+      B.piece('dust', t0, 320, x - 8, S.rowY(ev.from) + LH - 4, 18);
+      B.piece('dust', t0 + 30, 320, x + 8, S.rowY(ev.from) + LH - 4, 18);
+      B.endAt(t0 + 420);
+    }
   };
 
   /* a flyer moves a cell on its own layer above the lane; passing over a squad throws a shadow across it */
@@ -577,7 +588,7 @@ LF.choreo = (function () {
   /* two squads meet: spear first strike, then a quick stagger of blows from both sides, sparks, the fallen tip over */
   ACTS.clash = function (B, ev, i, evs) {
     var sq = clone(B, ev.col, ev.rowA), en = clone(B, ev.col, ev.rowB), t = B.lag(ev.col), cs = t, tc, trA, trB, ds = 0, deadE, deadA, next;
-    var figsA, mid, x, shields, hs, ans;
+    var figsA, mid, x, shields, hs, ans, bounced;
     if (!sq || !en) return;
     trA = B.track(ev.col, ev.rowA);
     trB = B.track(ev.col, ev.rowB);
@@ -585,6 +596,7 @@ LF.choreo = (function () {
     mid = S.rowY(ev.rowA);
     x = cx(ev.col);
     ans = answerOf(en.kind);
+    bounced = !!ev.shielded && ev.amount === 0 && !(ev.spearDealt > 0) && !ev.killedA;
     if (ev.spearDealt > 0) {
       tc = t + 190;
       trA.plays.push({ t0: t, anim: 'thrust', who: function (j, f) { return f.slot === 'L'; }, gap: 30, lunge: { dy: -9, dur: 300 } });
@@ -601,14 +613,19 @@ LF.choreo = (function () {
       if (ev.spearDealt <= 0) trA.plays.push({ t0: cs, anim: 'strike', who: function (j, f) { return f.slot === 'L'; }, gap: 45, lunge: { dy: -10, dur: 280 } });
       trB.plays.push({ t0: cs + 70, anim: 'strike', who: function (j, f) { return f.held !== 'gbow'; }, gap: 50, lunge: { dy: 7, dur: 260 } });
       trB.plays.push({ t0: cs + 70, anim: 'bash', who: function (j, f) { return f.held === 'gbow'; }, gap: 50, lunge: { dy: 7, dur: 260 } });
-      B.piece('spark', cs + 110, 200, x - 14, mid - 2, 20);
-      B.piece('spark', cs + 190, 200, x + 10, mid - 4, 18);
-      B.piece('pow', cs + 150, 340, x, mid - 14, 24);
-      B.piece('spark', cs + 270, 200, x - 2, mid - 6, 16);
-      B.addFx({ kind: 'slash', t0: cs + 40, dur: 170, x: x - 8, y: mid + 6, r: 10 });
-      B.addFx({ kind: 'slash', t0: cs + 120, dur: 170, x: x + 10, y: mid - 8, r: 10 });
+      if (!bounced) {
+        B.piece('spark', cs + 110, 200, x - 14, mid - 2, 20);
+        B.piece('spark', cs + 190, 200, x + 10, mid - 4, 18);
+        B.piece('pow', cs + 150, 340, x, mid - 14, 24);
+        B.piece('spark', cs + 270, 200, x - 2, mid - 6, 16);
+        B.addFx({ kind: 'slash', t0: cs + 40, dur: 170, x: x - 8, y: mid + 6, r: 10 });
+        B.addFx({ kind: 'slash', t0: cs + 120, dur: 170, x: x + 10, y: mid - 8, r: 10 });
+      }
     }
-    if (ans === 'sword') {
+    if (bounced) {
+      clink(B, cs + 110, x + 8, S.rowY(ev.rowB) + LH * 0.55);
+      clink(B, cs + 220, x - 8, S.rowY(ev.rowB) + LH * 0.4);
+    } else if (ans === 'sword') {
       if (sq.S > 0 && ev.amount > 0) counterHit(B, cs + 150, x, mid - 6, 'sword');
       else if (!(sq.S > 0)) clink(B, cs + 150, x + 8, mid - 8);
     } else if (ans === 'hero' && (sq.G || 0) > 0) counterHit(B, cs + 150, x, mid - 6, 'hero');
@@ -619,7 +636,7 @@ LF.choreo = (function () {
       trA.plays.push({ t0: cs + 460, anim: 'idle', who: function (j, f) { return (f.slot === 'H' || f.shield); } });
       B.piece('spark', cs + 100, 220, x - 6, mid + 6, 20);
       B.addFx({ kind: 'icon', name: 'icons/shield', t0: cs + 120, dur: 600, x: x + 14, y: mid + 14, size: 16 });
-      B.float('+' + ev.soaked, cs + 160, x - 14, mid + 22, '#9fe8e0', 12);
+      if (!evs.some(function (e2) { return e2.type === 'combo' && e2.col === ev.col && e2.row === ev.rowA; })) B.float('+' + ev.soaked, cs + 160, x - 14, mid + 22, '#9fe8e0', 12);
     }
     hs = heroSplit(sq, ev.squadAfter.n, ev.fallen);
     deadA = casualties(trA, hs.nb, hs.na, cs + 250, { gap: 45 });
@@ -676,16 +693,26 @@ LF.choreo = (function () {
 
   /* a hound without a spear in its way runs through the squad: hits it on the way and carries on */
   ACTS.passThrough = function (B, ev) {
-    var hd = clone(B, ev.col, ev.rowA), sq = clone(B, ev.col, ev.rowB), t = B.lag(ev.col) + 30, x = cx(ev.col), trS, hs, tH = t + 150, y = S.rowY(ev.rowB);
+    var hd = clone(B, ev.col, ev.rowA), sq = clone(B, ev.col, ev.rowB), t = B.lag(ev.col) + 30, x = cx(ev.col), trS, hs, tH = t + 150, y = S.rowY(ev.rowB), side;
     if (!hd || !sq) return;
     trS = B.track(ev.col, ev.rowB);
     trS.plays.push({ t0: tH, anim: 'flinch', gap: 20 });
-    [-12, -4, 4, 12].forEach(function (lx, j) {
-      B.addFx({ kind: 'streak', t0: t + j * 25, dur: 200, x: x + lx, y: S.rowY(ev.rowA) + 4, dx: 0, dy: 2 * LH - 10 });
-    });
-    B.piece('spark', tH, 220, x, y + LH * 0.5, 22);
-    B.piece('dust', tH + 30, 360, x + 6, y + LH - 4, 20);
-    B.float('through!', t + 20, x, y - 6, '#ffb0a0', 11);
+    if (LF.counter(hd.kind, 'shield', false) && !hd.broken) {
+      side = ev.col < 3 ? 1 : -1;
+      trS.shifts.push({ t0: tH - 20, dur: 150, dx: 13 * side });
+      trS.shifts.push({ t0: tH + 330, dur: 220, dx: -13 * side });
+      B.piece('dust', tH, 360, x - 6 * side, y + LH - 4, 20);
+      B.piece('dust', tH + 40, 360, x + 8 * side, y + LH - 4, 18);
+      B.piece('pow', tH, 300, x, y + LH * 0.4, 22);
+      B.float('Shoves', t + 20, x, y - 6, '#e8c9a0', 11);
+    } else {
+      [-12, -4, 4, 12].forEach(function (lx, j) {
+        B.addFx({ kind: 'streak', t0: t + j * 25, dur: 200, x: x + lx, y: S.rowY(ev.rowA) + 4, dx: 0, dy: 2 * LH - 10 });
+      });
+      B.piece('spark', tH, 220, x, y + LH * 0.5, 22);
+      B.piece('dust', tH + 30, 360, x + 6, y + LH - 4, 20);
+      B.float('through!', t + 20, x, y - 6, '#ffb0a0', 11);
+    }
     if (ev.soaked > 0) {
       trS.plays.push({ t0: tH - 40, anim: 'brace', who: function (j, f) { return (f.slot === 'H' || f.shield); }, gap: 20, keep: true });
       trS.plays.push({ t0: tH + 380, anim: 'idle', who: function (j, f) { return (f.slot === 'H' || f.shield); } });
@@ -727,13 +754,13 @@ LF.choreo = (function () {
       B.piece('dust', tH + 40, 420, x + side * 8, S.rowY(h.row) + LH - 4, 22);
       if (idx === 0) B.piece('pow', tH, 340, x + 6, S.rowY(h.row) + 8, 26);
       if (tgt.kind === 'archer' && h.dmg > 0) counterHit(B, tH, x, S.rowY(h.row) + LH * 0.45, 'horse');
-      else if (tgt.kind === 'shieldgob' && h.dmg > 0) clink(B, tH + 20, x + 10, S.rowY(h.row) + LH * 0.4);
+      else if (tgt.kind === 'shieldgob' && h.dmg > 0 && !ev.lance) clink(B, tH + 20, x + 10, S.rowY(h.row) + LH * 0.4);
       if (ev.rider && h.dmg > 0) B.float('-' + h.dmg, tH + 40, x, S.rowY(h.row) + 6, '#ffe9a8', 13);
       B.endAt(tH + 460);
     });
     for (i = ROWS - 1; i >= 0; i--) weedPass(B, ev.col, i, t0 + dur * (ROWS - i + 0.3) / (ROWS + 0.5));
     [-9, -3, 4, 10].forEach(function (lx, i) {
-      B.addFx({ kind: 'streak', t0: t0 + 40 + i * 80, dur: 200, x: x + lx, y: S.rowY(ROWS - 1) + LH, dx: 0, dy: 16 });
+      B.addFx({ kind: 'streak', t0: t0 + 40 + i * 80, dur: 200, x: x + lx, y: S.rowY(ROWS - 1) + LH, dx: 0, dy: 16, colour: ev.lance ? S.COMBO.lance.colour : undefined, width: ev.lance ? 2.6 : undefined });
     });
     B.acts.push(function (list, ms, now) {
       var u = (ms - t0) / dur, p, fy, n = ev.start, g, i, a;
@@ -748,9 +775,57 @@ LF.choreo = (function () {
         }
         ctx.globalAlpha = 1;
         S.drawRider(ctx, x, fy, ms);
+        if (ev.lance) LF.art.draw(ctx, 'icons/spear', x - 13, fy - 52, 24, 24, S.COMBO.lance.colour);
         S.text(ctx, String(n), x + 20, fy - 8, 12, '#fff7dc');
       } });
     });
+  };
+
+  /* a shield-bearer's shield breaks: shards fly, the shield spins off, the group is drawn broken from that moment on */
+  ACTS.shieldBreak = function (B, ev) {
+    var col = ev.col, tgt = clone(B, col, ev.row), x = cx(col), y = S.rowY(ev.row), t, side = col < 3 ? 1 : -1;
+    if (!tgt) return;
+    if (ev.by === 'lance') t = (B.chargeLag[col] || 0) + 520 * (ROWS - ev.row + 0.3) / (ROWS + 0.5);
+    else t = B.lag(col) + (ev.by === 'spear' ? 190 : 150);
+    B.track(col, ev.row).breakAt = t;
+    B.addFx({ kind: 'chips', t0: t, dur: 480, x: x + 12, y: y + LH * 0.45, n: 9, size: 5, speed: 40, spread: 3.4, colour: '#8f98a3', colour2: '#d6dce3' });
+    B.addFx({ kind: 'bit', t0: t, dur: 460, x0: x + 12, y0: y + 10, x1: x + 24 * side, y1: y + LH, size: 16, what: 'img', name: 'icons/shield', arc: 20, spin: 8 });
+    B.addFx({ kind: 'ring', t0: t, dur: 420, x: x, y: y + LH * 0.5, r: 30, colour: '#d6dce3' });
+    B.piece('pow', t, 360, x, y + LH * 0.4, 26);
+    B.piece('spark', t + 20, 260, x - 10, y + LH * 0.3, 20);
+    if (ev.by !== 'lance') B.float('Broken', t + 30, x, y - 12, '#ffb36a', 11);
+    B.mark('shake', t, 200, 2.4);
+    B.endAt(t + 520);
+  };
+
+  /* a combo fires: its name flashes at the cell; a combo that came from a cascade is bigger and stays longer */
+  ACTS.combo = function (B, ev) {
+    var def = S.COMBO[ev.id], col = ev.col, big = ev.via === 'cascade', x, y, t, dur = big ? 1250 : 850, k = big ? 1.5 : 1;
+    if (!def || typeof ev.row !== 'number') return;
+    x = S.clamp(cx(col), 40 + 20 * k, 320 - 20 * k);
+    y = S.rowY(ev.row) + (ev.id === 'lance' ? -17 : (big ? 23 : 17));
+    t = ev.id === 'lance' ? Math.max(0, (B.chargeLag[col] || 0) + 520 * (ROWS - ev.row + 0.3) / (ROWS + 0.5) - 80) : B.lag(col) + 10;
+    B.addFx({ kind: 'text', t0: t, dur: dur, x: x, y: y, str: def.name, fill: def.colour, size: 11, k: k, rise: 3 });
+    B.addFx({ kind: 'ring', t0: t, dur: big ? 620 : 420, x: cx(col), y: S.rowY(ev.row) + LH * 0.5, r: big ? 46 : 28, colour: def.colour });
+    if (big) {
+      B.addFx({ kind: 'ring', t0: t + 120, dur: 620, x: cx(col), y: S.rowY(ev.row) + LH * 0.5, r: 34, colour: '#fff7dc' });
+      B.addFx({ kind: 'flash', t0: t, dur: 520, x: col * CW, y: S.rowY(ev.row), w: CW, h: LH, rgb: def.rgb });
+      B.addFx({ kind: 'chips', t0: t + 40, dur: 560, x: cx(col), y: S.rowY(ev.row) + LH * 0.5, n: 8, size: 4, speed: 34, spread: 3.2, colour: def.colour, colour2: '#fff7dc' });
+      B.piece('spark', t + 30, 300, cx(col) - 12, S.rowY(ev.row) + 6, 26);
+      B.piece('spark', t + 70, 300, cx(col) + 12, S.rowY(ev.row) + 10, 24);
+    }
+    B.endAt(t + (big ? 1000 : 700));
+  };
+
+  /* a shield-bearer at the base shoulders through the stakes and rocks: they are shoved aside and neither is used up */
+  ACTS.shoulder = function (B, ev) {
+    var col = ev.col, x = cx(col), t = B.lag(col) + 30, y = S.ENT_Y;
+    B.addFx({ kind: 'chips', t0: t + 40, dur: 420, x: x - 10, y: y + 6, n: 5, size: 4, speed: 20, spread: 3, colour: '#a85d1f', colour2: '#e9b26a' });
+    B.addFx({ kind: 'chips', t0: t + 40, dur: 420, x: x + 10, y: y + 10, n: 5, size: 4, speed: 20, spread: 3, colour: '#a89b86', colour2: '#d7ccb6' });
+    B.piece('dust', t + 30, 340, x - 10, y + 16, 20);
+    B.piece('dust', t + 60, 340, x + 10, y + 16, 20);
+    B.float('Shoulders', t + 20, x, y - 34, '#e8c9a0', 11);
+    B.endAt(t + 520);
   };
 
   /* ---------- the base: stakes and rocks ---------- */
@@ -799,7 +874,11 @@ LF.choreo = (function () {
     if (typeof ev.row !== 'number') return;
     t0 = B.lag(ev.col) + 30; x = cx(ev.col); y = S.rowY(ev.row);
     B.topFx({ kind: 'bit', t0: t0, dur: 430, x0: x, y0: S.ENT_Y + 12, x1: x, y1: y + LH * 0.5, size: 20, what: 'img', name: 'tiles/scrap-t1', arc: 14, spin: 9 });
-    B.endAt(t0 + 470);
+    if (ev.shielded) {
+      clink(B, t0 + 400, x + 6, y + LH * 0.5);
+      B.addFx({ kind: 'bit', t0: t0 + 430, dur: 360, x0: x, y0: y + LH * 0.5, x1: x + (ev.col < 3 ? 22 : -22), y1: y + LH, size: 14, what: 'img', name: 'tiles/scrap-t1', arc: 18, spin: 12 });
+    }
+    B.endAt(t0 + (ev.shielded ? 800 : 470));
   };
 
   /* stakes fire as a group steps onto the base square: spikes jump up at it, it loses strength, the used stakes are gone */
@@ -1121,7 +1200,7 @@ LF.choreo = (function () {
       beats.push(beatFrom(cur, snap, T.build));
     }
 
-    evs = events.filter(function (ev) { return ev.type === 'charge'; });
+    evs = events.filter(function (ev) { return ev.type === 'charge' || (ev.phase === undefined && (ev.type === 'shieldBreak' || ev.type === 'combo')); });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, 200));

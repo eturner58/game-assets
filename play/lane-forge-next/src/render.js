@@ -724,6 +724,7 @@ LF.ui = {};
         A.draw(ctx, 'icons/' + A.iconName(A.tileName(kind, window.RUN)), sx, sy, 12, 12, A.tileColour(kind));
         S.text(ctx, String(sp[1]), sx + 10, sy + 12, 11, '#fff7dc');
       });
+      S.drawComboPips(ctx, S.comboIds({ H: (body ? body.H || 0 : 0) + (e.H || 0), S: (body ? body.S || 0 : 0) + (e.S || 0), B: (body ? body.B || 0 : 0) + (e.B || 0) }), x + 8, y + ENT_H - 4);
       tags = { tough: body ? body.tough : 0 };
       ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { tags[k] = Math.max(body && body[k] || 1, e[k] || 1); });
       S.drawTags(ctx, tags, x + 17, y - 4);

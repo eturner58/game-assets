@@ -275,6 +275,35 @@ LF.stage = (function () {
   };
 
   /* count badge: a dark disc with a light rim, centred on (x, y) */
+  /* the three combos: the name flashed when one fires, its colour (hex and rgb) and the steady marker's colour */
+  S.COMBO = {
+    shieldsword: { name: 'Shield wall', colour: '#8ec5ff', rgb: '142,197,255' },
+    lance: { name: 'Lance', colour: '#ffe27a', rgb: '255,226,122' },
+    cover: { name: 'Cover fire', colour: '#9fe8a8', rgb: '159,232,168' }
+  };
+
+  /* which combos a squad (or the staging area's pieces) already has assembled, from its own kit */
+  S.comboIds = function (u) {
+    var ids = [];
+    if (!u || !S.cfg || !S.cfg.combos) return ids;
+    if ((u.H || 0) > 0 && (u.S || 0) > 0) ids.push('shieldsword');
+    if (((u.H || 0) > 0 && (u.B || 0) > 0) || u.covered) ids.push('cover');
+    return ids;
+  };
+
+  /* small steady dots, one per assembled combo, with the first at (x, y) */
+  S.drawComboPips = function (ctx, ids, x, y) {
+    ids.forEach(function (id, j) {
+      ctx.beginPath();
+      ctx.arc(x + j * 10, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = S.COMBO[id].colour;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(40,28,18,0.92)';
+      ctx.stroke();
+    });
+  };
+
   S.badge = function (ctx, n, x, y, k) {
     k = k || 1;
     ctx.fillStyle = '#17140f';
@@ -370,6 +399,7 @@ LF.stage = (function () {
       S.badge(ctx, label, x + CW - 5 + (o.dx || 0), y - 1 + (o.dy || 0), o.rear ? 0.85 : 1);
     }
     if (!o.noNumber && n > 0) S.drawTags(ctx, obj, x + 2 + (o.dx || 0), y + LANE_H - 1 + (o.dy || 0));
+    if (!o.noNumber && n > 0) S.drawComboPips(ctx, S.comboIds(obj), x + 8 + (o.dx || 0), y + 8 + (o.dy || 0));
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     ctx.globalAlpha = 1;
   }
@@ -390,6 +420,30 @@ LF.stage = (function () {
     ctx.fill();
     ctx.restore();
   };
+
+  /* a shield-bearer's shield: a bright badge while it holds, a dimmed crossed-out one once it is broken (the art has no shieldless pose) */
+  function drawShieldMark(ctx, x, y, broken, alpha) {
+    var sx = x + CW - 24, sy = y + 3;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (broken) {
+      S.plate(ctx, sx - 2, sy - 2, 21, 21, 0.55);
+      ctx.globalAlpha = alpha * 0.5;
+      A.draw(ctx, 'icons/shield', sx, sy, 17, 17, '#9aa3ad');
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(40,28,18,0.92)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(sx + 1, sy + 16); ctx.lineTo(sx + 16, sy + 1); ctx.stroke();
+      ctx.strokeStyle = '#ff6a4a';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    } else {
+      S.plate(ctx, sx - 2, sy - 2, 21, 21, 0.72);
+      A.draw(ctx, 'icons/shield', sx, sy, 17, 17, '#9aa3ad');
+    }
+    ctx.restore();
+  }
 
   /* an enemy group is one sprite of its kind (the rubble thrower has its own) with the group's count on a plate */
   function drawEnemy(ctx, obj, x, y, o, now) {
@@ -416,6 +470,7 @@ LF.stage = (function () {
     if (!spr || !drawFigure(ctx, spr, { anim: st.anim, t: st.t, dead: dead, dx: st.dx, dy: st.dy }, cx, fy, bodyH, { enemy: true, moving: o.moving, noShadow: o.noShadow }, now, x)) blockFig(ctx, cx, fy, bodyH, true);
     ctx.restore();
     if (o.noNumber || obj.kind === 'greatshaman') return;
+    if (LF.counter(obj.kind, 'shield', false) && !dead) drawShieldMark(ctx, x, y, !!obj.broken || (track && track.breakAt !== undefined && ms >= track.breakAt), alpha);
     if (!obj.fixedLabel) {
       var px0 = x, py0 = y, num = Math.max(0, n);
       later(function () {
@@ -663,14 +718,20 @@ LF.stage = (function () {
     },
     text: function (ctx, f, u) {
       ctx.globalAlpha = u < 0.7 ? 1 : (1 - u) / 0.3;
-      S.text(ctx, f.str, f.x, f.y - 14 * S.easeOut(u), f.size || 13, f.fill || '#ffe9a8');
+      if (f.k) {
+        ctx.save();
+        ctx.translate(f.x, f.y - (f.rise === undefined ? 14 : f.rise) * S.easeOut(u));
+        ctx.scale(f.k * (u < 0.15 ? 0.6 + 0.4 * u / 0.15 : 1), f.k * (u < 0.15 ? 0.6 + 0.4 * u / 0.15 : 1));
+        S.text(ctx, f.str, 0, 0, f.size || 13, f.fill || '#ffe9a8');
+        ctx.restore();
+      } else S.text(ctx, f.str, f.x, f.y - 14 * S.easeOut(u), f.size || 13, f.fill || '#ffe9a8');
       ctx.globalAlpha = 1;
     },
     streak: function (ctx, f, u) {
       ctx.save();
       ctx.globalAlpha = (1 - u) * 0.65;
-      ctx.strokeStyle = '#fffbe8';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = f.colour || '#fffbe8';
+      ctx.lineWidth = f.width || 1.6;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(f.x, f.y);

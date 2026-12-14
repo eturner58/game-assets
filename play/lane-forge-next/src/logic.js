@@ -566,7 +566,7 @@ LF.clash = function (squad, enemy, config, behind) {
   var fallen = 0, dealt = 0, cut, spearDealt = 0, soaked = 0, base, hero, soldiers, armed, broke = null, extra, swRounds = 0, swFrom = null, ur = 0;
   var heroMult = LF.counter(enemy.kind, 'heroMult', 1);
   var m = cfg.mastery || {};
-  var soaks = (squad.H || 0) * (cfg.bulwark ? P.bulwark : 1) * (m.wall ? P.mWallSoak : 1) * (squad.xH || 1);
+  var soaks = (squad.H || 0) * (cfg.shieldSoak || 1) * (cfg.bulwark ? P.bulwark : 1) * (m.wall ? P.mWallSoak : 1) * (squad.xH || 1);
   var spearStrike = (squad.L || 0) * cfg.spearPower * (cfg.phalanx && (squad.H || 0) > 0 ? P.phalanx + ((squad.H || 0) - 1) * P.phalanxPer : 1) * (m.wall ? P.mWallSpear : 1) * (squad.xL || 1);
   var unarmed = m.horde ? P.mHordeStrike : (cfg.warband ? P.warband : 1), every = m.horde || cfg.warband ? 1 : (cfg.unarmedEvery || 1);
   if (cfg.combos && (squad.H || 0) > 0) {
@@ -1523,6 +1523,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
     groups = LF.findMatches(g, state.config);
   }
   events.push({ type: 'cascade', steps: wave });
+  var movedL = pts.some(function (p) { return p.L > 0; });
 
   for (c = 0; c < LF.COLS; c++) {
     t = pts[c];
@@ -1541,10 +1542,10 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
     bodyBefore = ent.body;
     res = LF.resolveLanePoints(t, { S: ent.S, B: ent.B, H: ent.H || 0, L: ent.L || 0 }, cfgLane);
     if (cfgAll.combos && res.charge) {
-      front = state.lanes[c][LF.ROWS - 1];
-      if (t.L > 0) res.charge.lance = 'cascade';
+      front = state.lanes[c].some(function (x) { return x && x.side === 'player' && x.L > 0; });
+      if (movedL) res.charge.lance = 'cascade';
       else if (waitBefore.L > 0 || (bodyBefore && bodyBefore.L > 0)) res.charge.lance = 'staging';
-      else if (front && front.side === 'player' && front.L > 0) res.charge.lance = 'follow';
+      else if (front) res.charge.lance = 'follow';
     }
     ent.S = res.waiting.S;
     ent.B = res.waiting.B;

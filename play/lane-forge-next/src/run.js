@@ -80,7 +80,8 @@ LF.battleConfig = function (run) {
   cfg.banner = run.banner;
   cfg.legend = run.legend;
   cfg.trample = LF.POWER.trample;
-  cfg.unarmedEvery = LF.POWER.unarmedEvery;
+  cfg.unarmedEvery = LF.currentStop(run).step >= LF.POWER.unarmedFrom ? LF.POWER.unarmedEvery : 1;
+  cfg.shieldSoak = LF.POWER.shieldSoak;
   cfg.combos = true;
   cfg.holdLine = true;
   cfg.pike = run.pike;

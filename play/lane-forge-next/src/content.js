@@ -72,7 +72,7 @@ LF.POWER = {
   stakeDiv: 5, startKillCap: 1, sharpKill: 2, palisadeKill: 3, stoneHold: 2, brickHold: 3, advCap: 6, raidBonus: 2, raidGrace: 1, rubbleCap: 6, throwEvery: 3,
   mWallSoak: 3, mWallSpear: 5, mHordeStrike: 3, mHordeBonus: 2, mSquad: 8, mCavDmg: 8, mCavPass: 4, mBow: 1.5, mFortKill: 2, mFortHold: 1, mFortCap: 3, mHero: 2, mHeroHp: 8,
   heroHp: 10, heroHeal: 3, heroCap: 16, heroStrike: 5, legendHp: 6, legendStrike: 8, heroArrive: 14,
-  echoDiv: 3, unarmedEvery: 2
+  echoDiv: 3, unarmedEvery: 2, unarmedFrom: 4, shieldSoak: 2
 };
 
 LF.POWER.shieldCharge = LF.COUNTERS.shieldgob.chargeDiv;
@@ -92,7 +92,7 @@ LF.DEFAULT_CONFIG = {
   swordPower: 2, bowPower: 1, spearPower: 1, chargeBonus: 0, squadBonus: 0, gateBonus: 0, firstHalf: false, trample: 0,
   enemyBase: 3, enemyGrowth: 6, spawnEvery: 2, bruteEvery: 4, bruteFrom: 6, archerEvery: 3, archerFrom: 99,
   shieldFrom: 99, shieldEvery: 5, shieldMult: 1, runnerFrom: 99, runnerEvery: 5, shamanFrom: 99, shamanEvery: 5, great: null,
-  unarmedEvery: 1, combos: false, holdLine: false
+  unarmedEvery: 1, shieldSoak: 1, combos: false, holdLine: false
 };
 LF.TILES.forEach(function (t) { if (t.weight > 0) LF.DEFAULT_CONFIG.weights[t.id] = t.weight; });
 
@@ -302,12 +302,13 @@ LF.slotKinds = function (run) {
   return LF.heldKinds(run).filter(function (k) { return k !== 'rubble'; });
 };
 
-// When the board holds the most kinds it can, a new tile card replaces one of these: weak starters first (in the order of LF.WEAK_KINDS),
-// then any held kind but soldiers, sticks and rocks. At most three are offered. Weeds go first, then mud, then scrap (the order of LF.WEAK_KINDS).
+// While the run holds a weak starter, a new tile card replaces one of them (round 14: a new kind never adds to the board while clutter
+// remains). With none held, at the cap it replaces any held kind but soldiers, sticks and rocks. At most three are offered. Weeds go first,
+// then mud, then scrap (the order of LF.WEAK_KINDS).
 LF.replaceChoices = function (run) {
   var held = LF.slotKinds(run), pool;
-  if (held.length < LF.MAX_KINDS) return [];
   pool = held.filter(function (k) { return LF.WEAK_KINDS.indexOf(k) >= 0; });
+  if (pool.length === 0 && held.length < LF.MAX_KINDS) return [];
   if (pool.length === 0) pool = held.filter(function (k) { return k !== 'person' && k !== 'sword' && k !== 'bow'; });
   return pool.sort(function (a, b) { return LF.WEAK_KINDS.indexOf(a) - LF.WEAK_KINDS.indexOf(b) || run.weights[a] - run.weights[b] || LF.ALL_KINDS.indexOf(a) - LF.ALL_KINDS.indexOf(b); }).slice(0, 3);
 };

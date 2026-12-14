@@ -634,13 +634,26 @@
     showMap();
   }
 
-  function campButton(id, iconName, symName, num, onTap) {
-    var b = el('button', 'camp-btn');
+  function campButton(id, iconName, symName, num, onTap, word, text) {
+    var b = el('button', 'camp-btn'), why = el('span', 'why', '?'), tip = el('div', 'tip', text);
     b.id = id;
     b.type = 'button';
     b.appendChild(icon(iconName, 'big'));
     if (symName) b.appendChild(icon(symName, 'sym'));
     if (num) b.appendChild(el('span', 'num', num));
+    b.appendChild(el('span', 'word', word));
+    why.setAttribute('role', 'button');
+    b.appendChild(why);
+    b.appendChild(tip);
+    why.addEventListener('click', function (e) {
+      e.stopPropagation();
+      b.classList.toggle('tipping');
+      if (b.classList.contains('tipping')) setTimeout(function () { b.classList.remove('tipping'); }, 3500);
+    });
+    tip.addEventListener('click', function (e) {
+      e.stopPropagation();
+      b.classList.remove('tipping');
+    });
     b.addEventListener('click', onTap);
     return b;
   }
@@ -649,9 +662,9 @@
     var pair = el('div', 'camp-pair'), choices = LF.campChoices(RUN);
     if (choices.length > 2) pair.className += ' three';
     choices.slice(0, 3).forEach(function (c) {
-      if (c === 'mend') pair.appendChild(campButton('camp-mend', 'relic-hearth', 'card-plus', '+' + (LF.MAP.campMend + RUN.campBonus), function () { leaveCamp('mend'); }));
-      else if (c === 'drill') pair.appendChild(campButton('camp-drill', 'hero-helmet', 'card-minus', '', showDrill));
-      else pair.appendChild(campButton('camp-drop', 'card-lock', 'card-minus', '', showDrop));
+      if (c === 'mend') pair.appendChild(campButton('camp-mend', 'relic-hearth', 'card-plus', '+' + (LF.MAP.campMend + RUN.campBonus), function () { leaveCamp('mend'); }, 'Repair', 'Repair the yard by ' + (LF.MAP.campMend + RUN.campBonus) + '.'));
+      else if (c === 'drill') pair.appendChild(campButton('camp-drill', 'hero-helmet', 'card-minus', '', showDrill, 'Thin', 'Pick a tile: one fewer of it on every board.'));
+      else pair.appendChild(campButton('camp-drop', 'card-lock', 'card-minus', '', showDrop, 'Remove', 'Pick a tile to remove for good; soldiers take its place.'));
     });
     showCard([head('campfire'), yardRow(RUN.yard), pair]);
   }

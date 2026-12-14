@@ -52,6 +52,11 @@ canvas { display: block; touch-action: none; }
 #panel .camp-pair { display: flex; gap: 12px; justify-content: center; margin: 0 0 12px; }
 #panel .camp-btn { position: relative; width: 140px; height: 160px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: inherit; color: #3b2f22; background: #f5ecd2; border: 3px solid #3d6b2a; border-radius: 14px; cursor: pointer; box-shadow: 0 4px 0 rgba(59, 47, 34, 0.55); }
 #panel .camp-btn:disabled { opacity: 0.35; }
+#panel .camp-btn .word { position: absolute; left: 0; right: 0; bottom: -22px; font-size: 13px; font-weight: bold; color: #3b2f22; text-align: center; }
+#panel .camp-btn .why { position: absolute; left: 4px; top: 4px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #3b2f22; background: #fbf4e0; color: #3b2f22; font: bold 13px/18px Verdana, sans-serif; text-align: center; cursor: pointer; }
+#panel .camp-btn .tip { position: absolute; inset: 0; box-sizing: border-box; padding: 6px; display: none; align-items: center; justify-content: center; background: rgba(40, 28, 18, 0.95); color: #fff7dc; border-radius: 9px; font-size: 12px; line-height: 1.25; text-align: center; }
+#panel .camp-btn.tipping .tip { display: flex; }
+#panel .camp-pair { margin-bottom: 24px; }
 #panel .camp-btn img.big { width: 96px; height: 96px; }
 #panel .camp-btn .sym { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; }
 #panel .camp-btn .num { position: absolute; right: 8px; top: 6px; font-size: 26px; font-weight: bold; }

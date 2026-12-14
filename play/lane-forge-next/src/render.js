@@ -655,6 +655,13 @@ LF.ui = {};
         })(u, c, r, beat ? beat.tracks[key] : null);
       }
     }
+    (snap.mud || []).forEach(function (cells, col) {
+      cells.forEach(function (count, row) {
+        var adj = beat && beat.mudAdj && beat.mudAdj[col + ',' + row];
+        if (adj) adj.forEach(function (a) { if (v.ms >= a.t0) count = a.count; });
+        if (count > 0) list.push({ y: -2000 + row, fn: function () { S.drawMudPatch(ctx, col, row, count, !!snap.lanes[col][row]); } });
+      });
+    });
     weeds.forEach(function (w) { list.push({ y: w.y, fn: function () { drawWeed(w, now); } }); });
     if (beat) beat.acts.forEach(function (a) { a(list, v.ms, now); });
     list.sort(function (a, b) { return a.y - b.y; });
@@ -703,7 +710,7 @@ LF.ui = {};
   }
 
   function drawEntrance(ent, beat, popK, popCols, now, ms) {
-    var c, x, y = ENT_Y, e, body, spares, i, sx, sy, tags;
+    var c, x, y = ENT_Y, e, body;
     for (c = 0; c < LF.COLS; c++) {
       x = c * CW;
       e = ent[c];
@@ -717,25 +724,10 @@ LF.ui = {};
         }
         ctx.globalAlpha = k;
         S.drawGroup(ctx, body, x - 15, y + 4, { s: 0.5 * (0.6 + 0.4 * k), noNumber: true, noHero: true }, now);
-        if ((body.G || 0) > 0) {
-          S.drawHeroFig(ctx, body, x + 15, y + 21 + drop, 38, { alpha: k }, now, null, 0);
-          S.drawHeroHp(ctx, x + 32, y + 8, body.G);
-        }
+        if ((body.G || 0) > 0) S.drawHeroFig(ctx, body, x + 15, y + 21 + drop, 38, { alpha: k }, now, null, 0);
         ctx.globalAlpha = 1;
-        if (body.n > S.MAXFIG) S.text(ctx, String(body.n), x + 15, y + 21, 11, '#fff7dc');
       }
-      spares = [['H', e.H || 0], ['S', e.S || 0], ['L', e.L || 0], ['B', e.B || 0]].filter(function (sp) { return sp[1] > 0; });
-      spares.forEach(function (sp, j) {
-        var kind = { H: 'shield', S: 'sword', L: 'spear', B: 'bow' }[sp[0]];
-        sx = x + 32 + (j % 2) * 14;
-        sy = y + 2 + Math.floor(j / 2) * 13;
-        A.draw(ctx, 'icons/' + A.iconName(A.tileName(kind, window.RUN)), sx, sy, 12, 12, A.tileColour(kind));
-        S.text(ctx, String(sp[1]), sx + 10, sy + 12, 11, '#fff7dc');
-      });
-      if (S.cfg && S.cfg.combos) S.drawComboPips(ctx, LF.entranceCombos({ body: body }), x + 8, y + ENT_H - 4);
-      tags = { tough: body ? body.tough : 0 };
-      ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { tags[k] = Math.max(body && body[k] || 1, e[k] || 1); });
-      S.drawTags(ctx, tags, x + 17, y - 4);
+      S.drawWaiting(ctx, x, y, body, e, S.cfg && S.cfg.combos ? LF.entranceCombos({ body: body }) : [], body ? body.G || 0 : 0);
     }
   }
 

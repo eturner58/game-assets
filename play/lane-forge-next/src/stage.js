@@ -33,7 +33,15 @@ LF.stage = (function () {
     ctx.fillText(str, x, y);
   };
 
+  /* the check behind the badge layout: while S.audit is an array, every plate, badge and combo dot drawn inside a lane or entrance cell
+     records its screen rectangle with that cell (S.cell); the page test reports overlaps and rectangles outside their cell */
+  S.audit = null;
+  S.cell = null;
+  function note(kind, x, y, w, h) { if (S.audit && S.cell) S.audit.push({ kind: kind, x: x, y: y, w: w, h: h, cell: S.cell }); }
+  S.note = note;
+
   S.plate = function (ctx, x, y, w, h, alpha) {
+    note('plate', x, y, w, h);
     ctx.fillStyle = 'rgba(40,28,18,' + (alpha === undefined ? 0.72 : alpha) + ')';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, w, h, Math.min(6, h / 2)); else ctx.rect(x, y, w, h);
@@ -179,7 +187,10 @@ LF.stage = (function () {
   var NO = {};
   /* enemy count plates wait until every figure of the lanes is down, so a squad drawn later never covers one */
   var plateQueue = null;
-  function later(fn) { if (plateQueue) plateQueue.push(fn); else fn(); }
+  function later(fn) {
+    var cell = S.cell, run = function () { var keep = S.cell; S.cell = cell; fn(); S.cell = keep; };
+    if (plateQueue) plateQueue.push(run); else run();
+  }
   S.beginPlates = function () { plateQueue = []; };
   S.flushPlates = function () { var q = plateQueue; plateQueue = null; if (q) q.forEach(function (fn) { fn(); }); };
 
@@ -270,10 +281,14 @@ LF.stage = (function () {
     return hp;
   };
 
-  S.drawHeroHp = function (ctx, x, y, hp) {
-    S.plate(ctx, x, y, 33, 14, 0.82);
-    LF.art.draw(ctx, 'icons/heart', x + 2, y + 1.5, 11, 11, '#d94a4a');
-    S.text(ctx, String(Math.max(0, hp)), x + 23, y + 11.5, 11, '#fff7dc');
+  /* the hero's hit points: a heart and the number on a plate, its top left corner (or, with right set, its top right corner) at (x, y) */
+  S.drawHeroHp = function (ctx, x, y, hp, right) {
+    var str = String(Math.max(0, hp)), w = Math.ceil(textWidth(ctx, str)) + 14;
+    if (right) x -= w;
+    S.plate(ctx, x, y, w, CHIPH, 0.88);
+    LF.art.draw(ctx, 'icons/heart', x + 1.5, y + 1, 10, 10, '#d94a4a');
+    S.text(ctx, str, x + w - 1.5 - textWidth(ctx, str) / 2, y + CHIPH - 2, 11, '#fff7dc');
+    return w;
   };
 
   /* count badge: a dark disc with a light rim, centred on (x, y) */
@@ -293,9 +308,36 @@ LF.stage = (function () {
     return ids;
   };
 
-  /* small steady dots, one per assembled combo, with the first at (x, y) */
+  /* ---------- badges: one compact row per squad, inside its own cell ---------- */
+  /* Bottom row, in three fixed slots from the left edge: soldiers, strike per clash round, toughness. Top row: combo dots at the left,
+     the weapon multiplier after them, the hero's hit points at the right. A faint weapon or heart picture sits behind the strike and
+     toughness numbers so two-digit late-run numbers still fit the 60 px cell. */
+  var CHIPH = 12, SLOT = 19.3;
+  S.CHIPH = CHIPH;
+  function textWidth(ctx, str) { ctx.font = 'bold 11px Verdana, sans-serif'; return ctx.measureText(str).width; }
+  function shown(v) { return String(Math.min(99, Math.round(v))); }
+
+  /* one chip with its left edge at x: a dark plate and the number; returns its width. With an icon, a small picture of the weapon or
+     heart sits just above the number (the row has no room beside it for two-digit numbers). */
+  S.chip = function (ctx, str, x, y, colour, icon, inside) {
+    var w = Math.min(SLOT - 0.5, Math.ceil(textWidth(ctx, str)) + 3);
+    S.plate(ctx, x, y, w, CHIPH, 0.88);
+    if (icon && inside) {
+      ctx.save();
+      ctx.globalAlpha *= 0.55;
+      A.draw(ctx, icon, x + w / 2 - 5, y + 1, 10, 10, colour);
+      ctx.restore();
+    } else if (icon) {
+      note('icon', x + w / 2 - 4, y - 7, 8, 8);
+      A.draw(ctx, icon, x + w / 2 - 4, y - 7, 8, 8, colour);
+    }
+    S.text(ctx, str, x + w / 2, y + CHIPH - 2, 11, colour);
+    return w;
+  };
+
   S.drawComboPips = function (ctx, ids, x, y) {
     ids.forEach(function (id, j) {
+      note('pip', x + j * 10 - 5, y - 5, 10, 10);
       ctx.beginPath();
       ctx.arc(x + j * 10, y, 4, 0, Math.PI * 2);
       ctx.fillStyle = S.COMBO[id].colour;
@@ -306,32 +348,28 @@ LF.stage = (function () {
     });
   };
 
-  S.badge = function (ctx, n, x, y, k) {
-    k = k || 1;
-    ctx.fillStyle = '#17140f';
-    ctx.beginPath();
-    ctx.arc(x, y, Math.max(7.5, 8.5 * k), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fff7dc';
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
-    ctx.font = 'bold 11px Verdana, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff7dc';
-    ctx.fillText(String(n), x, y + 4);
+  /* the bottom row for a squad or a waiting squad whose cell has its top left corner at (x, y) and the given height */
+  S.drawBadgeRow = function (ctx, u, x, y, h, count, strike, blocked, inside) {
+    var by = y + h - CHIPH - 0.5;
+    if (count > 0) S.chip(ctx, shown(count), x + 1, by, '#fff7dc');
+    if (strike > 1 || blocked) S.chip(ctx, blocked ? '0' : shown(strike), x + 1 + SLOT, by, blocked ? '#ff9a8a' : '#ffe9a8', 'icons/' + A.iconName((S.cfg && S.cfg.melee) || 'stick'), inside);
+    if ((u.tough || 0) > 0) S.chip(ctx, shown(u.tough), x + 1 + 2 * SLOT, by, '#8ec5ff', 'icons/heart', inside);
   };
 
-  /* toughness (shield blue "+N") and the weapon multiplier (gold "xN") of a squad, as small plates with their lower left corner at (x, y) */
-  S.drawTags = function (ctx, obj, x, y) {
-    var tags = [], m = Math.max(obj.xS || 1, obj.xL || 1, obj.xB || 1, obj.xH || 1), px = x;
-    if (m > 1) tags.push({ t: 'x' + m, c: '#ffd36a' });
-    if ((obj.tough || 0) > 0) tags.push({ t: '+' + obj.tough, c: '#8ec5ff' });
-    tags.forEach(function (g) {
-      var w = g.t.length * 7.4 + 4;
-      S.plate(ctx, px, y - 14, w, 14, 0.88);
-      S.text(ctx, g.t, px + w / 2, y - 2.5, 11, g.c);
-      px += w + 1;
-    });
+  /* the top row from the left edge up to `right`: combo dots first, then (waiting squads only) the hero's hit points, then the weapon
+     multiplier; an item that does not fit before `right` is left out, so nothing ever overlaps */
+  S.drawTopRow = function (ctx, u, ids, x, y, right, hp) {
+    var tx = x + 1, m = Math.max(u.xS || 1, u.xL || 1, u.xB || 1, u.xH || 1), w, shownIds = ids.filter(function (id, j) { return tx + (j + 1) * 10 <= right; });
+    S.drawComboPips(ctx, shownIds, tx + 5, y + 6);
+    tx += shownIds.length * 10 + (shownIds.length ? 1 : 0);
+    if (hp > 0) {
+      w = Math.ceil(textWidth(ctx, String(hp))) + 14;
+      if (tx + w <= right) tx += S.drawHeroHp(ctx, tx, y + 1, hp) + 1;
+    }
+    if (m > 1) {
+      w = Math.ceil(textWidth(ctx, 'x' + m)) + 3;
+      if (tx + w <= right) S.chip(ctx, 'x' + m, tx, y + 0.5, '#ffd36a');
+    }
   };
 
   /* draw one lane object (a squad or an enemy group) with its top-left corner at (x, y).
@@ -341,6 +379,33 @@ LF.stage = (function () {
     if (obj.air && !o.grounded) { S.drawAir(ctx, obj, x, y, o, now); return; }
     if (obj.side === 'enemy') drawEnemy(ctx, obj, x, y, o, now);
     else drawSquad(ctx, obj, x, y, o, now);
+    S.cell = null;
+  };
+
+  /* the badges of a waiting squad and its loose weapons, in the entrance cell whose top left corner is (x, y): the same bottom row as a
+     squad in the lane, combo dots, multiplier and the hero's hit points on the top left, loose weapons (a faint picture behind each
+     number) on the top right */
+  S.drawWaiting = function (ctx, x, y, body, e, ids, hp) {
+    var m, spares, row1 = [], row2 = [], used = 0;
+    S.cell = { x: x, y: y, w: CW, h: ENT_H };
+    if (body && body.n > 0) S.drawBadgeRow(ctx, body, x, y, ENT_H, body.n, S.cfg ? LF.squadStrike(body, S.cfg) : 0, false, true);
+    spares = [['H', e.H || 0, 'shield'], ['S', e.S || 0, 'sword'], ['L', e.L || 0, 'spear'], ['B', e.B || 0, 'bow']].filter(function (sp) { return sp[1] > 0; });
+    spares.forEach(function (sp) {
+      var item = { kind: sp[2], str: shown(sp[1]), w: Math.ceil(textWidth(ctx, shown(sp[1]))) + 12 };
+      if (used + item.w + 1 <= CW - 2) { row1.push(item); used += item.w + 1; } else if (!(body && body.n > 0)) row2.push(item);
+    });
+    [[row1, y + 1], [row2, y + 2 + CHIPH]].forEach(function (rw) {
+      var tot = rw[0].reduce(function (t, it) { return t + it.w + 1; }, 0), sx = x + CW - tot;
+      rw[0].forEach(function (it) {
+        S.plate(ctx, sx, rw[1], it.w, CHIPH, 0.88);
+        A.draw(ctx, 'icons/' + A.iconName(A.tileName(it.kind, window.RUN)), sx + 2, rw[1] + 2, 8, 8, A.tileColour(it.kind));
+        S.text(ctx, it.str, sx + it.w - 1.5 - textWidth(ctx, it.str) / 2, rw[1] + CHIPH - 2, 11, '#fff7dc');
+        sx += it.w + 1;
+      });
+    });
+    m = { xS: Math.max((body && body.xS) || 1, e.xS || 1), xL: Math.max((body && body.xL) || 1, e.xL || 1), xB: Math.max((body && body.xB) || 1, e.xB || 1), xH: Math.max((body && body.xH) || 1, e.xH || 1) };
+    S.drawTopRow(ctx, m, ids, x, y, x + CW - used - 1, hp);
+    S.cell = null;
   };
 
   function shifted(o, x, y) {
@@ -355,22 +420,11 @@ LF.stage = (function () {
     return out;
   }
 
-  /* what the squad hits for each clash round (every soldier strikes): a small sword plate, shown once it is more than a single blow */
-  function drawStrike(ctx, obj, x, y, alpha, blocked) {
-    var v = blocked ? 0 : LF.squadStrike(obj, S.cfg), str = String(Math.round(v)), w = 15 + str.length * 7;
-    if (!(v > 1) && !blocked) return;
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.92;
-    S.plate(ctx, x + 22 - w, y, w, 13, 0.88);
-    A.draw(ctx, 'icons/' + A.iconName(S.cfg.melee || 'stick'), x + 24 - w, y + 1.5, 10, 10, '#fff7dc');
-    S.text(ctx, str, x + 19 - str.length * 3.5, y + 11, 11, blocked ? '#ff9a8a' : '#ffe9a8');
-    ctx.restore();
-  }
-
   function drawSquad(ctx, obj, x, y, o, now) {
     var figs, n, i, f, p, st, fs, order = [], sc = o.s || 1, track = o.track, ms = o.ms || 0, h, alpha = o.alpha === undefined ? 1 : o.alpha;
     var hero = (obj.G || 0) > 0 && !o.noHero, hs = hero ? 0.85 : 1, hx = hero ? 9 * sc : 0, kk = 0, deadTotal, pos, q, label, hpNow, cx0, cy0, sh = shifted(o, x, y);
     x = sh.x; y = sh.y;
+    S.cell = { x: x + (o.dx || 0), y: y + (o.dy || 0), w: CW, h: LANE_H };
     figs = S.figList(obj);
     n = figs.length;
     if (n === 0 && !hero) return;
@@ -404,17 +458,21 @@ LF.stage = (function () {
       if (!set || !drawFigure(ctx, set, { anim: it.st.anim, t: it.st.t, dead: it.st.dead, dx: 0, dy: it.st.dy }, px, py, h, o, now, it.i * 90)) blockFig(ctx, px, py, h, false);
     });
     ctx.globalAlpha = alpha;
-    if (hero) {
-      hpNow = S.drawHeroFig(ctx, obj, x + 20 * sc + (o.dx || 0), y + LANE_H - 4 + (o.dy || 0), 80 * sc, o, now, track, ms);
-      if (!o.noNumber && hpNow > 0) S.drawHeroHp(ctx, x + 32, y - 12, hpNow);
-    }
+    if (hero) hpNow = S.drawHeroFig(ctx, obj, x + 20 * sc + (o.dx || 0), y + LANE_H - 4 + (o.dy || 0), 80 * sc, o, now, track, ms);
     label = numAt(track, ms, obj.n);
-    if (label > n && label > 3 && n > 0 && !o.noNumber && !obj.fixedLabel) {
-      S.badge(ctx, label, x + CW - 5 + (o.dx || 0), y - 1 + (o.dy || 0), o.rear ? 0.85 : 1);
+    if (!o.noNumber) {
+      later((function (bx, by, lab, hp, calm) {
+        return function () {
+          var right = bx + CW - 1;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (lab > 0 && n > 0) S.drawBadgeRow(ctx, obj, bx, by, LANE_H, lab, calm ? LF.squadStrike(obj, S.cfg) : 0, o.blocked);
+          if (hp > 0) right -= S.drawHeroHp(ctx, right, by + 0.5, hp, true) + 1;
+          S.drawTopRow(ctx, obj, S.comboIds(obj), bx, by, right);
+          ctx.restore();
+        };
+      })(x + (o.dx || 0), y + (o.dy || 0), label, hero ? hpNow : 0, !!S.cfg && !(track && track.dead > 0)));
     }
-    if (!o.noNumber && n > 0) S.drawTags(ctx, obj, x + 2 + (o.dx || 0), y + LANE_H - 1 + (o.dy || 0));
-    if (!o.noNumber && n > 0) S.drawComboPips(ctx, S.comboIds(obj), x + 8 + (o.dx || 0), y + 8 + (o.dy || 0));
-    if (!o.noNumber && n > 0 && S.cfg && !(track && track.dead > 0)) drawStrike(ctx, obj, x + CW - 25 + (o.dx || 0), y + LANE_H - 13 + (o.dy || 0), alpha, o.blocked);
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     ctx.globalAlpha = 1;
   }
@@ -436,27 +494,32 @@ LF.stage = (function () {
     ctx.restore();
   };
 
-  /* a shield-bearer's shield: a bright badge while it holds, a dimmed crossed-out one once it is broken (the art has no shieldless pose) */
+  /* a mud patch lying on a lane cell: the splat flat on the ground, with its count when more than one is stacked and nobody stands on it */
+  S.drawMudPatch = function (ctx, col, row, count, occupied) {
+    var x = col * CW + CW / 2, fy = S.rowY(row) + LANE_H - 3;
+    S.drawMudSplat(ctx, x, fy, 1);
+    if (count > 1 && !occupied) S.text(ctx, 'x' + count, x, fy - 4, 11, '#e8c9a0');
+  };
+
+  /* a shield-bearer's shield: a bright badge while it holds, a dimmed crossed-out one once it is broken (the art has no shieldless pose);
+     it keeps the top right corner of the cell */
   function drawShieldMark(ctx, x, y, broken, alpha) {
-    var sx = x + CW - 24, sy = y + 3;
+    var sx = x + CW - 16, sy = y + 2;
     ctx.save();
     ctx.globalAlpha = alpha;
+    S.plate(ctx, sx - 1, sy - 1, 15, 15, broken ? 0.55 : 0.72);
     if (broken) {
-      S.plate(ctx, sx - 2, sy - 2, 21, 21, 0.55);
       ctx.globalAlpha = alpha * 0.5;
-      A.draw(ctx, 'icons/shield', sx, sy, 17, 17, '#9aa3ad');
+      A.draw(ctx, 'icons/shield', sx, sy, 13, 13, '#9aa3ad');
       ctx.globalAlpha = alpha;
       ctx.lineCap = 'round';
       ctx.strokeStyle = 'rgba(40,28,18,0.92)';
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(sx + 1, sy + 16); ctx.lineTo(sx + 16, sy + 1); ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(sx + 1, sy + 12); ctx.lineTo(sx + 12, sy + 1); ctx.stroke();
       ctx.strokeStyle = '#ff6a4a';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
-    } else {
-      S.plate(ctx, sx - 2, sy - 2, 21, 21, 0.72);
-      A.draw(ctx, 'icons/shield', sx, sy, 17, 17, '#9aa3ad');
-    }
+    } else A.draw(ctx, 'icons/shield', sx, sy, 13, 13, '#9aa3ad');
     ctx.restore();
   }
 
@@ -464,6 +527,7 @@ LF.stage = (function () {
   function drawEnemy(ctx, obj, x, y, o, now) {
     var spr = A.enemySprite(obj), track = o.track, ms = o.ms || 0, sh = shifted(o, x, y), st, alpha, n, cx, fy, i, total, dead = false, k, d, bodyH;
     x = sh.x; y = sh.y;
+    S.cell = { x: x + (o.dx || 0), y: y + (o.dy || 0), w: CW, h: LANE_H };
     st = figState(track, 0, { slot: 'E' }, ms, now, 1);
     if (st.dead) {
       total = S.shownCount(obj.n);
@@ -489,24 +553,26 @@ LF.stage = (function () {
     if (!obj.fixedLabel) {
       var px0 = x, py0 = y, num = Math.max(0, n);
       later(function () {
-        S.plate(ctx, px0 + CW - 25, py0 + LANE_H - 15, 24, 15, 0.8);
-        S.text(ctx, String(num), px0 + CW - 13, py0 + LANE_H - 3.5, 11, '#fff7dc');
+        var str = shown(num), w = Math.min(SLOT - 0.5, Math.ceil(textWidth(ctx, str)) + 3);
+        S.chip(ctx, str, px0 + CW - 1 - w, py0 + LANE_H - CHIPH - 0.5, '#fff7dc');
       });
     }
-    if (obj.stun && !inMud(obj)) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
-    if (inMud(obj)) S.text(ctx, mudTurns(obj) > 1 ? 'x' + mudTurns(obj) : 'stuck', x + 17, y + 9, 11, '#e8c9a0');
-    if (obj.fixedLabel && n > 0) {
-      S.plate(ctx, x + 2, y + 6, 24, 15, 0.82);
-      S.text(ctx, String(n), x + 14, y + 17.5, 11, '#ffb0a0');
+    if (obj.stun && !inMud(obj)) S.text(ctx, 'zz', x + 17, y + 9, 9, '#cfe8ff');
+    if (inMud(obj)) {
+      var lab = mudTurns(obj) > 1 ? 'x' + mudTurns(obj) : 'stuck';
+      note('label', x + 17 - textWidth(ctx, lab) / 2, y - 1, textWidth(ctx, lab), 11);
+      S.text(ctx, lab, x + 17, y + 9, 11, '#e8c9a0');
     }
+    if (obj.fixedLabel && n > 0) S.chip(ctx, shown(n), x + 1, y + 1, '#ffb0a0');
     if (typeof obj.hold === 'number' && o.row === LF.ROWS - 1) drawHeld(ctx, x, y, obj.hold);
   }
 
   /* a group held by the base's rocks: a stone pile under its feet with the turns it still holds */
   function drawHeld(ctx, x, y, turns) {
+    var lab = turns > 0 ? 'hold ' + (turns + 1) : 'held', w = Math.ceil(textWidth(ctx, lab)) + 4;
     S.drawBaseIcon(ctx, 'rocks', x + 11, y + LANE_H - 7, 17);
-    S.plate(ctx, x + 2, y + 1, 46, 14, 0.78);
-    S.text(ctx, turns > 0 ? 'hold ' + (turns + 1) : 'held', x + 25, y + 12, 11, '#e8e2d2');
+    S.plate(ctx, x + 1, y + 1, w, CHIPH, 0.78);
+    S.text(ctx, lab, x + 1 + w / 2, y + CHIPH - 1, 11, '#e8e2d2');
   }
   S.drawHeld = drawHeld;
 

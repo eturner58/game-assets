@@ -542,7 +542,7 @@ LF.newGame = function (seed, config) {
     grid: null, lanes: [], entrance: [], telegraphs: [],
     turn: 0, over: false, won: false, rng: rng, seed: seed,
     config: cfg, gateHp: cfg.type === 'gate' ? cfg.gateHp : null, telegraphCount: 0, freeCount: 0, base: [],
-    heights: cfg.yard.slice(), raiders: [], air: [], unitId: 0, fuse: LF.emptyFuse(), greatSpawned: false, shiftPlan: null, stakeKill: Math.max(1, Math.ceil(cfg.enemyBase / LF.POWER.stakeDiv))
+    heights: cfg.yard.slice(), raiders: [], air: [], unitId: 0, fuse: LF.emptyFuse(), mud: [], greatSpawned: false, shiftPlan: null, stakeKill: Math.max(1, Math.ceil(cfg.enemyBase / LF.POWER.stakeDiv))
   };
   var c, r;
   state.grid = LF.randomBoard(rng, cfg, state.heights, cfg.curse || 0);
@@ -558,6 +558,7 @@ LF.newGame = function (seed, config) {
     state.base.push({ stakes: 0, rocks: 0 });
     state.raiders.push(null);
     state.air.push(lane.slice());
+    state.mud.push(new Array(LF.ROWS).fill(0));
   }
   LF.chooseTelegraphs(state);
   return state;
@@ -957,6 +958,7 @@ LF.enemyStepOnce = function (state, c, r, events) {
       L[r + 1] = e;
       L[r] = null;
       events.push({ type: 'enemyStep', col: c, from: r, to: r + 1, push: true });
+      LF.mudCatch(state, c, r + 1, e, events);
       return 'moved';
     }
     return 'stopped';
@@ -965,6 +967,7 @@ LF.enemyStepOnce = function (state, c, r, events) {
   L[r + 1] = e;
   L[r] = null;
   events.push({ type: 'enemyStep', col: c, from: r, to: r + 1 });
+  LF.mudCatch(state, c, r + 1, e, events);
   return 'moved';
 };
 
@@ -986,6 +989,7 @@ LF.passThrough = function (state, c, r, events) {
   L[r + 2] = e;
   L[r] = null;
   events.push({ type: 'enemyStep', col: c, from: r, to: r + 2, pass: true });
+  LF.mudCatch(state, c, r + 2, e, events);
 };
 
 LF.enemyAct = function (state, c, r, events) {
@@ -993,7 +997,7 @@ LF.enemyAct = function (state, c, r, events) {
   mark = events.length;
   res = LF.enemyStepOnce(state, c, r, events);
   if (res === 'moved' && LF.ENEMIES[e.kind].curser) LF.layCurse(state, c, e, events);
-  if (res === 'moved' && e.kind === 'runner') {
+  if (res === 'moved' && e.kind === 'runner' && !e.stun) {
     for (rr = r + 1; rr < LF.ROWS; rr++) if (state.lanes[c][rr] === e) where = rr;
     if (where < 0) return;
     LF.enemyStepOnce(state, c, where, events);
@@ -1487,30 +1491,41 @@ LF.groupLane = function (gr) {
   return best;
 };
 
-// Scrap chips the enemy group nearest the base in its lane for 1 plus 1 per tile beyond three. Mud bogs down that group so its next move is lost; a 4-match also bogs the next group behind, a 5-match the next. Nothing scales; flyers are not touched.
-// One scrap or mud tile, in its own lane. bogged: the groups this move's mud has already bogged.
-LF.weakTile = function (state, x, events, bogged) {
-  var L = state.lanes[x.col], r, near = -1, pick = -1, e;
-  for (r = LF.ROWS - 1; r >= 0; r--) {
-    if (!L[r] || L[r].side !== 'enemy') continue;
-    if (near < 0) near = r;
-    if (x.kind === 'scrap' || (pick < 0 && bogged.indexOf(L[r]) < 0)) { pick = r; break; }
-  }
-  if (x.kind === 'scrap') {
-    if (pick < 0) {
-      events.push({ type: 'scrap', col: x.col, row: null, dmg: 0 });
-      return;
-    }
-    if (LF.shielded(L[pick])) {
-      events.push({ type: 'scrap', col: x.col, row: pick, dmg: 0, shielded: true });
-      return;
-    }
-    events.push({ type: 'scrap', col: x.col, row: pick, dmg: 1 });
-    LF.hitEnemy(state, x.col, pick, 1, pick, events);
+// One scrap chip (round 18): it hits the enemy group nearest the base within P.throwRange cells of the entrance in lane c, as the lane
+// stands now, for P.scrapDmg; a shielded shield-bearer shrugs it off; with none in range it lands at the range limit and misses.
+LF.scrapChip = function (state, c, events) {
+  var L = state.lanes[c], r, pick = -1, far = LF.ROWS - LF.POWER.throwRange;
+  for (r = LF.ROWS - 1; r >= far; r--) if (L[r] && L[r].side === 'enemy') { pick = r; break; }
+  if (pick < 0) {
+    events.push({ type: 'scrap', col: c, row: null, dmg: 0, landed: far, miss: true });
     return;
   }
+  if (LF.shielded(L[pick])) {
+    events.push({ type: 'scrap', col: c, row: pick, dmg: 0, shielded: true });
+    return;
+  }
+  events.push({ type: 'scrap', col: c, row: pick, dmg: LF.POWER.scrapDmg });
+  LF.hitEnemy(state, c, pick, LF.POWER.scrapDmg, pick, events);
+};
+
+// One scrap or mud tile, thrown from its lane's entrance up to P.throwRange cells (round 16). Scrap throws P.scrapChips chips (round 18),
+// each hitting the enemy group nearest the base in range, as it stands when the chip lands, for P.scrapDmg; with none in range a chip
+// lands at the range limit and misses (LF.scrapChip). Mud bogs a group in range (groups first, then extra lost moves); with none in range it lies as a patch at the range limit until a group steps onto it (LF.mudCatch). Flyers are not touched.
+// bogged: the groups this move's mud has already bogged.
+LF.weakTile = function (state, x, events, bogged) {
+  var L = state.lanes[x.col], r, i, near = -1, pick = -1, e, far = LF.ROWS - LF.POWER.throwRange;
+  if (x.kind === 'scrap') {
+    for (i = 0; i < LF.POWER.scrapChips; i++) LF.scrapChip(state, x.col, events);
+    return;
+  }
+  for (r = LF.ROWS - 1; r >= far; r--) {
+    if (!L[r] || L[r].side !== 'enemy') continue;
+    if (near < 0) near = r;
+    if (pick < 0 && bogged.indexOf(L[r]) < 0) { pick = r; break; }
+  }
   if (near < 0) {
-    events.push({ type: 'mud', col: x.col, row: null, turns: 0 });
+    state.mud[x.col][far] += 1;
+    events.push({ type: 'mud', col: x.col, row: null, turns: 0, patch: far, count: state.mud[x.col][far] });
     return;
   }
   if (pick < 0) pick = near;
@@ -1518,6 +1533,16 @@ LF.weakTile = function (state, x, events, bogged) {
   e.stun = (e.stun === true ? 1 : (e.stun || 0)) + 1;
   if (bogged.indexOf(e) < 0) bogged.push(e);
   events.push({ type: 'mud', col: x.col, row: pick, turns: e.stun });
+};
+
+// A mud patch waits on its cell: the first enemy group to step onto it toward the base loses one move and uses one patch (round 16).
+// Returns true when it caught the group.
+LF.mudCatch = function (state, c, r, e, events) {
+  if (!state.mud || !(state.mud[c][r] > 0)) return false;
+  state.mud[c][r] -= 1;
+  e.stun = (e.stun === true ? 1 : (e.stun || 0)) + 1;
+  events.push({ type: 'mudCatch', col: c, row: r, turns: e.stun, left: state.mud[c][r] });
+  return true;
 };
 
 // How a squad at the entrance assembled each combo it holds (squad.via = {shieldsword, cover}): kept from the squad that was already

@@ -11,7 +11,7 @@ LF.TILES = [
   { id: 'rubble', label: 'Rubble', tint: '#d9d2c6', colour: '#7b6f5f', sprite: 'rubble', weight: 0 },
   { id: 'hero', label: 'Hero', tint: '#f3dc8c', colour: '#b8860b', sprite: 'hero', weight: 0 },
   { id: 'weeds', label: 'Weeds', tint: '#a9c98a', colour: '#6b8f45', sprite: 'weeds', weight: 0 },
-  { id: 'scrap', label: 'Scrap', tint: '#c9c2b8', colour: '#8a8378', sprite: 'scrap', weight: 0 },
+  { id: 'scrap', label: 'Scrap', tint: '#c9c2b8', colour: '#8a8378', sprite: 'scrap', weight: 0, text: 'Throws 3 chips up the lane; each hits the nearest enemy in range for 1.' },
   { id: 'grave', label: 'Grave', tint: '#9aa0a8', colour: '#4a4f57', sprite: 'grave', weight: 0 },
   { id: 'ember', label: 'Ember', tint: '#f0a070', colour: '#c0502a', sprite: 'ember', weight: 0 },
   { id: 'mud', label: 'Mud', tint: '#8a6b4a', colour: '#5e4630', sprite: 'mud', weight: 0 }
@@ -72,7 +72,7 @@ LF.POWER = {
   stakeDiv: 5, startKillCap: 1, sharpKill: 2, palisadeKill: 3, stoneHold: 2, brickHold: 3, raidBonus: 2, raidGrace: 1, rubbleCap: 6, throwEvery: 3,
   mWallSoak: 3, mWallSpear: 5, mHordeStrike: 3, mHordeBonus: 2, mSquad: 8, mCavDmg: 8, mCavPass: 4, mBow: 1.5, mFortKill: 2, mFortHold: 1, mHero: 2, mHeroHp: 8,
   heroHp: 10, heroHeal: 3, heroCap: 16, heroStrike: 5, legendHp: 6, legendStrike: 8, heroArrive: 14,
-  echoDiv: 3, shieldSoak: 2, lancePass: 1, lancers: 2
+  echoDiv: 3, shieldSoak: 2, lancePass: 1, lancers: 2, throwRange: 4, scrapChips: 3, scrapDmg: 1
 };
 
 LF.POWER.shieldCharge = LF.COUNTERS.shieldgob.chargeDiv;

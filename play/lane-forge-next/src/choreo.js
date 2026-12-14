@@ -40,7 +40,7 @@ LF.choreo = (function () {
     step: 'act', enemyStep: 'act', enter: 'act', spawn: 'act', leave: 'act', gateHit: 'act', airStep: 'act',
     cascade: 'grid', scrap: 'act', curse: 'act', fuse: 'act', graveRise: 'act', emberSpread: 'act', curseCleared: 'act',
     bossDriven: 'act', shiftTelegraph: 'act', laneShift: 'act', bossDown: 'act',
-    stakes: 'act', mud: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
+    stakes: 'act', mud: 'act', mudCatch: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
     shieldBreak: 'act', combo: 'act', shoulder: 'act',
     unstun: 'replay'
   };
@@ -57,6 +57,7 @@ LF.choreo = (function () {
       telegraphs: s.telegraphs.map(function (t) { return Object.assign({}, t); }),
       gateHp: s.gateHp,
       base: (s.base || []).map(function (b) { return { stakes: b.stakes, rocks: b.rocks }; }),
+      mud: (s.mud || []).map(function (col) { return col.slice(); }),
       raiders: (s.raiders || []).map(function (r) { return r && typeof r === 'object' ? r.n : (r || 0); })
     };
   }
@@ -181,6 +182,12 @@ LF.choreo = (function () {
         if (h.killed) L[ev.col][h.row] = null;
         else { e.n -= h.dmg; e.stun = true; }
       });
+    } else if (ev.type === 'mud' && typeof ev.patch === 'number') {
+      if (snap.mud[ev.col]) snap.mud[ev.col][ev.patch] = ev.count;
+    } else if (ev.type === 'mudCatch') {
+      if (snap.mud[ev.col]) snap.mud[ev.col][ev.row] = ev.left;
+      e = L[ev.col] && L[ev.col][ev.row];
+      if (e) { e.stun = ev.turns > 0 ? ev.turns : true; e.mud = Math.max(1, ev.turns || 1); }
     } else if (ev.type === 'mud') {
       e = typeof ev.row === 'number' && L[ev.col] && L[ev.col][ev.row];
       if (e) { e.stun = ev.turns > 0 ? ev.turns : true; e.mud = Math.max(1, ev.turns || 1); }
@@ -210,6 +217,7 @@ LF.choreo = (function () {
   /* ---------- beat builder ---------- */
   var curGridPre = null;
   var curRiderKit = {};
+  var THROW = 430;
 
   /* weapons taken by a squad waiting at the entrance: each kind's icon flies from the loose-weapon spot onto the squad */
   function armFlight(ev) {
@@ -231,7 +239,7 @@ LF.choreo = (function () {
     this.moveOnly = moveOnly;
     this.hide = {}; this.hideEnt = {}; this.hideTel = {}; this.hideBase = {}; this.hideRaider = {}; this.moved = {};
     this.tracks = {}; this.acts = []; this.overs = []; this.fx = []; this.marks = []; this.pend = []; this.weedHits = [];
-    this.baseTl = {}; this.raiderTl = {};
+    this.baseTl = {}; this.raiderTl = {}; this.mudAdj = {};
     this.end = 0; this.shooters = {}; this.skip = {}; this.hudT = null;
   }
   Builder.prototype.lag = function (col) { return col * (this.moveOnly ? 18 : 45); };
@@ -722,25 +730,32 @@ LF.choreo = (function () {
   };
 
   /* a hound without a spear in its way runs through the squad: hits it on the way and carries on */
-  /* a rider with a bow shoots the enemy level with him in each neighbouring lane as he passes; its hit and kill are staged here */
-  ACTS.mountedShot = function (B, ev, i, evs) {
-    var tgt = clone(B, ev.col, ev.row), t0 = B.chargeLag[ev.from] || 0, tF = t0 + 520 * (ROWS - ev.row + 0.3) / (ROWS + 0.5), tA = tF + 190, y = S.rowY(ev.row) + LH * 0.55;
-    var tr, nAfter, nx = evs[i + 1], nk = evs[i + 2];
+  /* the cell's group takes a thrown or shot hit at tA: it flinches, its count drops, the damage floats; its hit and kill events (the next
+     one or two in the list) are staged here, so they are skipped when the list reaches them */
+  function landHit(B, col, row, dmg, tA, i, evs) {
+    var tgt = clone(B, col, row), nx = evs[i + 1], nk = evs[i + 2], tr, nAfter;
     if (!tgt) return;
-    if (nx && nx.type === 'hit' && nx.col === ev.col && nx.row === ev.row) B.skip['done' + (i + 1)] = true;
-    if (nk && nk.type === 'kill' && nk.col === ev.col && nk.row === ev.row) B.skip['done' + (i + 2)] = true;
-    B.proj('arrow', tF, 190, cx(ev.from) + (ev.col > ev.from ? 8 : -8), y - 6, cx(ev.col) + (ev.col > ev.from ? -10 : 10), y, 16, 0);
-    tr = B.track(ev.col, ev.row);
-    nAfter = tgt.n - ev.dmg;
+    if (nx && nx.type === 'hit' && nx.col === col && nx.row === row) B.skip['done' + (i + 1)] = true;
+    if (nk && nk.type === 'kill' && nk.col === col && nk.row === row) B.skip['done' + (i + 2)] = true;
+    tr = B.track(col, row);
+    nAfter = tgt.n - dmg;
     tr.plays.push({ t0: tA, anim: 'flinch', gap: 20 });
     tr.nums.push({ t0: tA, n: Math.max(0, nAfter) });
     if (nAfter <= 0) {
       tr.killed = true;
       casualties(tr, tgt.n, 0, tA, { gap: 35 });
     } else casualties(tr, tgt.n, nAfter, tA + 30, { gap: 40 });
-    B.piece('spark', tA, 220, cx(ev.col), y, 20);
-    B.float(ev.dmg > 0 ? '-' + ev.dmg : '0', tA, cx(ev.col), S.rowY(ev.row) + 6, '#ffe9a8', 13);
+    B.piece('spark', tA, 220, cx(col), S.rowY(row) + LH * 0.55, 20);
+    B.float(dmg > 0 ? '-' + dmg : '0', tA, cx(col), S.rowY(row) + 6, '#ffe9a8', 13);
     B.endAt(tA + 400);
+  }
+
+  /* a rider with a bow shoots the enemy level with him in each neighbouring lane as he passes; its hit and kill are staged here */
+  ACTS.mountedShot = function (B, ev, i, evs) {
+    var t0 = B.chargeLag[ev.from] || 0, tF = t0 + 520 * (ROWS - ev.row + 0.3) / (ROWS + 0.5), y = S.rowY(ev.row) + LH * 0.55;
+    if (!clone(B, ev.col, ev.row)) return;
+    B.proj('arrow', tF, 190, cx(ev.from) + (ev.col > ev.from ? 8 : -8), y - 6, cx(ev.col) + (ev.col > ev.from ? -10 : 10), y, 16, 0);
+    landHit(B, ev.col, ev.row, ev.dmg, tF + 190, i, evs);
   };
 
   ACTS.passThrough = function (B, ev) {
@@ -899,33 +914,75 @@ LF.choreo = (function () {
     }
   }
 
+  /* a patch lying in a lane changes count at time t0 (the lane picture keeps the count of the beat's start until then) */
+  function mudCount(B, col, row, t0, count) {
+    var key = col + ',' + row;
+    (B.mudAdj[key] = B.mudAdj[key] || []).push({ t0: t0, count: count });
+  }
+
   /* a group bogged down in mud: a splat grows under it and stays while it is stuck (the lane picture keeps it until the unstun) */
-  ACTS.mud = function (B, ev) {
-    var col = ev.col, row = ev.row, t0, x, y;
-    if (typeof col !== 'number' || typeof row !== 'number') return;
-    B.mudSeen = B.mudSeen || {};
-    t0 = B.lag(col) + 80 + 140 * (B.mudSeen[col] || 0); x = cx(col); y = S.rowY(row);
-    B.mudSeen[col] = (B.mudSeen[col] || 0) + 1;
+  function bog(B, col, row, turns, t0) {
+    var x = cx(col), y = S.rowY(row);
     B.addFx({ kind: 'chips', t0: t0, dur: 420, x: x, y: y + LH - 6, n: 8, size: 4, speed: 22, spread: 3, colour: '#6b4a2a', colour2: '#8a6238' });
-    B.float(ev.turns > 1 ? 'x' + ev.turns : 'stuck', t0 + 80, x, y + 8, '#e8c9a0', 11);
+    B.float(turns > 1 ? 'x' + turns : 'stuck', t0 + 80, x, y + 8, '#e8c9a0', 11);
     B.acts.push(function (list, ms) {
       if (ms < t0) return;
       list.push({ y: y + LH - 0.5, fn: function (ctx) { S.drawMudSplat(ctx, x, y + LH - 3, S.clamp((ms - t0) / 180, 0, 1)); } });
     });
     B.endAt(t0 + 460);
+  }
+
+  /* mud thrown from the staging area: onto a group in range it bogs it; with none in range it lands as a patch at the range limit */
+  ACTS.mud = function (B, ev) {
+    var col = ev.col, row = ev.row, t0, land;
+    if (typeof col !== 'number') return;
+    B.mudSeen = B.mudSeen || {};
+    t0 = B.lag(col) + 30 + 140 * (B.mudSeen[col] || 0);
+    B.mudSeen[col] = (B.mudSeen[col] || 0) + 1;
+    if (typeof ev.patch === 'number') {
+      land = t0 + THROW;
+      B.topFx({ kind: 'bit', t0: t0, dur: THROW, x0: cx(col), y0: S.ENT_Y + 12, x1: cx(col), y1: S.rowY(ev.patch) + LH * 0.62, size: 18, what: 'img', name: 'tiles/mud-t1', arc: 30, spin: 5 });
+      B.addFx({ kind: 'chips', t0: land, dur: 420, x: cx(col), y: S.rowY(ev.patch) + LH - 6, n: 7, size: 4, speed: 20, spread: 3, colour: '#6b4a2a', colour2: '#8a6238' });
+      B.piece('dust', land, 320, cx(col), S.rowY(ev.patch) + LH - 4, 18);
+      mudCount(B, col, ev.patch, land, ev.count);
+      B.endAt(land + 460);
+      return;
+    }
+    if (typeof row !== 'number') return;
+    B.topFx({ kind: 'bit', t0: t0, dur: THROW, x0: cx(col), y0: S.ENT_Y + 12, x1: cx(col), y1: S.rowY(row) + LH * 0.55, size: 18, what: 'img', name: 'tiles/mud-t1', arc: 30, spin: 5 });
+    bog(B, col, row, ev.turns, t0 + THROW - 40);
   };
 
-  /* scrap: a metal chip flies from the base up the lane and nicks the nearest group (the hit beat shows the damage number) */
-  ACTS.scrap = function (B, ev) {
-    var t0, x, y;
-    if (typeof ev.row !== 'number') return;
-    t0 = B.lag(ev.col) + 30; x = cx(ev.col); y = S.rowY(ev.row);
-    B.topFx({ kind: 'bit', t0: t0, dur: 430, x0: x, y0: S.ENT_Y + 12, x1: x, y1: y + LH * 0.5, size: 20, what: 'img', name: 'tiles/scrap-t1', arc: 14, spin: 9 });
-    if (ev.shielded) {
-      clink(B, t0 + 400, x + 6, y + LH * 0.5);
-      B.addFx({ kind: 'bit', t0: t0 + 430, dur: 360, x0: x, y0: y + LH * 0.5, x1: x + (ev.col < 3 ? 22 : -22), y1: y + LH, size: 14, what: 'img', name: 'tiles/scrap-t1', arc: 18, spin: 12 });
+  /* a group steps onto a patch: it sinks in and is stuck, and the patch is used up (it stays when more than one lay there) */
+  ACTS.mudCatch = function (B, ev) {
+    var t0 = B.lag(ev.col) + 190;
+    bog(B, ev.col, ev.row, ev.turns, t0);
+    mudCount(B, ev.col, ev.row, t0, ev.left);
+  };
+
+  /* scrap: a metal chip is thrown from the staging area, arcing up the lane no further than the throw range. It nicks the nearest group
+     in range (the hit shows the damage number) or lands short and fades without a number. */
+  ACTS.scrap = function (B, ev, i, evs) {
+    var k = (B.scrapSeen = B.scrapSeen || {}, B.scrapSeen[ev.col] = (B.scrapSeen[ev.col] || 0) + 1, B.scrapSeen[ev.col] - 1), t0 = B.lag(ev.col) + 30 + 70 * k,
+      x = cx(ev.col), x0 = x + [-7, 5, -2, 8, 0][k % 5], arc = 24 + 9 * (k % 3), spin = (k % 2 ? -9 : 9), y, side = ev.col < 3 ? 1 : -1;
+    if (ev.miss) {
+      y = S.rowY(ev.landed) + LH * 0.62;
+      B.topFx({ kind: 'bit', t0: t0, dur: THROW, x0: x0, y0: S.ENT_Y + 12, x1: x, y1: y, size: 20, what: 'img', name: 'tiles/scrap-t1', arc: arc, spin: spin });
+      B.addFx({ kind: 'bit', t0: t0 + THROW, dur: 420, x0: x, y0: y, x1: x + 14 * side, y1: y - 5, size: 16, what: 'img', name: 'tiles/scrap-t1', arc: 12, spin: 6 });
+      B.piece('dust', t0 + THROW, 340, x, S.rowY(ev.landed) + LH - 5, 18);
+      B.piece('dust', t0 + THROW + 130, 300, x + 9 * side, S.rowY(ev.landed) + LH - 5, 14);
+      B.endAt(t0 + THROW + 500);
+      return;
     }
-    B.endAt(t0 + (ev.shielded ? 800 : 470));
+    if (typeof ev.row !== 'number') return;
+    y = S.rowY(ev.row);
+    B.topFx({ kind: 'bit', t0: t0, dur: THROW, x0: x0, y0: S.ENT_Y + 12, x1: x, y1: y + LH * 0.5, size: 20, what: 'img', name: 'tiles/scrap-t1', arc: arc, spin: spin });
+    if (ev.shielded) {
+      clink(B, t0 + THROW - 30, x + 6, y + LH * 0.5);
+      B.addFx({ kind: 'bit', t0: t0 + THROW, dur: 360, x0: x, y0: y + LH * 0.5, x1: x + 22 * side, y1: y + LH, size: 14, what: 'img', name: 'tiles/scrap-t1', arc: 18, spin: 12 });
+    }
+    B.endAt(t0 + (ev.shielded ? THROW + 370 : THROW + 40));
+    if (!ev.shielded && ev.dmg > 0) landHit(B, ev.col, ev.row, ev.dmg, t0 + THROW, i, evs);
   };
 
   /* stakes fire as a group steps onto the base square: spikes jump up at it, it loses strength, the used stakes are gone */
@@ -1184,7 +1241,7 @@ LF.choreo = (function () {
 
   function beatFrom(B, snapAfter, minDur) {
     return {
-      before: B.before, after: cloneSnap(snapAfter), hide: B.hide, hideEnt: B.hideEnt, hideTel: B.hideTel, hideBase: B.hideBase, hideRaider: B.hideRaider,
+      before: B.before, after: cloneSnap(snapAfter), hide: B.hide, hideEnt: B.hideEnt, hideTel: B.hideTel, hideBase: B.hideBase, hideRaider: B.hideRaider, mudAdj: B.mudAdj,
       tracks: B.tracks, acts: B.acts, overs: B.overs, fx: B.fx, marks: B.marks, pend: B.pend, weedHits: B.weedHits, hudT: B.hudT,
       dur: Math.max(minDur, B.end), fixed: false
     };

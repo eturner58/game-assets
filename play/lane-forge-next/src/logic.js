@@ -223,32 +223,29 @@ LF.plainOf = function (u) {
   return u.n - (u.S || 0) - (u.L || 0) - u.B - ((u.G || 0) > 0 ? 1 : 0) - Math.max(0, (u.H || 0) - (u.S || 0) - (u.L || 0));
 };
 
-// A shield bearer falls first and takes his one-handed weapon with him (bearers hold swords, then spears, first).
-// holdLine (runs): plain soldiers stand in front of every armed soldier and fall first, so weapon holders keep striking behind the line.
+// Shield bearers stand at the front and take the hits first (round 15, Evan's ruling): a bearer with only a shield falls first, then a
+// bearer with a weapon, taking it with him (bearers hold swords, then spears, first). After the bearers:
+// holdLine (runs): plain soldiers stand in front of every other armed soldier and fall first, so weapon holders keep striking behind the line.
 LF.fallFront = function (u, holdLine) {
-  var armed;
   if ((u.G || 0) > 0) {
     u.G -= 1;
     if (u.G === 0) u.n -= 1;
+    return;
+  }
+  if ((u.H || 0) > 0) {
+    if (u.H <= (u.S || 0) + (u.L || 0)) {
+      if (u.S > 0) u.S -= 1;
+      else u.L -= 1;
+    }
+    u.H -= 1;
+    u.n -= 1;
     return;
   }
   if (holdLine && LF.plainOf(u) > 0) {
     u.n -= 1;
     return;
   }
-  if (holdLine && (u.H || 0) > (u.S || 0) + (u.L || 0)) {
-    u.H -= 1;
-    u.n -= 1;
-    return;
-  }
-  if ((u.H || 0) > 0) {
-    armed = Math.min(u.H, u.S + (u.L || 0)) > 0;
-    u.H -= 1;
-    if (armed) {
-      if (u.S > 0) u.S -= 1;
-      else u.L -= 1;
-    }
-  } else if (u.S > 0) u.S -= 1;
+  if (u.S > 0) u.S -= 1;
   else if (LF.plainOf(u) <= 0) {
     if ((u.L || 0) > 0) u.L -= 1;
     else u.B -= 1;
@@ -264,7 +261,7 @@ LF.resolveLanePoints = function (pts, waiting, config) {
     L: (pts.L || 0) + (waiting.L || 0), B: B + (waiting.B || 0)
   };
   var fresh = { H: pts.H || 0, S: S, L: pts.L || 0, B: B };
-  var takeS, takeL, bonus, n, assigned, take, charge = null, m = cfg.mastery || {}, Pw = LF.POWER;
+  var n, assigned, take, charge = null, m = cfg.mastery || {}, Pw = LF.POWER;
   function left(p) {
     var w = { S: p.S, B: p.B };
     if (p.H) w.H = p.H;
@@ -273,22 +270,17 @@ LF.resolveLanePoints = function (pts, waiting, config) {
   }
   if (D > 0) {
     if (P > 0) {
-      takeS = Math.min(P, pool.S);
-      bonus = 1 + (S > 0 ? 1 : 0);
-      n = D + cfg.chargeBonus + (m.cavalry ? Pw.mCavPass : 0);
-      pool.S -= takeS;
-      takeL = cfg.lancers ? Math.min(P, pool.L) : 0;
-      pool.L -= takeL;
-      charge = { n: n, dmg: (P + takeS + takeL * cfg.spearPower + bonus) * (m.cavalry ? Pw.mCavDmg : 1), rider: true };
-      fresh.S = Math.max(0, fresh.S - takeS);
-      fresh.L = Math.max(0, fresh.L - takeL);
+      // Riders are the soldiers matched with the horses (round 15): they take their kit as any new squad does, charge with it, and keep it
+      // when they dismount. The damage is set below, once the kit is known.
+      charge = { n: D + cfg.chargeBonus + (m.cavalry ? Pw.mCavPass : 0), dmg: 0, rider: true };
     } else {
       return { squad: null, charge: { n: D + cfg.chargeBonus + (m.cavalry ? Pw.mCavPass : 0), dmg: cfg.trample * (m.cavalry ? Pw.mCavDmg : 1), rider: false }, waiting: left(pool) };
     }
   }
   if (P > 0) {
     n = P;
-    var tough = cfg.squadBonus + (m.horde ? Pw.mHordeBonus : (m.any ? Pw.mSquad : 0));
+    // Each mastery held makes every new squad mSquad tougher; Swarm adds mHordeBonus on top (round 15: it no longer replaces the common bonus).
+    var tough = cfg.squadBonus + Object.keys(LF.FAMILIES).filter(function (f) { return m[f]; }).length * Pw.mSquad + (m.horde ? Pw.mHordeBonus : 0);
     assigned = 0;
     take = { H: 0, S: 0, L: 0, B: 0 };
     ['H', 'S', 'L', 'B'].forEach(function (k) {
@@ -300,6 +292,10 @@ LF.resolveLanePoints = function (pts, waiting, config) {
       pool[k] -= take[k];
     });
     if (cfg.horde && n >= 6) tough += 2;
+    if (charge) {
+      charge.dmg = LF.chargeDamage(Object.assign({ n: n }, take), cfg);
+      if (take.B > 0) charge.bows = take.B;
+    }
     return {
       squad: Object.assign({ n: n, tough: tough }, left(take)),
       charge: charge,
@@ -311,10 +307,11 @@ LF.resolveLanePoints = function (pts, waiting, config) {
 
 LF.runCharge = function (state, col, charge, events) {
   var L = state.lanes[col];
-  var N = charge.n;
+  var N = charge.n + (charge.lance ? LF.POWER.lancePass : 0);
   var hits = [];
   var r, e, dmg, killed, gateDmg = 0, broke = [];
   for (r = LF.ROWS - 1; r >= 0 && N > 0; r--) {
+    if (charge.bows > 0) LF.mountedShots(state, col, r, charge.bows, events);
     e = L[r];
     if (!e || e.side !== 'enemy') continue;
     dmg = charge.dmg || 0;
@@ -334,9 +331,27 @@ LF.runCharge = function (state, col, charge, events) {
     if (!killed) LF.noteHit(state, col, r, Infinity, events, true);
   }
   LF.applyDrives(state, events);
-  if (broke.length > 0) events.push({ type: 'combo', id: 'lance', col: col, row: broke[0], via: charge.lance, rows: broke });
-  events.push({ type: 'charge', phase: 0, col: col, rider: charge.rider, start: charge.n,
+  if (charge.lance && hits.length > 0) events.push({ type: 'combo', id: 'lance', col: col, row: broke.length > 0 ? broke[0] : hits[0].row, via: charge.lance, rows: broke });
+  events.push({ type: 'charge', phase: 0, col: col, rider: charge.rider, start: charge.n + (charge.lance ? LF.POWER.lancePass : 0),
     hits: hits, end: N, gateDmg: gateDmg, lance: charge.lance || null });
+};
+
+// Mounted archers (round 15): at every cell the charge reaches, each rider with a bow shoots the enemy level with it in each neighbouring
+// lane, if there is one, for the run's bow power (shield-bearers and armour still divide it as for any shot).
+LF.mountedShots = function (state, col, r, bows, events) {
+  var cfg = state.config, d, cc, e, dmg;
+  for (d = -1; d <= 1; d += 2) {
+    cc = col + d;
+    if (cc < 0 || cc >= LF.COLS) continue;
+    e = state.lanes[cc][r];
+    if (!e || e.side !== 'enemy') continue;
+    dmg = Math.ceil(bows * cfg.bowPower * (cfg.mastery && cfg.mastery.skirmish ? LF.POWER.mBow : 1));
+    if (cfg.rangedDiv > 1) dmg = Math.max(1, Math.ceil(dmg / cfg.rangedDiv));
+    if (LF.shielded(e) && LF.counter(e.kind, 'rangedDiv', 1) > 1) dmg = Math.max(1, Math.ceil(dmg / LF.counter(e.kind, 'rangedDiv', 1)));
+    dmg *= LF.counter(e.kind, 'rangedMult', 1);
+    events.push({ type: 'mountedShot', col: cc, row: r, from: col, bows: bows, dmg: dmg });
+    LF.hitEnemy(state, cc, r, dmg, r, events);
+  }
 };
 
 // A shield-bearer keeps its shield until a club, sword or spear hit breaks it (e.broken).
@@ -561,14 +576,83 @@ LF.hitEnemy = function (state, col, row, dmg, fromRow, events) {
 
 // behind (optional): the squad directly behind this one (one cell nearer the base, or waiting at the entrance behind row 5);
 // its sword holders complete the shield and sword combo for this squad's shields.
+// What a squad strikes for in one clash round (round 15: every soldier strikes): each sword or club holder the melee form's value
+// (times a Crossguard multiplier), each spearman a thrust when spears are weapons, every other soldier 1 (3 with the Swarm mastery);
+// Warband adds 1 per sword, club or spear holder; the Iron wall mastery adds 1 per shield bearer. The hero strikes on his own.
+LF.squadStrike = function (squad, cfg) {
+  var P = LF.POWER, m = cfg.mastery || {}, soldiers = Math.max(0, squad.n - ((squad.G || 0) > 0 ? 1 : 0));
+  var s = Math.min(squad.S || 0, soldiers), l = Math.min(squad.L || 0, soldiers - s), rest = soldiers - s - l;
+  var unarmed = m.horde ? P.mHordeStrike : 1, spearArmed = cfg.spearPower > 1;
+  var out = s * cfg.swordPower * (squad.xS || 1) + l * (spearArmed ? Math.max(P.thrust, unarmed) : unarmed) + rest * unarmed;
+  if (cfg.warband) out += (s + (spearArmed ? l : 0)) * P.warband;
+  if (m.wall) out += squad.H || 0;
+  return out;
+};
+
+// A charge with riders (round 15): each rider hits with his weapon, as he strikes on foot (LF.squadStrike), plus 1 for the horses;
+// Lancers adds P.lancers per spear rider; the Thunder mastery multiplies it.
+LF.chargeDamage = function (riders, cfg) {
+  var m = cfg.mastery || {}, P = LF.POWER;
+  return (LF.squadStrike(riders, cfg) + 1 + (cfg.lancers ? (riders.L || 0) * P.lancers : 0)) * (m.cavalry ? P.mCavDmg : 1);
+};
+
+// The kit a squad's soldiers can still take (round 15): each soldier carries a shield and one one-handed weapon (sword, club or spear),
+// or a bow alone. H0: bearers with only a shield; W0: weapon holders with no shield; plain: soldiers with nothing.
+LF.freeHands = function (u) {
+  var paired = Math.min(u.H || 0, (u.S || 0) + (u.L || 0));
+  return { H0: (u.H || 0) - paired, W0: (u.S || 0) + (u.L || 0) - paired, plain: LF.plainOf(u) };
+};
+
+// A squad waiting at the entrance takes the weapons waiting there (round 15, Evan: weapons wait in the staging area for soldiers).
+// Shields go to weapon holders without one, then to plain soldiers; swords and spears to shield-only bearers, then plain soldiers; bows to
+// plain soldiers. Returns what it took. Once a squad steps into the lane its kit is fixed.
+LF.armBody = function (body, ent) {
+  var f = LF.freeHands(body), took = { H: 0, S: 0, L: 0, B: 0 }, k, x, fromH0;
+  x = Math.min(ent.H || 0, f.W0 + f.plain);
+  f.plain -= Math.max(0, x - f.W0);
+  f.H0 += Math.max(0, x - f.W0);
+  took.H = x;
+  ['S', 'L'].forEach(function (kk) {
+    var y = Math.min(ent[kk] || 0, f.H0 + f.plain);
+    fromH0 = Math.min(y, f.H0);
+    f.H0 -= fromH0;
+    f.plain -= y - fromH0;
+    took[kk] = y;
+  });
+  took.B = Math.min(ent.B || 0, f.plain);
+  for (k in took) {
+    if (!took[k]) continue;
+    body[k] = (body[k] || 0) + took[k];
+    ent[k] -= took[k];
+    if ((ent['x' + k] || 1) > 1) body['x' + k] = Math.max(body['x' + k] || 1, ent['x' + k]);
+  }
+  return took;
+};
+
+// The combos a squad waiting at the entrance really holds (for the entrance marker): never counted with loose weapons.
+LF.entranceCombos = function (ent) {
+  var u = ent.body;
+  if (!u) return [];
+  return Object.keys(LF.COMBOS).filter(function (id) {
+    var pc = LF.COMBOS[id].pieces;
+    return pc.indexOf('D') < 0 && pc.every(function (k) { return (u[k] || 0) > 0; });
+  });
+};
+
+// Hits a squad's shields soak before anyone falls, the same in a clash, against a volley and against a hound passing (round 15: one
+// number everywhere, in runs and hand-built battles): shieldSoak per bearer, times Bulwark, the Iron wall mastery and a shape multiplier.
+LF.shieldSoaks = function (u, cfg) {
+  var m = cfg.mastery || {}, P = LF.POWER;
+  return (u.H || 0) * (cfg.shieldSoak || 1) * (cfg.bulwark ? P.bulwark : 1) * (m.wall ? P.mWallSoak : 1) * (u.xH || 1);
+};
+
 LF.clash = function (squad, enemy, config, behind) {
   var cfg = LF.mergeConfig(config), P = LF.POWER;
-  var fallen = 0, dealt = 0, cut, spearDealt = 0, soaked = 0, base, hero, soldiers, armed, broke = null, extra, swRounds = 0, swFrom = null, ur = 0;
+  var fallen = 0, dealt = 0, cut, spearDealt = 0, soaked = 0, base, hero, soldiers, armed, broke = null, extra, swRounds = 0, swFrom = null;
   var heroMult = LF.counter(enemy.kind, 'heroMult', 1);
   var m = cfg.mastery || {};
-  var soaks = (squad.H || 0) * (cfg.shieldSoak || 1) * (cfg.bulwark ? P.bulwark : 1) * (m.wall ? P.mWallSoak : 1) * (squad.xH || 1);
+  var soaks = LF.shieldSoaks(squad, cfg);
   var spearStrike = (squad.L || 0) * cfg.spearPower * (cfg.phalanx && (squad.H || 0) > 0 ? P.phalanx + ((squad.H || 0) - 1) * P.phalanxPer : 1) * (m.wall ? P.mWallSpear : 1) * (squad.xL || 1);
-  var unarmed = m.horde ? P.mHordeStrike : (cfg.warband ? P.warband : 1), every = m.horde || cfg.warband ? 1 : (cfg.unarmedEvery || 1);
   if (cfg.combos && (squad.H || 0) > 0) {
     if (squad.S > 0) swFrom = 'own';
     else if (behind && behind.S > 0) swFrom = 'follow';
@@ -586,16 +670,10 @@ LF.clash = function (squad, enemy, config, behind) {
     hero = (squad.G || 0) > 0;
     soldiers = squad.n - (hero ? 1 : 0);
     armed = squad.S > 0 || ((squad.L || 0) > 0 && cfg.spearPower > 1);
-    if (squad.S > 0) base = cfg.swordPower * (squad.xS || 1);
-    else if (armed) base = Math.max(P.thrust, unarmed);
-    else {
-      ur += 1;
-      base = ur % every === 0 ? unarmed : 0;
-    }
-    if (m.wall) base += squad.H || 0;
+    base = LF.squadStrike(squad, cfg);
     extra = 0;
     if ((squad.H || 0) > 0 && soldiers > 0 && ((swFrom === 'own' && squad.S > 0) || (swFrom === 'follow' && behind.S > 0))) {
-      extra = cfg.swordPower * ((swFrom === 'own' ? squad.xS : behind.xS) || 1);
+      extra = cfg.swordPower * (swFrom === 'own' ? Math.min(squad.S, soldiers) * (squad.xS || 1) : behind.S * (behind.xS || 1));
       swRounds += 1;
       if (LF.shielded(enemy)) {
         enemy.broken = true;
@@ -633,7 +711,7 @@ LF.clash = function (squad, enemy, config, behind) {
 
 // Can the squad at row r of lane c (r = LF.ROWS: the entrance) hurt this enemy in a clash? Only a shielded shield-bearer is out of reach:
 // it needs a sword or club holder, a spearman, a hero, or the shield and sword combo with sword holders directly behind. A squad that cannot
-// hurt it does not attack it, and the shield-bearer walks through it (as a hound through a squad without spears).
+// hurt it does not attack it; the shield-bearer clashes with it and the squad loses one soldier a clash round (round 15).
 LF.canHurt = function (state, u, e, c, r) {
   var behind;
   if (!LF.shielded(e)) return true;
@@ -661,15 +739,16 @@ LF.viaOf = function (u, id) {
 LF.clashCells = function (state, col, rowSquad, rowEnemy, events, phase) {
   var L = state.lanes;
   var sq = L[col][rowSquad], en = L[col][rowEnemy];
-  var hadSword = sq.S > 0;
+  var hadSword = sq.S > 0, strike = LF.squadStrike(sq, LF.mergeConfig(state.config)), wasShielded = LF.shielded(en);
   var res = LF.clash(sq, en, state.config, LF.behindOf(state, col, rowSquad));
+  if (wasShielded && !res.broke) strike = 0;
   var killedA = sq.n <= 0, killedB = en.n <= 0;
   if (killedA) L[col][rowSquad] = null;
   if (killedB) L[col][rowEnemy] = null;
   LF.clashEvents(state, col, rowSquad, rowEnemy, sq, res, events);
   events.push({ type: 'clash', phase: phase, col: col, rowA: rowSquad, rowB: rowEnemy,
     amount: res.dealt, fallen: res.fallen, spearDealt: res.spearDealt, soaked: res.soaked,
-    squadAfter: { n: sq.n, S: sq.S, B: sq.B, H: sq.H || 0, L: sq.L || 0, tough: sq.tough || 0 }, enemyAfter: en.n, killedA: killedA, killedB: killedB, shielded: LF.shielded(en) });
+    squadAfter: { n: sq.n, S: sq.S, B: sq.B, H: sq.H || 0, L: sq.L || 0, tough: sq.tough || 0 }, enemyAfter: en.n, killedA: killedA, killedB: killedB, shielded: LF.shielded(en), strike: strike });
   if (state.config.melee === 'club' && hadSword && !killedB && rowEnemy - 1 >= 0 && !L[col][rowEnemy - 1]) {
     L[col][rowEnemy - 1] = en;
     L[col][rowEnemy] = null;
@@ -785,7 +864,7 @@ LF.volley = function (state, col, rowArcher, rowSquad, events) {
   var sq = L[col][rowSquad], ar = L[col][rowArcher];
   var hits = ar.n * LF.ENEMIES.archer.strengthMult;
   if ((sq.H || 0) > 0) hits = Math.ceil(hits / LF.counter('archer', 'volleyShieldDiv', 1));
-  var soaked = Math.min((sq.H || 0) * (state.config.bulwark ? LF.POWER.bulwark : 1) * (state.config.mastery && state.config.mastery.wall ? LF.POWER.mWallSoak : 1) * (sq.xH || 1), hits);
+  var soaked = Math.min(LF.shieldSoaks(sq, state.config), hits);
   soaked += LF.useTough(sq, hits - soaked);
   var fallen = Math.min(sq.n, hits - soaked), i;
   for (i = 0; i < fallen; i++) LF.fallFront(sq, state.config.holdLine);
@@ -813,12 +892,6 @@ LF.stakeKillOf = function (state) {
 // What one stick (K) or rock (Q) tile adds to its own lane's base: always 1 (one icon, one result).
 LF.baseYield = function () {
   return 1;
-};
-
-LF.baseCaps = function (state) {
-  var cfg = state.config, P = LF.POWER, m = cfg.mastery || {};
-  var extra = (cfg.mason ? P.masonCap : 0) + (m.fort ? P.mFortCap : 0);
-  return { stakes: (cfg.palisade ? P.advCap : (cfg.sharpStakes ? P.formCap : P.stakeCap)) + extra, rocks: (cfg.bricks ? P.advCap : (cfg.stoneWall ? P.formCap : P.rockCap)) + extra };
 };
 
 // An enemy at row r of lane c tries to step onto the base square: stakes fire, rocks hold, then it breaks through.
@@ -874,7 +947,7 @@ LF.enemyStepOnce = function (state, c, r, events) {
   var L = state.lanes[c], e = L[r], n;
   if (r + 1 >= LF.ROWS) return LF.reachBase(state, c, r, events);
   n = L[r + 1];
-  if (n && n.side === 'player' && ((LF.counter(e.kind, 'passThrough', false) && !(n.L > 0)) || !LF.canHurt(state, n, e, c, r + 1)) && r + 2 <= LF.ROWS && (r + 2 >= LF.ROWS || !L[r + 2])) {
+  if (n && n.side === 'player' && LF.counter(e.kind, 'passThrough', false) && !(n.L > 0) && r + 2 <= LF.ROWS && (r + 2 >= LF.ROWS || !L[r + 2])) {
     LF.passThrough(state, c, r, events);
     return L[r] === e ? 'stopped' : 'moved';
   }
@@ -898,7 +971,7 @@ LF.enemyStepOnce = function (state, c, r, events) {
 // A hound without a spearman in the squad it meets runs through it, hitting it on the way (shields soak), and carries on.
 LF.passThrough = function (state, c, r, events) {
   var L = state.lanes[c], e = L[r], sq = L[r + 1], hits = Math.ceil(e.n / LF.counter(e.kind, 'passHit', 3)), soaked, fallen, i, killed;
-  soaked = Math.min(sq.H || 0, hits);
+  soaked = Math.min(LF.shieldSoaks(sq, state.config), hits);
   soaked += LF.useTough(sq, hits - soaked);
   fallen = Math.min(sq.n, hits - soaked);
   for (i = 0; i < fallen; i++) LF.fallFront(sq, state.config.holdLine);
@@ -1477,7 +1550,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
 
   var KEY = { person: 'P', dragon: 'D', sword: 'S', bow: 'B', shield: 'H', spear: 'L', hero: 'G' };
   var pts = [], charges = [];
-  var c, t, ent, res, u, b, cells, cleared, moves, mult, cfgLane, hero, cfgAll = state.config, key, waitBefore, bodyBefore, front;
+  var c, t, ent, res, u, b, cells, cleared, moves, mult, cfgLane, hero, cfgAll = state.config, key, waitBefore, bodyBefore, front, armBefore, armed;
   for (c = 0; c < LF.COLS; c++) pts.push({ P: 0, D: 0, S: 0, B: 0, H: 0, L: 0, G: 0, K: 0, Q: 0 });
   var groups = LF.findMatches(g, state.config);
   var wave = 0, extras = [], xm = [], stampCols = [];
@@ -1528,9 +1601,8 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
   for (c = 0; c < LF.COLS; c++) {
     t = pts[c];
     if (t.K > 0 || t.Q > 0) {
-      var caps = LF.baseCaps(state);
-      state.base[c].stakes = Math.min(caps.stakes, state.base[c].stakes + t.K);
-      state.base[c].rocks = Math.min(caps.rocks, state.base[c].rocks + t.Q);
+      state.base[c].stakes += t.K;
+      state.base[c].rocks += t.Q;
       events.push({ type: 'base', col: c, stakes: state.base[c].stakes, rocks: state.base[c].rocks });
     }
     if (t.P + t.D + t.S + t.B + t.H + t.L + t.G === 0) continue;
@@ -1567,6 +1639,15 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
       }
       if (cfgAll.combos) LF.squadVia(ent.body, u, bodyBefore, waitBefore);
       events.push({ type: 'unit', col: c, n: u.n, S: u.S, B: u.B, H: u.H, L: u.L, tough: u.tough, via: ent.body.via || null });
+      if (res.charge && res.charge.rider) res.charge.dmg = LF.chargeDamage(u, LF.mergeConfig(cfgLane));
+    }
+    if (ent.body) {
+      armBefore = { n: ent.body.n, S: ent.body.S, B: ent.body.B, H: ent.body.H || 0, L: ent.body.L || 0, via: ent.body.via };
+      armed = LF.armBody(ent.body, ent);
+      if (armed.H + armed.S + armed.L + armed.B > 0) {
+        if (cfgAll.combos) LF.squadVia(ent.body, armed, armBefore, waitBefore);
+        events.push({ type: 'arm', col: c, S: armed.S, B: armed.B, H: armed.H, L: armed.L, via: ent.body.via || null });
+      }
     }
     ['S', 'L', 'B', 'H'].forEach(function (k) { if (!(ent[k] > 0)) delete ent['x' + k]; });
     if (res.charge && stampCols.indexOf(c) >= 0) res.charge.dmg *= LF.POWER.stampede;

@@ -10,7 +10,7 @@ LF.choreo = (function () {
   var T = {
     swap: 180, flash: 250, pop: 200, hold: 30, holdFast: 0, fallPerCell: 80, bounce: 60, settle: 40, fly: 380, puff: 260, shake: 160,
     reshuffle: 220, boost: 0.05, boostMax: 0.1,
-    lanePrefix: 40, form: 100, laneBudget: 2400, heroBeat: 480, heroDrop: 210, build: 280, freeze: 110,
+    lanePrefix: 40, form: 100, armBeat: 440, armAt: 300, laneBudget: 2400, heroBeat: 480, heroDrop: 210, build: 280, freeze: 110,
     gridSpeed: 1, laneSpeed: 1, mode: 0,
     modes: [{ name: 'Full', grid: 1, lane: 1 }, { name: 'Quick', grid: 1, lane: 2.2 }, { name: 'Fast', grid: 2.5, lane: 4 }]
   };
@@ -35,7 +35,7 @@ LF.choreo = (function () {
      act = a staged beat (ACTS); grid = the grid playback in render.js; form = the squad-forming beat; replay = applied to the picture silently */
   C.EVENTS = {
     swap: 'grid', clear: 'grid', fall: 'grid', reshuffle: 'grid',
-    unit: 'form', heroHeal: 'act', heroArrive: 'act (with its hit and kill)', base: 'act',
+    unit: 'form', arm: 'form', mountedShot: 'act (with its hit and kill)', heroHeal: 'act', heroArrive: 'act (with its hit and kill)', base: 'act',
     charge: 'act', hit: 'act', kill: 'act', clash: 'act', volley: 'act', passThrough: 'act',
     step: 'act', enemyStep: 'act', enter: 'act', spawn: 'act', leave: 'act', gateHit: 'act', airStep: 'act',
     cascade: 'grid', scrap: 'act', curse: 'act', fuse: 'act', graveRise: 'act', emberSpread: 'act', curseCleared: 'act',
@@ -102,6 +102,9 @@ LF.choreo = (function () {
       if (m) ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { if (m[k] > 1) E[ev.col].body[k] = m[k]; });
       if (m && m.G) { E[ev.col].body.G = m.G; E[ev.col].body.GM = m.GM; }
       if (ev.hero) { E[ev.col].body.G = heroHp(); E[ev.col].body.GM = heroHp(); }
+    } else if (ev.type === 'arm') {
+      m = E[ev.col] && E[ev.col].body;
+      if (m) { m.S = (m.S || 0) + ev.S; m.B = (m.B || 0) + ev.B; m.H = (m.H || 0) + ev.H; m.L = (m.L || 0) + ev.L; }
     } else if (ev.type === 'heroHeal') {
       m = findHeroIn(snap, ev.col);
       if (m) { m.obj.G = ev.G; m.obj.GM = ev.G; }
@@ -206,6 +209,21 @@ LF.choreo = (function () {
 
   /* ---------- beat builder ---------- */
   var curGridPre = null;
+  var curRiderKit = {};
+
+  /* weapons taken by a squad waiting at the entrance: each kind's icon flies from the loose-weapon spot onto the squad */
+  function armFlight(ev) {
+    var out = [], j = 0, x = ev.col * CW, y = S.ENT_Y;
+    ['H', 'S', 'L', 'B'].forEach(function (k) {
+      var kind;
+      if (!(ev[k] > 0)) return;
+      kind = { H: 'shield', S: 'sword', L: 'spear', B: 'bow' }[k];
+      out.push({ kind: 'bit', t0: 40 + j * 70, dur: T.armAt - 40, x0: x + 38, y0: y + 8, x1: x + 15, y1: y + 18, size: 16, what: 'img', name: 'icons/' + LF.art.iconName(LF.art.tileName(kind, window.RUN)), arc: 12, spin: 0 });
+      out.push({ kind: 'ring', t0: T.armAt - 20 + j * 40, dur: 300, x: x + 15, y: y + 20, r: 22, colour: '#fff7dc' });
+      j++;
+    });
+    return out;
+  }
 
   function Builder(snap, moveOnly) {
     this.before = cloneSnap(snap);
@@ -585,6 +603,18 @@ LF.choreo = (function () {
     B.endAt(tA + 400);
   };
 
+  /* every soldier strikes each round: the damage shows as one float per round of the squad's whole strike, the last one the remainder,
+     so the floats add up to what the enemy lost */
+  function strikeFloats(B, ev, t, x, y) {
+    var left = ev.amount, k = 0, chunk;
+    while (left > 0 && k < 3) {
+      chunk = k === 2 || left <= ev.strike || !(ev.strike > 0) ? left : ev.strike;
+      B.float('-' + chunk, t + k * 120, x + (k % 2 ? 9 : -9), y - k * 4, '#ffe9a8', 13);
+      left -= chunk;
+      k++;
+    }
+  }
+
   /* two squads meet: spear first strike, then a quick stagger of blows from both sides, sparks, the fallen tip over */
   ACTS.clash = function (B, ev, i, evs) {
     var sq = clone(B, ev.col, ev.rowA), en = clone(B, ev.col, ev.rowB), t = B.lag(ev.col), cs = t, tc, trA, trB, ds = 0, deadE, deadA, next;
@@ -596,7 +626,7 @@ LF.choreo = (function () {
     mid = S.rowY(ev.rowA);
     x = cx(ev.col);
     ans = answerOf(en.kind);
-    bounced = !!ev.shielded && ev.amount === 0 && !(ev.spearDealt > 0) && !ev.killedA;
+    bounced = !!ev.shielded && ev.amount === 0 && !(ev.spearDealt > 0);
     if (ev.spearDealt > 0) {
       tc = t + 190;
       trA.plays.push({ t0: t, anim: 'thrust', who: function (j, f) { return f.slot === 'L'; }, gap: 30, lunge: { dy: -9, dur: 300 } });
@@ -624,7 +654,7 @@ LF.choreo = (function () {
     }
     if (bounced) {
       clink(B, cs + 110, x + 8, S.rowY(ev.rowB) + LH * 0.55);
-      clink(B, cs + 220, x - 8, S.rowY(ev.rowB) + LH * 0.4);
+      clink(B, cs + 260, x - 6, S.rowY(ev.rowB) + LH * 0.4 + 14);
     } else if (ans === 'sword') {
       if (sq.S > 0 && ev.amount > 0) counterHit(B, cs + 150, x, mid - 6, 'sword');
       else if (!(sq.S > 0)) clink(B, cs + 150, x + 8, mid - 8);
@@ -647,7 +677,7 @@ LF.choreo = (function () {
     if (ev.killedA) trA.killed = true;
     if (ev.killedB) trB.killed = true;
     if (ev.fallen > 0) B.float('-' + ev.fallen, cs + 250, x, S.rowY(ev.rowA) + 8, '#ff9a8a', 13);
-    if (ev.amount > 0) B.float('-' + ev.amount, cs + 220, x, S.rowY(ev.rowB) + 8, '#ffe9a8', 13);
+    if (ev.amount > 0) strikeFloats(B, ev, cs + 190, x, S.rowY(ev.rowB) + 8);
     next = evs[i + 1];
     if (next && next.type === 'enemyStep' && next.knock && next.col === ev.col && next.from === ev.rowB) {
       B.skip['knock' + ev.col + ',' + ev.rowB] = true;
@@ -692,27 +722,38 @@ LF.choreo = (function () {
   };
 
   /* a hound without a spear in its way runs through the squad: hits it on the way and carries on */
+  /* a rider with a bow shoots the enemy level with him in each neighbouring lane as he passes; its hit and kill are staged here */
+  ACTS.mountedShot = function (B, ev, i, evs) {
+    var tgt = clone(B, ev.col, ev.row), t0 = B.chargeLag[ev.from] || 0, tF = t0 + 520 * (ROWS - ev.row + 0.3) / (ROWS + 0.5), tA = tF + 190, y = S.rowY(ev.row) + LH * 0.55;
+    var tr, nAfter, nx = evs[i + 1], nk = evs[i + 2];
+    if (!tgt) return;
+    if (nx && nx.type === 'hit' && nx.col === ev.col && nx.row === ev.row) B.skip['done' + (i + 1)] = true;
+    if (nk && nk.type === 'kill' && nk.col === ev.col && nk.row === ev.row) B.skip['done' + (i + 2)] = true;
+    B.proj('arrow', tF, 190, cx(ev.from) + (ev.col > ev.from ? 8 : -8), y - 6, cx(ev.col) + (ev.col > ev.from ? -10 : 10), y, 16, 0);
+    tr = B.track(ev.col, ev.row);
+    nAfter = tgt.n - ev.dmg;
+    tr.plays.push({ t0: tA, anim: 'flinch', gap: 20 });
+    tr.nums.push({ t0: tA, n: Math.max(0, nAfter) });
+    if (nAfter <= 0) {
+      tr.killed = true;
+      casualties(tr, tgt.n, 0, tA, { gap: 35 });
+    } else casualties(tr, tgt.n, nAfter, tA + 30, { gap: 40 });
+    B.piece('spark', tA, 220, cx(ev.col), y, 20);
+    B.float(ev.dmg > 0 ? '-' + ev.dmg : '0', tA, cx(ev.col), S.rowY(ev.row) + 6, '#ffe9a8', 13);
+    B.endAt(tA + 400);
+  };
+
   ACTS.passThrough = function (B, ev) {
-    var hd = clone(B, ev.col, ev.rowA), sq = clone(B, ev.col, ev.rowB), t = B.lag(ev.col) + 30, x = cx(ev.col), trS, hs, tH = t + 150, y = S.rowY(ev.rowB), side;
+    var hd = clone(B, ev.col, ev.rowA), sq = clone(B, ev.col, ev.rowB), t = B.lag(ev.col) + 30, x = cx(ev.col), trS, hs, tH = t + 150, y = S.rowY(ev.rowB);
     if (!hd || !sq) return;
     trS = B.track(ev.col, ev.rowB);
     trS.plays.push({ t0: tH, anim: 'flinch', gap: 20 });
-    if (LF.counter(hd.kind, 'shield', false) && !hd.broken) {
-      side = ev.col < 3 ? 1 : -1;
-      trS.shifts.push({ t0: tH - 20, dur: 150, dx: 13 * side });
-      trS.shifts.push({ t0: tH + 330, dur: 220, dx: -13 * side });
-      B.piece('dust', tH, 360, x - 6 * side, y + LH - 4, 20);
-      B.piece('dust', tH + 40, 360, x + 8 * side, y + LH - 4, 18);
-      B.piece('pow', tH, 300, x, y + LH * 0.4, 22);
-      B.float('Shoves', t + 20, x, y - 6, '#e8c9a0', 11);
-    } else {
-      [-12, -4, 4, 12].forEach(function (lx, j) {
-        B.addFx({ kind: 'streak', t0: t + j * 25, dur: 200, x: x + lx, y: S.rowY(ev.rowA) + 4, dx: 0, dy: 2 * LH - 10 });
-      });
-      B.piece('spark', tH, 220, x, y + LH * 0.5, 22);
-      B.piece('dust', tH + 30, 360, x + 6, y + LH - 4, 20);
-      B.float('through!', t + 20, x, y - 6, '#ffb0a0', 11);
-    }
+    [-12, -4, 4, 12].forEach(function (lx, j) {
+      B.addFx({ kind: 'streak', t0: t + j * 25, dur: 200, x: x + lx, y: S.rowY(ev.rowA) + 4, dx: 0, dy: 2 * LH - 10 });
+    });
+    B.piece('spark', tH, 220, x, y + LH * 0.5, 22);
+    B.piece('dust', tH + 30, 360, x + 6, y + LH - 4, 20);
+    B.float('through!', t + 20, x, y - 6, '#ffb0a0', 11);
     if (ev.soaked > 0) {
       trS.plays.push({ t0: tH - 40, anim: 'brace', who: function (j, f) { return (f.slot === 'H' || f.shield); }, gap: 20, keep: true });
       trS.plays.push({ t0: tH + 380, anim: 'idle', who: function (j, f) { return (f.slot === 'H' || f.shield); } });
@@ -733,6 +774,8 @@ LF.choreo = (function () {
   /* a horse charge: the rider streaks the whole lane, enemies are knocked aside */
   ACTS.charge = function (B, ev) {
     var t0 = B.chargeLag[ev.col] || 0, dur = 520, col = ev.col, hits = ev.hits || [], x = cx(col), side = 1, i;
+    var kit = ev.rider ? curRiderKit[col] : null, kitIcons = [];
+    if (kit) [['H', 'shield'], ['S', 'sword'], ['L', 'spear'], ['B', 'bow']].forEach(function (d) { if (kit[d[0]] > 0) kitIcons.push('icons/' + LF.art.iconName(LF.art.tileName(d[1], window.RUN))); });
     B.chargeLag[col] = t0 + dur + 40;
     B.endAt(t0 + dur);
     hits.forEach(function (h, idx) {
@@ -777,6 +820,10 @@ LF.choreo = (function () {
         S.drawRider(ctx, x, fy, ms);
         if (ev.lance) LF.art.draw(ctx, 'icons/spear', x - 13, fy - 52, 24, 24, S.COMBO.lance.colour);
         S.text(ctx, String(n), x + 20, fy - 8, 12, '#fff7dc');
+        if (kitIcons.length) {
+          S.plate(ctx, x - 29, fy - 36, 13, 4 + kitIcons.length * 10, 0.85);
+          kitIcons.forEach(function (ic, j) { LF.art.draw(ctx, ic, x - 27, fy - 34 + j * 10, 9, 9, '#fff7dc'); });
+        }
       } });
     });
   };
@@ -1150,7 +1197,7 @@ LF.choreo = (function () {
 
   /* pre: snapshot before the move; events: from LF.applyMove; entFinal: the entrance spares after the move */
   C.build = function (pre, events, entFinal, opts) {
-    var staged = !!(opts && opts.staged), fin = null, snap = cloneSnap(pre), beats = [], units = {}, heroCols = {}, heroFx = [], i, before, any = false, evs, groups, cur, fixedSum, scalable, scale, start, pend = [], weedHits = [], freezes = [], gridPre = null;
+    var staged = !!(opts && opts.staged), armBefore = {}, armFx = [], mounted = [], fin = null, snap = cloneSnap(pre), beats = [], units = {}, heroCols = {}, heroFx = [], i, before, any = false, evs, groups, cur, fixedSum, scalable, scale, start, pend = [], weedHits = [], freezes = [], gridPre = null;
     events.forEach(function (ev) {
       if (ev.type === 'fall') gridPre = ev.grid;
       if (ev.type === 'reshuffle') gridPre = null;
@@ -1158,12 +1205,19 @@ LF.choreo = (function () {
     curGridPre = events.some(function (ev) { return ev.type === 'reshuffle'; }) ? null : gridPre;
     beats.push(fixedBeat(cloneSnap(snap), cloneSnap(snap), T.lanePrefix));
     before = cloneSnap(snap);
+    curRiderKit = {};
     events.forEach(function (ev) {
       if (ev.type === 'unit') {
         replay(snap, ev);
         units[ev.col] = true;
         any = true;
         if (ev.hero) heroCols[ev.col] = true;
+        curRiderKit[ev.col] = { S: ev.S, B: ev.B, H: ev.H, L: ev.L };
+      } else if (ev.type === 'arm') {
+        if (snap.entrance[ev.col] && snap.entrance[ev.col].body) armBefore[ev.col] = cloneObj(snap.entrance[ev.col].body);
+        replay(snap, ev);
+        any = true;
+        armFx = armFx.concat(armFlight(ev));
       }
     });
     snap.entrance.forEach(function (e, c) {
@@ -1192,7 +1246,7 @@ LF.choreo = (function () {
       heroFx.push({ kind: 'piece', name: 'dust', t0: T.heroDrop + 40, dur: 440, x: x + 10, y: S.ENT_Y + 26, size: 20, angle: 0 });
       heroFx.push({ kind: 'text', t0: T.heroDrop + 30, dur: 650, x: x, y: S.ENT_Y - 4, str: 'HERO', fill: '#ffe27a', size: 15 });
     });
-    if (any && !(staged && !heroFx.length)) beats.push(fixedBeat(before, cloneSnap(snap), heroFx.length ? T.heroBeat : T.form, { pop: staged ? heroCols : units, heroCols: heroCols, fx: heroFx }));
+    if (any && !(staged && !heroFx.length && !armFx.length)) beats.push(fixedBeat(before, cloneSnap(snap), heroFx.length ? T.heroBeat : (armFx.length ? T.armBeat : T.form), { pop: staged ? heroCols : units, heroCols: heroCols, fx: heroFx.concat(armFx), armBefore: armBefore, armAt: T.armAt }));
 
     evs = events.filter(function (ev) { return (ev.type === 'base' && !staged) || ev.type === 'heroHeal'; });
     if (evs.length) {
@@ -1200,13 +1254,19 @@ LF.choreo = (function () {
       beats.push(beatFrom(cur, snap, T.build));
     }
 
-    evs = events.filter(function (ev) { return ev.type === 'charge' || (ev.phase === undefined && (ev.type === 'shieldBreak' || ev.type === 'combo')); });
+    events.forEach(function (ev, k) {
+      if (ev.type !== 'mountedShot') return;
+      mounted.push(ev);
+      if (events[k + 1] && events[k + 1].type === 'hit') mounted.push(events[k + 1]);
+      if (events[k + 2] && events[k + 2].type === 'kill') mounted.push(events[k + 2]);
+    });
+    evs = events.filter(function (ev) { return ev.type === 'charge' || mounted.indexOf(ev) >= 0 || (ev.phase === undefined && (ev.type === 'shieldBreak' || ev.type === 'combo')); });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, 200));
     }
 
-    evs = events.filter(function (ev) { return ev.phase === undefined && (ev.type === 'hit' || ev.type === 'kill' || ev.type === 'heroArrive' || ev.type === 'scrap' || ev.type === 'mud' || ev.type === 'bossDriven' || ev.type === 'curseCleared'); });
+    evs = events.filter(function (ev) { return mounted.indexOf(ev) < 0 && ev.phase === undefined && (ev.type === 'hit' || ev.type === 'kill' || ev.type === 'heroArrive' || ev.type === 'scrap' || ev.type === 'mud' || ev.type === 'bossDriven' || ev.type === 'curseCleared'); });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, 400));

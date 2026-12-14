@@ -80,7 +80,6 @@ LF.battleConfig = function (run) {
   cfg.banner = run.banner;
   cfg.legend = run.legend;
   cfg.trample = LF.POWER.trample;
-  cfg.unarmedEvery = LF.currentStop(run).step >= LF.POWER.unarmedFrom ? LF.POWER.unarmedEvery : 1;
   cfg.shieldSoak = LF.POWER.shieldSoak;
   cfg.combos = true;
   cfg.holdLine = true;
@@ -95,6 +94,8 @@ LF.battleConfig = function (run) {
   cfg.gateBonus = run.gateBonus;
   cfg.firstHalf = run.firstHalf;
   cfg.bruteFrom += run.bruteDelay;
+  // The spawn slots were built from the stop's numbers before the relic: Muddy road moves the giant (and demon) slots too.
+  if (cfg.slots && run.bruteDelay) cfg.slots = cfg.slots.map(function (sl) { return sl.kind === 'brute' || sl.kind === 'demon' ? Object.assign({}, sl, { from: sl.from + run.bruteDelay }) : sl; });
   cfg.enemyGrowth += run.growthBonus;
   if (cfg.type === 'survive') cfg.turns = Math.max(4, cfg.turns - run.turnsCut);
   return cfg;

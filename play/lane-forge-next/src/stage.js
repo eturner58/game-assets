@@ -134,6 +134,8 @@ LF.stage = (function () {
       if (d[2] > 0) groups.push({ slot: d[0], shield: d[1], w: d[2], f: 0, plain: d[0] === 'P' });
     });
     groups.sort(function (a, b) { return (a.plain ? 1 : 0) - (b.plain ? 1 : 0) || b.w - a.w; });
+    best = groups.filter(function (g) { return g.shield || g.slot === 'H'; })[0];
+    if (best) groups.splice(0, 0, groups.splice(groups.indexOf(best), 1)[0]);
     if (total <= MAXFIG) {
       groups.forEach(function (g) { g.f = g.w; });
     } else {
@@ -353,6 +355,18 @@ LF.stage = (function () {
     return out;
   }
 
+  /* what the squad hits for each clash round (every soldier strikes): a small sword plate, shown once it is more than a single blow */
+  function drawStrike(ctx, obj, x, y, alpha, blocked) {
+    var v = blocked ? 0 : LF.squadStrike(obj, S.cfg), str = String(Math.round(v)), w = 15 + str.length * 7;
+    if (!(v > 1) && !blocked) return;
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.92;
+    S.plate(ctx, x + 22 - w, y, w, 13, 0.88);
+    A.draw(ctx, 'icons/' + A.iconName(S.cfg.melee || 'stick'), x + 24 - w, y + 1.5, 10, 10, '#fff7dc');
+    S.text(ctx, str, x + 19 - str.length * 3.5, y + 11, 11, blocked ? '#ff9a8a' : '#ffe9a8');
+    ctx.restore();
+  }
+
   function drawSquad(ctx, obj, x, y, o, now) {
     var figs, n, i, f, p, st, fs, order = [], sc = o.s || 1, track = o.track, ms = o.ms || 0, h, alpha = o.alpha === undefined ? 1 : o.alpha;
     var hero = (obj.G || 0) > 0 && !o.noHero, hs = hero ? 0.85 : 1, hx = hero ? 9 * sc : 0, kk = 0, deadTotal, pos, q, label, hpNow, cx0, cy0, sh = shifted(o, x, y);
@@ -400,6 +414,7 @@ LF.stage = (function () {
     }
     if (!o.noNumber && n > 0) S.drawTags(ctx, obj, x + 2 + (o.dx || 0), y + LANE_H - 1 + (o.dy || 0));
     if (!o.noNumber && n > 0) S.drawComboPips(ctx, S.comboIds(obj), x + 8 + (o.dx || 0), y + 8 + (o.dy || 0));
+    if (!o.noNumber && n > 0 && S.cfg && !(track && track.dead > 0)) drawStrike(ctx, obj, x + CW - 25 + (o.dx || 0), y + LANE_H - 13 + (o.dy || 0), alpha, o.blocked);
     if (obj.stun && !o.noNumber) S.text(ctx, 'zz', x + CW - 10, y + 9, 9, '#cfe8ff');
     ctx.globalAlpha = 1;
   }

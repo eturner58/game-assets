@@ -628,6 +628,13 @@ LF.ui = {};
     return amp;
   }
 
+  /* a squad facing a shield-bearer it cannot hurt: its blows do nothing until a weapon breaks the shield */
+  function cannotHurt(snap, c, r, u) {
+    var e = r > 0 ? snap.lanes[c][r - 1] : null;
+    if (u.side === 'enemy' || u.air || !e || e.side !== 'enemy' || !LF.shielded(e)) return false;
+    return !LF.canHurt({ lanes: snap.lanes, entrance: snap.entrance, config: G.config }, u, e, c, r);
+  }
+
   function drawLanes(v, now) {
     var snap = v.snap, beat = v.beat, list = [], c, r, u, key, pop, ent, band = stagedBand(), baseNow = band ? band.base : (snap.base || []);
     for (c = 0; c < LF.COLS; c++) {
@@ -635,9 +642,9 @@ LF.ui = {};
         u = snap.lanes[c][r];
         key = c + ',' + r;
         if (!u || (beat && beat.hide[key])) continue;
-        (function (obj, col, row, track, rear) {
-          list.push({ y: S.rowY(row) + LH, fn: function () { S.drawGroup(ctx, obj, col * CW, S.rowY(row), { track: track, ms: v.ms, row: row, rear: rear }, now); } });
-        })(u, c, r, beat ? beat.tracks[key] : null, u.side !== 'enemy' && !u.air && !!snap.lanes[c][r + 1] && snap.lanes[c][r + 1].side !== 'enemy');
+        (function (obj, col, row, track, rear, blocked) {
+          list.push({ y: S.rowY(row) + LH, fn: function () { S.drawGroup(ctx, obj, col * CW, S.rowY(row), { track: track, ms: v.ms, row: row, rear: rear, blocked: blocked }, now); } });
+        })(u, c, r, beat ? beat.tracks[key] : null, u.side !== 'enemy' && !u.air && !!snap.lanes[c][r + 1] && snap.lanes[c][r + 1].side !== 'enemy', cannotHurt(snap, c, r, u));
       }
       for (r = 0; r < LF.LANE_LEN; r++) {
         u = snap.air && snap.air[c][r];
@@ -701,6 +708,7 @@ LF.ui = {};
       x = c * CW;
       e = ent[c];
       body = beat && beat.hideEnt[c] ? null : e.body;
+      if (body && beat && beat.armBefore && beat.armBefore[c] && ms < beat.armAt) body = beat.armBefore[c];
       if (body) {
         var k = popCols && popCols[c] ? popK : 1, landing = beat && beat.heroCols && beat.heroCols[c] && (body.G || 0) > 0, drop = 0;
         if (landing) {
@@ -724,7 +732,7 @@ LF.ui = {};
         A.draw(ctx, 'icons/' + A.iconName(A.tileName(kind, window.RUN)), sx, sy, 12, 12, A.tileColour(kind));
         S.text(ctx, String(sp[1]), sx + 10, sy + 12, 11, '#fff7dc');
       });
-      S.drawComboPips(ctx, S.comboIds({ H: (body ? body.H || 0 : 0) + (e.H || 0), S: (body ? body.S || 0 : 0) + (e.S || 0), B: (body ? body.B || 0 : 0) + (e.B || 0) }), x + 8, y + ENT_H - 4);
+      if (S.cfg && S.cfg.combos) S.drawComboPips(ctx, LF.entranceCombos({ body: body }), x + 8, y + ENT_H - 4);
       tags = { tough: body ? body.tough : 0 };
       ['xS', 'xL', 'xB', 'xH'].forEach(function (k) { tags[k] = Math.max(body && body[k] || 1, e[k] || 1); });
       S.drawTags(ctx, tags, x + 17, y - 4);

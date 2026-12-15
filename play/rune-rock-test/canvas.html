@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Rune Rock — Canvas 2D</title>
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html, body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #06080f;
+}
+canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+canvas:active { cursor: grabbing; }
+header {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 24px);
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+#method {
+  color: #a3adbf;
+  font-size: 13px;
+  letter-spacing: .1em;
+  font-weight: 500;
+}
+#fps {
+  margin-top: 7px;
+  color: #64728a;
+  font: 11px ui-monospace, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+</style>
+</head>
+<body>
+<canvas id="rock" aria-label="Rotatable dusty asteroid with seven independently turning rune rings"></canvas>
+<header>
+  <div id="method">Canvas 2D</div>
+  <div id="fps">— FPS</div>
+</header>
+<script>
+"use strict";
+
+const canvas = document.getElementById("rock");
+const ctx = canvas.getContext("2d", { alpha: false });
+const fps = document.getElementById("fps");
+const PI = Math.PI;
+const TAU = PI * 2;
+const sin = Math.sin;
+const cos = Math.cos;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const mod = (x, n) => ((x % n) + n) % n;
+const smooth = x => x * x * (3 - 2 * x);
+
+let seed = 871391;
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+
+function makeCanvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function matrixMultiply(a, b) {
+  const out = new Float64Array(9);
+  for (let i = 0; i < 9; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      out[i + j] = a[i] * b[j] +
+        a[i + 1] * b[j + 3] +
+        a[i + 2] * b[j + 6];
+    }
+  }
+  return out;
+}
+
+function rotateX(a) {
+  const c = cos(a), s = sin(a);
+  return [1, 0, 0, 0, c, -s, 0, s, c];
+}
+
+function rotateY(a) {
+  const c = cos(a), s = sin(a);
+  return [c, 0, s, 0, 1, 0, -s, 0, c];
+}
+
+function rotateZ(a) {
+  const c = cos(a), s = sin(a);
+  return [c, -s, 0, s, c, 0, 0, 0, 1];
+}
+
+function transform(m, p) {
+  return {
+    x: m[0] * p.x + m[1] * p.y + m[2] * p.z,
+    y: m[3] * p.x + m[4] * p.y + m[5] * p.z,
+    z: m[6] * p.x + m[7] * p.y + m[8] * p.z
+  };
+}
+
+function sphere(a, b) {
+  const c = cos(b);
+  return { x: sin(a) * c, y: sin(b), z: cos(a) * c };
+}
+
+function normalize(p) {
+  const d = Math.hypot(p.x, p.y, p.z);
+  return { x: p.x / d, y: p.y / d, z: p.z / d };
+}
+
+function cross(a, b) {
+  return {
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x
+  };
+}
+
+let rotation = matrixMultiply(
+  rotateZ(-0.095),
+  matrixMultiply(rotateX(-0.205), rotateY(0.09))
+);
+
+function stabilize() {
+  const x = normalize({ x: rotation[0], y: rotation[1], z: rotation[2] });
+  const z = normalize(cross(x, {
+    x: rotation[3], y: rotation[4], z: rotation[5]
+  }));
+  const y = cross(z, x);
+  rotation = [
+    x.x, x.y, x.z,
+    y.x, y.y, y.z,
+    z.x, z.y, z.z
+  ];
+}
+
+let W, H, CX, CY, R, dpr, background;
+let dirty = true;
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  CX = W * 0.5;
+  CY = H * 0.5;
+  R = Math.min(W * 0.4, H * 0.39);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  background = makeCanvas(canvas.width, canvas.height);
+  const b = background.getContext("2d");
+  b.scale(dpr, dpr);
+
+  const sky = b.createRadialGradient(
+    CX - R * 0.45, CY - R * 0.8, 0,
+    CX, CY, Math.max(W, H) * 0.76
+  );
+  sky.addColorStop(0, "#151e30");
+  sky.addColorStop(0.46, "#0a101d");
+  sky.addColorStop(1, "#04060c");
+  b.fillStyle = sky;
+  b.fillRect(0, 0, W, H);
+
+  const savedSeed = seed;
+  seed = 17172;
+  const starCount = Math.round(W * H / 1800);
+  for (let i = 0; i < starCount; i++) {
+    const x = random() * W;
+    const y = random() * H;
+    const r = 0.23 + Math.pow(random(), 4) * 0.9;
+    const alpha = 0.15 + random() * 0.55;
+    if (r > 0.91) {
+      const halo = b.createRadialGradient(x, y, 0, x, y, r * 5);
+      halo.addColorStop(0, "rgba(149,191,255,.18)");
+      halo.addColorStop(1, "rgba(115,155,255,0)");
+      b.fillStyle = halo;
+      b.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+    }
+    b.fillStyle = i % 7 === 0
+      ? `rgba(255,224,185,${alpha})`
+      : `rgba(195,214,245,${alpha})`;
+    b.beginPath();
+    b.arc(x, y, r, 0, TAU);
+    b.fill();
+  }
+  seed = savedSeed;
+  dirty = true;
+}
+
+const glyphColors = [
+  [255, 193, 76],
+  [108, 235, 218],
+  [255, 125, 82],
+  [185, 157, 255],
+  [147, 216, 108],
+  [105, 186, 255]
+];
+
+function glyphPath(type) {
+  const p = new Path2D();
+  if (type === 0) {
+    p.arc(0, 0, 0.79, 0, TAU);
+    p.moveTo(0.065, 0);
+    p.arc(0, 0, 0.065, 0, TAU);
+  } else if (type === 1) {
+    p.moveTo(0, 0.88);
+    p.lineTo(0, -0.86);
+    p.moveTo(-0.73, -0.65);
+    p.lineTo(-0.73, -0.12);
+    p.lineTo(0, 0.29);
+    p.lineTo(0.73, -0.12);
+    p.lineTo(0.73, -0.65);
+  } else if (type === 2) {
+    p.moveTo(0.57, -0.86);
+    p.lineTo(-0.63, 0.08);
+    p.lineTo(0.55, 0.08);
+    p.lineTo(-0.49, 0.91);
+  } else if (type === 3) {
+    p.moveTo(0, -0.85);
+    p.lineTo(-0.82, 0.69);
+    p.lineTo(0.82, 0.69);
+    p.closePath();
+    p.moveTo(-0.78, 0.06);
+    p.lineTo(0.78, 0.06);
+  } else if (type === 4) {
+    p.moveTo(-0.76, -0.8);
+    p.bezierCurveTo(-0.66, 0.22, 0.66, -0.22, 0.76, 0.8);
+    p.moveTo(0.76, -0.8);
+    p.bezierCurveTo(0.66, 0.22, -0.66, -0.22, -0.76, 0.8);
+    p.moveTo(-0.72, -0.8);
+    p.lineTo(0.72, -0.8);
+  } else {
+    for (let i = 0; i <= 48; i++) {
+      const t = i / 48;
+      const a = t * TAU * 1.48 - 0.5;
+      const r = 0.085 + 0.79 * t;
+      const x = cos(a) * r, y = sin(a) * r;
+      if (!i) p.moveTo(x, y);
+      else p.lineTo(x, y);
+    }
+  }
+  return p;
+}
+
+const glyphs = glyphColors.map((_, i) => glyphPath(i));
+
+function radialSprite(color, stops, size = 96) {
+  const c = makeCanvas(size, size);
+  const g = c.getContext("2d");
+  const r = size / 2;
+  const grad = g.createRadialGradient(r, r, 0, r, r, r);
+  for (const [position, alpha] of stops) {
+    grad.addColorStop(position, `rgba(${color},${alpha})`);
+  }
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  return c;
+}
+
+const amberGlow = radialSprite("255,133,32", [
+  [0, 0.88], [0.32, 0.51], [0.65, 0.19], [1, 0]
+]);
+
+const hotGlow = radialSprite("255,221,119", [
+  [0, 0.86], [0.25, 0.43], [0.6, 0.13], [1, 0]
+]);
+
+const dustSprites = [
+  "125,124,121",
+  "158,155,147",
+  "184,181,171",
+  "109,112,116"
+].map(color => radialSprite(color, [
+  [0, 1], [0.28, 0.79], [0.64, 0.34], [1, 0]
+], 40));
+
+function stoneTexture() {
+  const c = makeCanvas(128, 128);
+  const g = c.getContext("2d");
+  for (let i = 0; i < 300; i++) {
+    const x = random() * 128, y = random() * 128;
+    const r = 1 + random() * 12;
+    g.fillStyle = random() < 0.52
+      ? `rgba(4,6,10,${0.035 + random() * 0.15})`
+      : `rgba(224,210,182,${0.02 + random() * 0.09})`;
+    g.beginPath();
+    g.moveTo(x - r, y - r * 0.35);
+    g.lineTo(x + r * 0.35, y - r * 0.78);
+    g.lineTo(x + r, y + r * 0.18);
+    g.lineTo(x - r * 0.14, y + r * 0.72);
+    g.closePath();
+    g.fill();
+  }
+  for (let i = 0; i < 1600; i++) {
+    const x = random() * 128, y = random() * 128;
+    const s = 0.4 + random() * 2.2;
+    g.fillStyle = random() < 0.6
+      ? `rgba(0,0,0,${random() * 0.35})`
+      : `rgba(255,242,211,${random() * 0.28})`;
+    g.fillRect(x, y, s, s * 0.7);
+  }
+  for (let i = 0; i < 9; i++) {
+    let x = random() * 128, y = random() * 128;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let j = 0; j < 4; j++) {
+      x += random() * 13 - 3;
+      y += random() * 13 - 5;
+      g.lineTo(x, y);
+    }
+    g.lineWidth = 0.65 + random();
+    g.strokeStyle = "rgba(5,8,12,.29)";
+    g.stroke();
+  }
+  return c;
+}
+
+const textures = Array.from({ length: 8 }, stoneTexture);
+
+const counts = [8, 12, 14, 16, 14, 12, 8];
+const latitudeLimit = 1.33;
+const bandHeight = latitudeLimit * 2 / 7;
+const rings = [];
+const tiles = [];
+const caps = [];
+
+function makeBoundary(a0, a1, b0, b1) {
+  const points = [];
+  const segments = 9;
+  const bevel = 0.048;
+  const da = a1 - a0, db = b1 - b0;
+  function add(u, v) {
+    points.push(sphere(a0 + da * u, b0 + db * v));
+  }
+  for (let i = 0; i <= segments; i++) {
+    add(bevel + (1 - bevel * 2) * i / segments, 0);
+  }
+  for (let i = 0; i <= segments; i++) {
+    add(1, bevel + (1 - bevel * 2) * i / segments);
+  }
+  for (let i = 0; i <= segments; i++) {
+    add(1 - bevel - (1 - bevel * 2) * i / segments, 1);
+  }
+  for (let i = 0; i <= segments; i++) {
+    add(0, 1 - bevel - (1 - bevel * 2) * i / segments);
+  }
+  return points;
+}
+
+const litOrder = Array.from({ length: 84 }, (_, i) => i);
+for (let i = litOrder.length - 1; i > 0; i--) {
+  const j = Math.floor(random() * (i + 1));
+  [litOrder[i], litOrder[j]] = [litOrder[j], litOrder[i]];
+}
+const litSet = new Set(litOrder.slice(0, 28));
+
+for (let i = 0; i < counts.length; i++) {
+  const n = counts[i];
+  const step = TAU / n;
+  const b0 = -latitudeLimit + bandHeight * i;
+  const b1 = b0 + bandHeight;
+  const b = (b0 + b1) / 2;
+  const ring = {
+    index: i, n, step, b0, b1, b,
+    phase: i % 2 ? 0 : step * 0.5,
+    angle: 0, snap: null, tiles: [], dust: [], m: null
+  };
+  rings.push(ring);
+  for (let j = 0; j < n; j++) {
+    const a = ring.phase + j * step;
+    const id = tiles.length;
+    const lit = litSet.has(id) ? 1 : 0;
+    const gap = 0.0062 / cos(b);
+    const tile = {
+      id, ring, j, a, b,
+      center: sphere(a, b),
+      east: { x: cos(a), y: 0, z: -sin(a) },
+      south: {
+        x: -sin(a) * sin(b),
+        y: cos(b),
+        z: -cos(a) * sin(b)
+      },
+      boundary: makeBoundary(
+        a - step / 2 + gap, a + step / 2 - gap,
+        b0 + 0.012, b1 - 0.012
+      ),
+      glyph: (j * 5 + i * 3 + Math.floor(random() * 3)) % 6,
+      lit, target: lit, fade: null,
+      tone: random() * 13 - 6,
+      texture: textures[Math.floor(random() * textures.length)],
+      width: step * cos(b),
+      height: bandHeight
+    };
+    ring.tiles.push(tile);
+    tiles.push(tile);
+  }
+}
+
+for (const side of [-1, 1]) {
+  const boundary = [];
+  for (let j = 0; j < 72; j++) {
+    boundary.push(sphere(j / 72 * TAU, side * (latitudeLimit + 0.013)));
+  }
+  caps.push({
+    cap: true, side, boundary,
+    center: { x: 0, y: side, z: 0 },
+    east: { x: 1, y: 0, z: 0 },
+    south: { x: 0, y: 0, z: -side },
+    width: 0.51, height: 0.51,
+    tone: -3, texture: textures[side === 1 ? 2 : 5],
+    lit: 0
+  });
+}
+
+const dustCenters = [
+  [-0.76, -0.48, 0.61],
+  [0.83, 0.48, 0.58],
+  [1.82, -0.68, 0.57],
+  [-2.28, 0.34, 0.72],
+  [2.85, -0.42, 0.61],
+  [-0.59, 0.99, 0.42]
+].map(([a, b, r]) => ({ ...sphere(a, b), r }));
+
+function dustField(p) {
+  let best = -10;
+  for (const c of dustCenters) {
+    const d = Math.sqrt(Math.max(0,
+      2 - 2 * (p.x * c.x + p.y * c.y + p.z * c.z)
+    ));
+    best = Math.max(best, c.r - d);
+  }
+  return best +
+    0.078 * sin(8 * p.x + 5 * p.y - 4 * p.z) +
+    0.059 * sin(13 * p.y + 7 * p.z + 2 * p.x) +
+    0.034 * cos(23 * p.x - 14 * p.z + 9 * p.y) +
+    0.019 * sin(41 * p.z + 27 * p.x);
+}
+
+const dustSamples = [];
+const sampleCount = 10500;
+const golden = PI * (3 - Math.sqrt(5));
+for (let i = 0; i < sampleCount; i++) {
+  const y = 1 - 2 * (i + 0.5) / sampleCount;
+  const a = i * golden + (random() - 0.5) * 0.028;
+  const b = Math.asin(y);
+  const p = sphere(a, b);
+  dustSamples.push({ p, b, value: dustField(p) });
+}
+
+const sortedDust = dustSamples.map(s => s.value).sort((a, b) => a - b);
+const dustThreshold = sortedDust[Math.floor(sampleCount * 0.60)];
+const capDust = [];
+for (const s of dustSamples) {
+  const t = s.value - dustThreshold;
+  if (t < -0.055) continue;
+  const density = smooth(clamp((t + 0.055) / 0.16, 0, 1));
+  const i = Math.floor((s.b + latitudeLimit) / bandHeight);
+  const list = i >= 0 && i < 7 ? rings[i].dust : capDust;
+  list.push({
+    ...s.p,
+    size: 0.038 + random() * 0.025,
+    alpha: density * (0.33 + random() * 0.38),
+    sprite: Math.floor(random() * 4),
+    grain: random(),
+    fleck: random() * 0.008 + 0.002
+  });
+}
+
+function projectBoundary(points, m) {
+  const projected = [];
+  let prev = transform(m, points[points.length - 1]);
+  for (const source of points) {
+    const current = transform(m, source);
+    if ((current.z >= 0) !== (prev.z >= 0)) {
+      const t = prev.z / (prev.z - current.z);
+      const x = prev.x + (current.x - prev.x) * t;
+      const y = prev.y + (current.y - prev.y) * t;
+      const length = Math.hypot(x, y) || 1;
+      projected.push({ x: x / length, y: y / length, edge: true });
+    }
+    if (current.z >= 0) projected.push(current);
+    prev = current;
+  }
+  if (projected.length < 3) return null;
+  const path = new Path2D();
+  const first = projected[0];
+  path.moveTo(CX + first.x * R, CY + first.y * R);
+  for (let i = 1; i <= projected.length; i++) {
+    const a = projected[i - 1];
+    const b = projected[i % projected.length];
+    if (a.edge && b.edge) {
+      const start = Math.atan2(a.y, a.x);
+      const end = Math.atan2(b.y, b.x);
+      const delta = mod(end - start + PI, TAU) - PI;
+      path.arc(CX, CY, R, start, start + delta, delta < 0);
+    } else {
+      path.lineTo(CX + b.x * R, CY + b.y * R);
+    }
+  }
+  path.closePath();
+  return path;
+}
+
+function lightAt(p) {
+  return clamp(-0.47 * p.x - 0.59 * p.y + 0.655 * p.z, 0, 1);
+}
+
+function rgb(r, g, b) {
+  return `rgb(${clamp(Math.round(r), 0, 255)},${clamp(Math.round(g), 0, 255)},${clamp(Math.round(b), 0, 255)})`;
+}
+
+function drawSprite(sprite, x, y, radius, alpha) {
+  if (alpha <= 0.001) return;
+  ctx.globalAlpha = clamp(alpha, 0, 1);
+  ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+  ctx.globalAlpha = 1;
+}
+
+function drawTile(item) {
+  const { tile, m, p, path } = item;
+  const x = CX + p.x * R;
+  const y = CY + p.y * R;
+  const east = transform(m, tile.east);
+  const south = transform(m, tile.south);
+  const lit = tile.lit;
+  const light = lightAt(p);
+  const z = Math.max(0, p.z);
+  const base = 23 + light * 51 + z * 7 + tile.tone;
+  const heat = lit * (0.67 + 0.33 * z);
+  const size = R * 0.24;
+  const grad = ctx.createLinearGradient(
+    x - size * 0.75, y - size,
+    x + size * 0.75, y + size
+  );
+  grad.addColorStop(0, rgb(
+    base + 12 + heat * 119,
+    base + 13 + heat * 51,
+    base + 17 + heat * 6
+  ));
+  grad.addColorStop(0.55, rgb(
+    base + heat * 100,
+    base + 2 + heat * 35,
+    base + 7 - heat * 4
+  ));
+  grad.addColorStop(1, rgb(
+    base * 0.59 + heat * 73,
+    base * 0.62 + heat * 23,
+    base * 0.72 + heat * 2
+  ));
+
+  ctx.fillStyle = grad;
+  ctx.fill(path);
+  ctx.save();
+  ctx.clip(path);
+
+  if (p.z > 0.015) {
+    ctx.save();
+    ctx.transform(east.x, east.y, south.x, south.y, x, y);
+    const w = R * tile.width * 1.32;
+    const h = R * tile.height * 1.32;
+    ctx.globalAlpha = 0.87;
+    ctx.drawImage(tile.texture, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  const edge = ctx.createLinearGradient(
+    x - size, y - size, x + size, y + size
+  );
+  edge.addColorStop(0, `rgba(231,225,205,${0.21 + light * 0.26})`);
+  edge.addColorStop(0.46, `rgba(186,181,169,${0.07 + lit * 0.12})`);
+  edge.addColorStop(1, "rgba(0,0,0,.66)");
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = Math.max(1.7, R * 0.023);
+  ctx.lineJoin = "round";
+  ctx.stroke(path);
+
+  if (lit > 0.001) {
+    ctx.globalCompositeOperation = "lighter";
+    drawSprite(amberGlow, x, y, R * 0.27, heat * 0.81);
+    drawSprite(hotGlow, x, y, R * 0.15, heat * 0.48);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = `rgba(255,181,61,${heat * 0.68})`;
+    ctx.lineWidth = Math.max(0.8, R * 0.009);
+    ctx.stroke(path);
+  }
+
+  if (!tile.cap && p.z > 0.055) {
+    const scale = R * Math.min(0.108, tile.width * 0.32);
+    const color = glyphColors[tile.glyph];
+    const glyph = glyphs[tile.glyph];
+    const brightness = 0.32 + light * 0.29;
+    const visibility = smooth(clamp((p.z - 0.055) / 0.16, 0, 1));
+    ctx.save();
+    ctx.transform(
+      east.x * scale, east.y * scale,
+      south.x * scale, south.y * scale,
+      x, y
+    );
+    ctx.globalAlpha = visibility;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 0.33;
+    ctx.strokeStyle = "rgba(7,8,12,.73)";
+    ctx.stroke(glyph);
+    ctx.lineWidth = 0.205;
+    ctx.strokeStyle = rgb(
+      color[0] * brightness,
+      color[1] * brightness,
+      color[2] * brightness
+    );
+    ctx.stroke(glyph);
+
+    if (lit > 0.001) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = lit * visibility * 0.37;
+      ctx.lineWidth = 0.43;
+      ctx.strokeStyle = rgb(color[0], color[1], color[2]);
+      ctx.stroke(glyph);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = lit * visibility;
+      ctx.lineWidth = 0.235;
+      ctx.strokeStyle = rgb(
+        color[0] * 0.72 + 76,
+        color[1] * 0.72 + 66,
+        color[2] * 0.72 + 47
+      );
+      ctx.stroke(glyph);
+      ctx.lineWidth = 0.082;
+      ctx.strokeStyle = "rgba(255,249,215,.9)";
+      ctx.stroke(glyph);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawDust(list, m) {
+  for (const d of list) {
+    const z = m[6] * d.x + m[7] * d.y + m[8] * d.z;
+    if (z <= 0) continue;
+    const x = m[0] * d.x + m[1] * d.y + m[2] * d.z;
+    const y = m[3] * d.x + m[4] * d.y + m[5] * d.z;
+    const light = clamp(-0.47 * x - 0.59 * y + 0.655 * z, 0, 1);
+    const limb = Math.min(1, z / 0.23);
+    const alpha = d.alpha * limb * (0.48 + light * 0.52);
+    if (alpha < 0.012) continue;
+    const sx = CX + x * R, sy = CY + y * R;
+    const radius = d.size * R * (0.65 + z * 0.35);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(
+      dustSprites[d.sprite],
+      sx - radius, sy - radius, radius * 2, radius * 2
+    );
+    if (d.grain > 0.37) {
+      ctx.globalAlpha = alpha * 0.86;
+      ctx.fillStyle = d.grain > 0.7 ? "#d2cbbc" : "#505052";
+      const s = Math.max(0.38, d.fleck * R);
+      ctx.fillRect(sx - s / 2, sy - s / 2, s, s * 0.83);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawScene() {
+  ctx.drawImage(background, 0, 0, W, H);
+
+  const atmosphere = ctx.createRadialGradient(CX, CY, R * 0.82, CX, CY, R * 1.35);
+  atmosphere.addColorStop(0, "rgba(102,138,185,.13)");
+  atmosphere.addColorStop(0.37, "rgba(75,105,151,.058)");
+  atmosphere.addColorStop(1, "rgba(48,78,132,0)");
+  ctx.fillStyle = atmosphere;
+  ctx.fillRect(CX - R * 1.36, CY - R * 1.36, R * 2.72, R * 2.72);
+
+  const disk = new Path2D();
+  disk.arc(CX, CY, R, 0, TAU);
+  ctx.fillStyle = "#0b0c11";
+  ctx.fill(disk);
+  ctx.save();
+  ctx.clip(disk);
+
+  const visible = [];
+  for (const ring of rings) {
+    ring.m = matrixMultiply(rotation, rotateY(ring.angle));
+    for (const tile of ring.tiles) {
+      const p = transform(ring.m, tile.center);
+      if (p.z < -0.37) continue;
+      const path = projectBoundary(tile.boundary, ring.m);
+      if (path) visible.push({ tile, m: ring.m, p, path });
+    }
+  }
+  for (const tile of caps) {
+    const p = transform(rotation, tile.center);
+    if (p.z < -0.25) continue;
+    const path = projectBoundary(tile.boundary, rotation);
+    if (path) visible.push({ tile, m: rotation, p, path });
+  }
+  visible.sort((a, b) => a.p.z - b.p.z);
+  for (const item of visible) drawTile(item);
+
+  ctx.globalCompositeOperation = "lighter";
+  for (const { tile, p } of visible) {
+    if (tile.lit < 0.001 || p.z <= 0) continue;
+    drawSprite(
+      amberGlow,
+      CX + p.x * R,
+      CY + p.y * R,
+      R * 0.32,
+      tile.lit * Math.min(1, p.z * 3) * 0.23
+    );
+  }
+  ctx.globalCompositeOperation = "source-over";
+
+  for (const ring of rings) drawDust(ring.dust, ring.m);
+  drawDust(capDust, rotation);
+
+  const shade = ctx.createRadialGradient(
+    CX - R * 0.29, CY - R * 0.35, R * 0.15,
+    CX, CY, R * 1.03
+  );
+  shade.addColorStop(0, "rgba(0,0,0,0)");
+  shade.addColorStop(0.49, "rgba(0,0,0,.02)");
+  shade.addColorStop(0.79, "rgba(3,5,12,.15)");
+  shade.addColorStop(0.94, "rgba(3,5,12,.36)");
+  shade.addColorStop(1, "rgba(3,5,12,.62)");
+  ctx.fillStyle = shade;
+  ctx.fill(disk);
+
+  const rim = ctx.createRadialGradient(CX, CY, R * 0.956, CX, CY, R);
+  rim.addColorStop(0, "rgba(153,184,213,0)");
+  rim.addColorStop(0.76, "rgba(153,184,213,.025)");
+  rim.addColorStop(1, "rgba(161,193,218,.19)");
+  ctx.fillStyle = rim;
+  ctx.fill(disk);
+  ctx.restore();
+
+  ctx.globalCompositeOperation = "lighter";
+  for (const { tile, p } of visible) {
+    if (tile.lit < 0.001 || p.z <= 0 || p.z > 0.55) continue;
+    drawSprite(
+      amberGlow,
+      CX + p.x * R,
+      CY + p.y * R,
+      R * 0.24,
+      tile.lit * 0.12 * Math.min(1, p.z * 6)
+    );
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function pick(x, y) {
+  const sx = (x - CX) / R;
+  const sy = (y - CY) / R;
+  const d = sx * sx + sy * sy;
+  if (d > 1) return null;
+  const sz = Math.sqrt(Math.max(0, 1 - d));
+  const m = rotation;
+  const lx = m[0] * sx + m[3] * sy + m[6] * sz;
+  const ly = m[1] * sx + m[4] * sy + m[7] * sz;
+  const lz = m[2] * sx + m[5] * sy + m[8] * sz;
+  const b = Math.asin(clamp(ly, -1, 1));
+  const i = Math.floor((b + latitudeLimit) / bandHeight);
+  if (i < 0 || i >= rings.length) return { ring: null, tile: null };
+  const ring = rings[i];
+  const a = Math.atan2(lx, lz) - ring.angle - ring.phase;
+  const j = mod(Math.round(a / ring.step), ring.n);
+  return { ring, tile: ring.tiles[j] };
+}
+
+function toggle(tile) {
+  if (!tile) return;
+  tile.target = 1 - tile.target;
+  tile.fade = {
+    from: tile.lit,
+    to: tile.target,
+    time: performance.now()
+  };
+  dirty = true;
+}
+
+function snapRing(ring) {
+  if (!ring) return;
+  ring.snap = {
+    from: ring.angle,
+    to: Math.round(ring.angle / ring.step) * ring.step,
+    time: performance.now()
+  };
+  dirty = true;
+}
+
+let vx = 0, vy = 0;
+const pointers = new Map();
+let gesture = null;
+
+function rotate(dx, dy) {
+  const speed = 1.13 / R;
+  rotation = matrixMultiply(
+    rotateX(-dy * speed),
+    matrixMultiply(rotateY(dx * speed), rotation)
+  );
+  dirty = true;
+}
+
+function startGesture(pointer, ring, multiple, shift) {
+  if (ring) ring.snap = null;
+  gesture = {
+    driver: pointer.id,
+    ring,
+    multiple,
+    shift,
+    moved: false,
+    startX: pointer.x,
+    startY: pointer.y,
+    lastX: pointer.x,
+    lastY: pointer.y,
+    lastTime: performance.now(),
+    hit: pick(pointer.x, pointer.y)
+  };
+  vx = vy = 0;
+}
+
+function pointerDown(e) {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  e.preventDefault();
+  if (pointers.size >= 2) return;
+  canvas.setPointerCapture(e.pointerId);
+  const p = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  pointers.set(p.id, p);
+
+  if (pointers.size === 1) {
+    const hit = pick(p.x, p.y);
+    const shift = e.pointerType === "mouse" && e.shiftKey;
+    startGesture(p, shift && hit ? hit.ring : null, false, shift);
+  } else {
+    const anchor = pointers.values().next().value;
+    const hit = pick(anchor.x, anchor.y);
+    if (gesture && gesture.ring) snapRing(gesture.ring);
+    startGesture(p, hit ? hit.ring : null, true, false);
+  }
+}
+
+function pointerMove(e) {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  e.preventDefault();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  if (!gesture || gesture.driver !== p.id) return;
+
+  const g = gesture;
+  const now = performance.now();
+  if (!g.moved) {
+    const distance = Math.hypot(p.x - g.startX, p.y - g.startY);
+    if (distance < 4) return;
+    g.moved = true;
+  }
+  const dx = p.x - g.lastX;
+  const dy = p.y - g.lastY;
+  const dt = clamp(now - g.lastTime, 5, 50);
+
+  if (g.ring) {
+    const ringRadius = R * cos(g.ring.b);
+    const axisY = rotation[4];
+    const direction = axisY < -0.12 ? -1 : 1;
+    g.ring.angle += dx * direction / Math.max(R * 0.33, ringRadius);
+    dirty = true;
+  } else {
+    rotate(dx, dy);
+    const mix = 1 - Math.exp(-dt / 22);
+    vx += (dx / dt - vx) * mix;
+    vy += (dy / dt - vy) * mix;
+  }
+  g.lastX = p.x;
+  g.lastY = p.y;
+  g.lastTime = now;
+}
+
+function pointerEnd(e, cancelled) {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  e.preventDefault();
+  if (!cancelled && gesture && gesture.driver === p.id &&
+      (p.x !== e.clientX || p.y !== e.clientY)) {
+    pointerMove(e);
+  }
+  const g = gesture;
+  pointers.delete(p.id);
+
+  if (g) {
+    if (g.ring) {
+      snapRing(g.ring);
+      vx = vy = 0;
+    } else if (cancelled || !g.moved || performance.now() - g.lastTime > 85) {
+      vx = vy = 0;
+    } else {
+      const speed = Math.hypot(vx, vy);
+      if (speed > 1.25) {
+        vx *= 1.25 / speed;
+        vy *= 1.25 / speed;
+      }
+    }
+    if (!cancelled && !g.multiple && !g.shift && !g.moved && g.hit) {
+      toggle(g.hit.tile);
+    }
+  }
+
+  gesture = null;
+  if (pointers.size) {
+    const remaining = pointers.values().next().value;
+    startGesture(remaining, null, true, false);
+  } else {
+    stabilize();
+  }
+}
+
+canvas.addEventListener("pointerdown", pointerDown);
+canvas.addEventListener("pointermove", pointerMove);
+canvas.addEventListener("pointerup", e => pointerEnd(e, false));
+canvas.addEventListener("pointercancel", e => pointerEnd(e, true));
+canvas.addEventListener("lostpointercapture", e => {
+  if (pointers.has(e.pointerId)) pointerEnd(e, true);
+});
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("gesturestart", e => e.preventDefault(), { passive: false });
+document.addEventListener("gesturechange", e => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+
+function resetInput() {
+  if (gesture && gesture.ring) snapRing(gesture.ring);
+  pointers.clear();
+  gesture = null;
+  vx = vy = 0;
+}
+window.addEventListener("blur", resetInput);
+window.addEventListener("resize", resize);
+
+let lastFrame = 0;
+let fpsStart = 0;
+let frameCount = 0;
+
+function frame(now) {
+  const dt = lastFrame ? Math.min(40, now - lastFrame) : 16.67;
+  lastFrame = now;
+
+  if (!pointers.size && Math.hypot(vx, vy) > 0.008) {
+    rotate(vx * dt, vy * dt);
+    const decay = Math.exp(-dt / 190);
+    vx *= decay;
+    vy *= decay;
+    if (Math.hypot(vx, vy) <= 0.008) {
+      vx = vy = 0;
+      stabilize();
+    }
+  }
+
+  for (const ring of rings) {
+    if (!ring.snap) continue;
+    const s = ring.snap;
+    const t = clamp((now - s.time) / 150, 0, 1);
+    ring.angle = s.from + (s.to - s.from) * (1 - Math.pow(1 - t, 3));
+    if (t === 1) {
+      ring.angle = mod(s.to, TAU);
+      ring.snap = null;
+    }
+    dirty = true;
+  }
+
+  for (const tile of tiles) {
+    if (!tile.fade) continue;
+    const f = tile.fade;
+    const t = clamp((now - f.time) / 300, 0, 1);
+    tile.lit = f.from + (f.to - f.from) * smooth(t);
+    if (t === 1) {
+      tile.lit = f.to;
+      tile.fade = null;
+    }
+    dirty = true;
+  }
+
+  if (dirty) {
+    drawScene();
+    dirty = false;
+  }
+
+  if (!fpsStart) fpsStart = now;
+  frameCount++;
+  if (now - fpsStart >= 650) {
+    fps.textContent = Math.round(frameCount * 1000 / (now - fpsStart)) + " FPS";
+    fpsStart = now;
+    frameCount = 0;
+  }
+  requestAnimationFrame(frame);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetInput();
+  lastFrame = 0;
+  fpsStart = 0;
+  frameCount = 0;
+  dirty = true;
+});
+
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

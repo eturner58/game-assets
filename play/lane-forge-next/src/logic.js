@@ -898,6 +898,35 @@ LF.stakeKillOf = function (state) {
   return k * (m.fort ? P.mFortKill : 1) * (cfg.mason ? P.masonKill : 1);
 };
 
+// Turns one rock holds a group or a raider: 1, 2 with the stone wall, 3 with bricks, plus the Stronghold mastery and Mason.
+LF.rockTurns = function (state) {
+  var cfg = state.config, P = LF.POWER, m = cfg.mastery || {};
+  return (cfg.bricks ? P.brickHold : (cfg.stoneWall ? P.stoneHold : 1)) + (m.fort ? P.mFortHold : 0) + (cfg.mason ? 1 : 0);
+};
+
+// Stakes then rocks that land at lane c's base while a raider sits there (round 20): each stake strikes it for the stake kill and is used up,
+// each rock holds it rockTurns and is used up. A shielded raider shrugs both off (nothing is used). Returns the stakes and rocks left to stand.
+LF.landOnRaider = function (state, c, stakes, rocks, events) {
+  var rd = state.raiders[c], kill, used, dmg, turns;
+  if (!rd || LF.shielded(rd)) return { stakes: stakes, rocks: rocks };
+  if (stakes > 0) {
+    kill = LF.stakeKillOf(state);
+    used = Math.min(stakes, Math.ceil(rd.n / kill));
+    dmg = Math.min(rd.n, used * kill);
+    rd.n -= dmg;
+    stakes -= used;
+    if (rd.n <= 0) state.raiders[c] = null;
+    events.push({ type: 'raiderHit', col: c, dmg: dmg, left: Math.max(0, rd.n), killed: rd.n <= 0, by: 'stake' });
+  }
+  if (rocks > 0 && state.raiders[c]) {
+    turns = rocks * LF.rockTurns(state);
+    rd.hold = (rd.hold || 0) + turns;
+    events.push({ type: 'raiderHeld', col: c, turns: turns, by: 'rock' });
+    rocks = 0;
+  }
+  return { stakes: stakes, rocks: rocks };
+};
+
 // What one stick (K) or rock (Q) tile adds to its own lane's base: always 1 (one icon, one result).
 LF.baseYield = function () {
   return 1;
@@ -927,7 +956,7 @@ LF.reachBase = function (state, c, r, events) {
   }
   if (b.rocks > 0 && !shield) {
     b.rocks -= 1;
-    turns = (cfg.bricks ? P.brickHold : (cfg.stoneWall ? P.stoneHold : 1)) + (m.fort ? P.mFortHold : 0) + (cfg.mason ? 1 : 0);
+    turns = LF.rockTurns(state);
     e.hold = turns - 1;
     if ((cfg.battlements || m.fort) && !shield) {
       rd = Math.ceil(e.n / P.retort);
@@ -1207,6 +1236,10 @@ LF.raidPhase = function (state, events) {
     if (!rd || state.over) continue;
     if (rd.fresh && LF.POWER.raidGrace > 0) {
       rd.fresh = false;
+      continue;
+    }
+    if (rd.hold > 0) {
+      rd.hold -= 1;
       continue;
     }
     top = LF.ROWS - state.heights[c];
@@ -1500,7 +1533,18 @@ LF.groupLane = function (gr) {
 // One scrap chip (round 18): it hits the enemy group nearest the base within P.throwRange cells of the entrance in lane c, as the lane
 // stands now, for P.scrapDmg; a shielded shield-bearer shrugs it off; with none in range it lands at the range limit and misses.
 LF.scrapChip = function (state, c, events) {
-  var L = state.lanes[c], r, pick = -1, far = LF.ROWS - LF.POWER.throwRange;
+  var L = state.lanes[c], r, pick = -1, far = LF.ROWS - LF.POWER.throwRange, rd = state.raiders[c];
+  if (rd) {
+    if (LF.shielded(rd)) {
+      events.push({ type: 'scrap', col: c, row: LF.ROWS, dmg: 0, shielded: true });
+      return;
+    }
+    events.push({ type: 'scrap', col: c, row: LF.ROWS, dmg: LF.POWER.scrapDmg });
+    rd.n -= LF.POWER.scrapDmg;
+    if (rd.n <= 0) state.raiders[c] = null;
+    events.push({ type: 'raiderHit', col: c, dmg: LF.POWER.scrapDmg, left: Math.max(0, rd.n), killed: rd.n <= 0, by: 'scrap' });
+    return;
+  }
   for (r = LF.ROWS - 1; r >= far; r--) if (L[r] && L[r].side === 'enemy') { pick = r; break; }
   if (pick < 0) {
     events.push({ type: 'scrap', col: c, row: null, dmg: 0, landed: far, miss: true });
@@ -1524,7 +1568,12 @@ LF.weakTile = function (state, x, events, bogged) {
     for (i = 0; i < LF.POWER.scrapChips; i++) LF.scrapChip(state, x.col, events);
     return;
   }
-  for (r = LF.ROWS - 1; r >= far; r--) {
+  var rd = state.raiders[x.col];
+  if (rd) {
+    near = LF.ROWS;
+    if (bogged.indexOf(rd) < 0) pick = LF.ROWS;
+  }
+  for (r = LF.ROWS - 1; pick < 0 && r >= far; r--) {
     if (!L[r] || L[r].side !== 'enemy') continue;
     if (near < 0) near = r;
     if (pick < 0 && bogged.indexOf(L[r]) < 0) { pick = r; break; }
@@ -1535,6 +1584,12 @@ LF.weakTile = function (state, x, events, bogged) {
     return;
   }
   if (pick < 0) pick = near;
+  if (pick === LF.ROWS) {
+    rd.hold = (rd.hold || 0) + 1;
+    if (bogged.indexOf(rd) < 0) bogged.push(rd);
+    events.push({ type: 'raiderHeld', col: x.col, turns: 1, by: 'mud' });
+    return;
+  }
   e = L[pick];
   e.stun = (e.stun === true ? 1 : (e.stun || 0)) + 1;
   if (bogged.indexOf(e) < 0) bogged.push(e);
@@ -1581,7 +1636,7 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
 
   var KEY = { person: 'P', dragon: 'D', sword: 'S', bow: 'B', shield: 'H', spear: 'L', hero: 'G' };
   var pts = [], charges = [];
-  var c, t, ent, res, u, b, cells, cleared, moves, mult, cfgLane, hero, cfgAll = state.config, key, waitBefore, bodyBefore, front, armBefore, armed;
+  var c, t, ent, res, u, b, cells, cleared, moves, mult, cfgLane, hero, cfgAll = state.config, key, waitBefore, bodyBefore, front, armBefore, armed, left;
   for (c = 0; c < LF.COLS; c++) pts.push({ P: 0, D: 0, S: 0, B: 0, H: 0, L: 0, G: 0, K: 0, Q: 0 });
   var groups = LF.findMatches(g, state.config);
   var wave = 0, extras = [], xm = [], stampCols = [];
@@ -1632,9 +1687,12 @@ LF.applyMove = function (state, r1, c1, r2, c2) {
   for (c = 0; c < LF.COLS; c++) {
     t = pts[c];
     if (t.K > 0 || t.Q > 0) {
-      state.base[c].stakes += t.K;
-      state.base[c].rocks += t.Q;
-      events.push({ type: 'base', col: c, stakes: state.base[c].stakes, rocks: state.base[c].rocks });
+      left = LF.landOnRaider(state, c, t.K, t.Q, events);
+      if (left.stakes > 0 || left.rocks > 0) {
+        state.base[c].stakes += left.stakes;
+        state.base[c].rocks += left.rocks;
+        events.push({ type: 'base', col: c, stakes: state.base[c].stakes, rocks: state.base[c].rocks });
+      }
     }
     if (t.P + t.D + t.S + t.B + t.H + t.L + t.G === 0) continue;
     ent = state.entrance[c];

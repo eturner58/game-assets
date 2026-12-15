@@ -40,7 +40,7 @@ LF.choreo = (function () {
     step: 'act', enemyStep: 'act', enter: 'act', spawn: 'act', leave: 'act', gateHit: 'act', airStep: 'act',
     cascade: 'grid', scrap: 'act', curse: 'act', fuse: 'act', graveRise: 'act', emberSpread: 'act', curseCleared: 'act',
     bossDriven: 'act', shiftTelegraph: 'act', laneShift: 'act', bossDown: 'act',
-    stakes: 'act', mud: 'act', mudCatch: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
+    stakes: 'act', mud: 'act', mudCatch: 'act', rockHold: 'act', breach: 'act', raiderClash: 'act', raiderHit: 'act (stake jab or scrap chip on the raider, damage number, strength drops)', raiderHeld: 'act (rock or mud lands on the raider, "Held" floats, marker with turns left)', raid: 'act', yardLost: 'act', rubbleThrown: 'act',
     shieldBreak: 'act', combo: 'act', shoulder: 'act',
     unstun: 'replay'
   };
@@ -62,9 +62,12 @@ LF.choreo = (function () {
       gateHp: s.gateHp,
       base: (s.base || []).map(function (b) { return { stakes: b.stakes, rocks: b.rocks }; }),
       mud: (s.mud || []).map(function (col) { return col.slice(); }),
-      raiders: (s.raiders || []).map(function (r) { return r && typeof r === 'object' ? r.n : (r || 0); })
+      raiders: (s.raiders || []).map(function (r) { return r && typeof r === 'object' ? r.n : (r || 0); }),
+      raiderHold: (s.raiders || []).map(function (r, i) { return r && typeof r === 'object' ? (r.hold || 0) : ((s.raiderHold && s.raiderHold[i]) || 0); }),
+      raiderHoldBy: (s.raiders || []).map(function (r, i) { return (s.raiderHoldBy && s.raiderHoldBy[i]) || heldBy[i] || 'rock'; })
     };
   }
+  var heldBy = [];
   C.cloneSnap = cloneSnap;
 
   function heroHp() {
@@ -160,11 +163,19 @@ LF.choreo = (function () {
         applyHeroFalls(m, ev.fallen);
         if (ev.killedA) E[ev.col].body = null;
       }
-      if (ev.target === 'raider') snap.raiders[ev.col] = ev.killedB ? 0 : ev.enemyAfter;
-      else {
+      if (ev.target === 'raider') {
+        snap.raiders[ev.col] = ev.killedB ? 0 : ev.enemyAfter;
+        if (ev.killedB) snap.raiderHold[ev.col] = 0;
+      } else {
         e = L[ev.col] && L[ev.col][ROWS - 1];
         if (e) { e.n = ev.enemyAfter; if (ev.killedB) L[ev.col][ROWS - 1] = null; }
       }
+    } else if (ev.type === 'raiderHit') {
+      snap.raiders[ev.col] = ev.killed ? 0 : ev.left;
+      if (ev.killed) snap.raiderHold[ev.col] = 0;
+    } else if (ev.type === 'raiderHeld') {
+      snap.raiderHold[ev.col] = (snap.raiderHold[ev.col] || 0) + ev.turns;
+      snap.raiderHoldBy[ev.col] = heldBy[ev.col] = ev.by;
     } else if (ev.type === 'gateHit') {
       if (L[ev.col]) L[ev.col][0] = null;
       if (snap.gateHp !== null && snap.gateHp !== undefined) snap.gateHp = Math.max(0, snap.gateHp - ev.dmg);
@@ -314,7 +325,7 @@ LF.choreo = (function () {
     var tl = this.raiderTl[col], n0, steps;
     if (tl) return tl;
     n0 = this.before.raiders[col] || 0;
-    steps = [{ t0: -1, n: n0 }];
+    steps = [{ t0: -1, n: n0, hold: this.before.raiderHold[col] || 0, by: this.before.raiderHoldBy[col] }];
     tl = this.raiderTl[col] = { steps: steps };
     this.hideRaider[col] = true;
     this.overs.push(function (ctx, ms, now) {
@@ -323,14 +334,20 @@ LF.choreo = (function () {
       if (cur.n <= 0) {
         a = 1 - S.clamp((ms - cur.t0) / 300, 0, 1);
         if (a > 0 && prev.n > 0) S.drawRaider(ctx, col, prev.n, now, { alpha: a });
-      } else S.drawRaider(ctx, col, cur.n, now, { alpha: a });
+      } else S.drawRaider(ctx, col, cur.n, now, { alpha: a, hold: cur.hold, by: cur.by });
     });
     return tl;
   };
-  Builder.prototype.raiderSet = function (col, t0, n) {
-    var tl = this.raiderTimeline(col);
-    tl.steps.push({ t0: t0, n: n });
+  /* a change at t0 to the raider's strength (n) and/or the turns it is held (hold, with what holds it); the other value carries over */
+  Builder.prototype.raiderSet = function (col, t0, n, hold, by) {
+    var tl = this.raiderTimeline(col), last = tl.steps[0], i;
+    for (i = 0; i < tl.steps.length; i++) if (tl.steps[i].t0 <= t0) last = tl.steps[i];
+    tl.steps.push({ t0: t0, n: n === undefined ? last.n : n, hold: n === 0 ? 0 : (hold === undefined ? last.hold : hold), by: by || last.by });
     tl.steps.sort(function (a, b) { return a.t0 - b.t0; });
+  };
+  Builder.prototype.raiderNow = function (col) {
+    var steps = this.raiderTimeline(col).steps;
+    return steps[steps.length - 1];
   };
 
   /* the hero's hit points and film row follow the same beats as the soldiers' casualties */
@@ -985,14 +1002,15 @@ LF.choreo = (function () {
       return;
     }
     if (typeof ev.row !== 'number') return;
-    y = S.rowY(ev.row);
+    /* row ROWS is the base square: the chip aims at the raider there, and the raiderHit event shows the damage */
+    y = ev.row >= ROWS ? S.ENT_Y - 6 - LH * 0.5 : S.rowY(ev.row);
     B.topFx({ kind: 'bit', t0: t0, dur: THROW, x0: x0, y0: S.ENT_Y + 12, x1: x, y1: y + LH * 0.5, size: 20, what: 'img', name: 'tiles/scrap-t1', arc: arc, spin: spin });
     if (ev.shielded) {
       clink(B, t0 + THROW - 30, x + 6, y + LH * 0.5);
       B.addFx({ kind: 'bit', t0: t0 + THROW, dur: 360, x0: x, y0: y + LH * 0.5, x1: x + 22 * side, y1: y + LH, size: 14, what: 'img', name: 'tiles/scrap-t1', arc: 18, spin: 12 });
     }
     B.endAt(t0 + (ev.shielded ? THROW + 370 : THROW + 40));
-    if (!ev.shielded && ev.dmg > 0) landHit(B, ev.col, ev.row, ev.dmg, t0 + THROW, i, evs);
+    if (!ev.shielded && ev.dmg > 0 && ev.row < ROWS) landHit(B, ev.col, ev.row, ev.dmg, t0 + THROW, i, evs);
   };
 
   /* stakes fire as a group steps onto the base square: spikes jump up at it, it loses strength, the used stakes are gone */
@@ -1046,6 +1064,53 @@ LF.choreo = (function () {
       } else casualties(tr, tgt.n, ev.nAfter, land + 100, { gap: 30 });
     }
     B.endAt(land + 520);
+  };
+
+  /* the raider takes a hit: stakes planted at the base jab it (they arrived with the match), or the scrap chip just thrown lands on it.
+     Spikes, a damage number and a drop in its shown strength; a kill makes it fall and fade (as the raider clash's kill does). */
+  ACTS.raiderHit = function (B, ev) {
+    var col = ev.col, x = cx(col), y = S.ENT_Y - 6, t0, k;
+    B.rhSeen = B.rhSeen || {};
+    k = B.rhSeen[col] = (B.rhSeen[col] || 0) + 1;
+    if (ev.by === 'scrap') t0 = B.lag(col) + 30 + 70 * ((B.scrapSeen && B.scrapSeen[col] || 1) - 1) + THROW;
+    else {
+      t0 = B.lag(col) + 40 + 220 * (k - 1);
+      B.addFx({ kind: 'spikes', t0: t0, dur: 520, x: x, y: S.ENT_Y + 14, n: 4, h: 20 });
+    }
+    B.piece('spark', t0 + 20, 220, x - 6, y + 12, 22);
+    B.piece('pow', t0 + 40, 320, x + 6, y + 6, 26);
+    B.float('-' + ev.dmg, t0 + 40, x, y - 10, '#ffe9a8', 14);
+    B.raiderSet(col, t0 + 60, ev.killed ? 0 : ev.left);
+    if (ev.killed) {
+      B.piece('dust', t0 + 120, 380, x, y + 20, 24);
+      B.addFx({ kind: 'chips', t0: t0 + 120, dur: 420, x: x, y: y + 10, n: 8, size: 4, speed: 24, spread: 3, colour: '#e8e2d2', colour2: '#a89b86' });
+    }
+    B.endAt(t0 + 640);
+  };
+
+  /* a rock (or mud) lands on the raider: the stone pile or splat hits it, "Held" floats up, and the marker with the turns left is drawn beside it */
+  ACTS.raiderHeld = function (B, ev) {
+    var col = ev.col, x = cx(col), y = S.ENT_Y - 6, t0, land, k, now = B.raiderNow(col);
+    B.rhSeen = B.rhSeen || {};
+    k = B.rhSeen[col] = (B.rhSeen[col] || 0) + 1;
+    if (ev.by === 'mud') {
+      B.mudSeen = B.mudSeen || {};
+      t0 = B.lag(col) + 30 + 140 * (B.mudSeen[col] || 0);
+      B.mudSeen[col] = (B.mudSeen[col] || 0) + 1;
+      land = t0 + THROW;
+      B.topFx({ kind: 'bit', t0: t0, dur: THROW, x0: x, y0: S.ENT_Y + 12, x1: x, y1: y + 6, size: 18, what: 'img', name: 'tiles/mud-t1', arc: 30, spin: 5 });
+      B.addFx({ kind: 'chips', t0: land, dur: 420, x: x, y: y + 16, n: 8, size: 4, speed: 22, spread: 3, colour: '#6b4a2a', colour2: '#8a6238' });
+    } else {
+      t0 = B.lag(col) + 40 + 220 * (k - 1);
+      land = t0 + 260;
+      B.addFx({ kind: 'bit', t0: t0, dur: 260, x0: x + 16, y0: S.ENT_Y + 12, x1: x, y1: y + 4, size: 22, what: 'rocks', arc: 26, spin: 3 });
+      B.addFx({ kind: 'chips', t0: land, dur: 420, x: x, y: y + 16, n: 7, size: 4.5, speed: 26, spread: 3, colour: '#a89b86', colour2: '#d7ccb6' });
+    }
+    B.piece('dust', land, 360, x + 6, y + 20, 20);
+    B.piece('spark', land, 200, x - 8, y + 8, 18);
+    B.float('Held', land + 40, x, y - 10, '#e8e2d2', 13);
+    B.raiderSet(col, land, undefined, (now.hold || 0) + ev.turns, ev.by);
+    B.endAt(land + 600);
   };
 
   /* soldiers sent into a raided lane fight the raider (or an enemy standing at row 5) from the entrance first */
@@ -1317,7 +1382,7 @@ LF.choreo = (function () {
       beats.push(beatFrom(cur, snap, 200));
     }
 
-    evs = events.filter(function (ev) { return mounted.indexOf(ev) < 0 && ev.phase === undefined && (ev.type === 'hit' || ev.type === 'kill' || ev.type === 'heroArrive' || ev.type === 'scrap' || ev.type === 'mud' || ev.type === 'bossDriven' || ev.type === 'curseCleared'); });
+    evs = events.filter(function (ev) { return mounted.indexOf(ev) < 0 && ev.phase === undefined && (ev.type === 'hit' || ev.type === 'kill' || ev.type === 'heroArrive' || ev.type === 'scrap' || ev.type === 'mud' || ev.type === 'raiderHit' || ev.type === 'raiderHeld' || ev.type === 'bossDriven' || ev.type === 'curseCleared'); });
     if (evs.length) {
       cur = runBeat(snap, evs, false);
       beats.push(beatFrom(cur, snap, 400));

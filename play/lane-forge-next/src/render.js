@@ -681,7 +681,7 @@ LF.ui = {};
     (snap.base || []).forEach(function (b, col) {
     });
     (snap.raiders || []).forEach(function (n, col) {
-      if (n > 0 && !(beat && beat.hideRaider && beat.hideRaider[col])) S.drawRaider(ctx, col, n, now, {});
+      if (n > 0 && !(beat && beat.hideRaider && beat.hideRaider[col])) S.drawRaider(ctx, col, n, now, { hold: (snap.raiderHold || [])[col] || 0, by: (snap.raiderHoldBy || [])[col] });
     });
     if (beat && beat.overs) beat.overs.forEach(function (fn) { fn(ctx, v.ms, now); });
     ctx.globalAlpha = 1;

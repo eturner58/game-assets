@@ -796,7 +796,17 @@ LF.stage = (function () {
     }
     ctx.restore();
     drawEnemy(ctx, obj, x, ENT_Y - 6, { track: gnaw, ms: now % 900, alpha: o.alpha }, now);
+    if (o.hold > 0) {
+      ctx.save();
+      ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+      if (o.by === 'mud') A.draw(ctx, 'tiles/mud-t1', x + CW - 25, ENT_Y - 22, 18, 18, '#6b4a2a');
+      else drawBaseIconAt(ctx, x + CW - 16, ENT_Y - 22);
+      S.plate(ctx, x + CW - 25, ENT_Y - 6, 22, CHIPH, 0.78);
+      S.text(ctx, 'x' + o.hold, x + CW - 14, ENT_Y + CHIPH - 7, 11, '#e8e2d2');
+      ctx.restore();
+    }
   };
+  function drawBaseIconAt(ctx, x, y) { S.drawBaseIcon(ctx, 'rocks', x, y, 15); }
 
   /* a flyer: the sprite hovers above the lane, its shadow on the ground below */
   S.drawAir = function (ctx, obj, x, y, o, now) {

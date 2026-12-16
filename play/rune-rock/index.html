@@ -301,7 +301,8 @@ button:focus-visible {
   height:112px;
 }
 .trayRock:active { background:none; }
-.trayRock span {
+.trayRock > span {
+  position:relative;
   display:block;
   border-radius:46% 54% 50% 50% / 55% 48% 52% 45%;
   background:
@@ -311,7 +312,29 @@ button:focus-visible {
   box-shadow:inset 0 -6px 14px rgba(0,0,0,.45),0 6px 16px rgba(0,0,0,.5);
   filter:saturate(.8);
 }
-.trayRock:focus-visible span { outline:2px solid #e1b978; outline-offset:4px; }
+.speck {
+  position:absolute;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  opacity:.9;
+}
+.ticks {
+  position:absolute;
+  left:50%;
+  bottom:24%;
+  display:flex;
+  gap:5px;
+  transform:translateX(-50%);
+}
+.ticks i {
+  display:block;
+  width:3px;
+  height:12px;
+  background:#1a1612;
+  box-shadow:0 1px 0 rgba(255,240,215,.7);
+}
+.trayRock:focus-visible > span { outline:2px solid #e1b978; outline-offset:4px; }
 .panel {
   position:fixed;
   z-index:8;
@@ -590,14 +613,15 @@ const SIM_ROCKS={
   ]
 };
 const SIM_PRICES={
-  cleaner:[0,0,20,60],
-  dial:[0,0,15,40],
-  stand:[0,50,120],
-  brush:[0,80,160]
+  cleaner:[0,0,40,120],
+  dial:[0,0,30,80],
+  stand:[0,100,240],
+  brush:[0,160,320]
 };
 const SIM_SITES=['easy','medium','hard'];
-const SIM_SITE_CHARGE={easy:10,medium:20,hard:40};
 const SIM_TRAY=3;
+const SIM_GEM_VALUE=5;
+const SIM_GEM_KINDS=6;
 const SIM_TABLE={
   easy:{seed:1,swaps:2,sets:[[2,4]],blocks:[[0,7,8]],lit:[.38,.47]},
   medium:{seed:1,swaps:4,sets:[[1,3,5]],blocks:[[0,7,8]],lit:[.28,.37]},
@@ -750,6 +774,9 @@ function createSim() {
 
   const autoCoverage=new Float32Array(N*SIM_SAMPLES);
   const tools={cleaner:1,stand:0,brush:0};
+  const gemKind=new Int8Array(N).fill(-1);
+  let gemPieces=[];
+  let solvedPhrases=0;
   let looseSet=null;
   let topPresses=0;
   let standTimer=0;
@@ -1214,6 +1241,7 @@ function createSim() {
       }
       refresh();
       if (collect(symAt,allOn)!==N) continue;
+      solvedPhrases=groupCount;
 
       const moves=[];
       const order=[];
@@ -1338,6 +1366,35 @@ function createSim() {
     const table=SIM_TABLE[difficulty];
     generate(looseSet?Object.assign({},table,{sets:[looseSet]}):table);
     par=(looseSet||table.sets[0]).length+table.swaps;
+    placeGems();
+  }
+
+  function placeGems() {
+    gemKind.fill(-1);
+    gemPieces=[];
+    let h=simMix(2654435761,seed);
+    for (let r=0;r<rings.length;r++) h=simMix(h,loose[r]?r+1:0);
+    const stream=simMulberry(h);
+    const count=Math.floor(stream()*4);
+    while (gemPieces.length<count) {
+      const piece=Math.floor(stream()*N);
+      if (gemKind[piece]>=0) continue;
+      gemKind[piece]=Math.floor(stream()*SIM_GEM_KINDS);
+      gemPieces.push(piece);
+    }
+    gemPieces.sort((a,b)=>a-b);
+  }
+
+  function phraseTiles() {
+    refresh();
+    collect(symAt,uncAt);
+    const out=[];
+    for (let g=0;g<groupCount;g++) {
+      const list=[];
+      for (let j=groupStarts[g];j<groupStarts[g+1];j++) list.push(members[j]);
+      out.push(list);
+    }
+    return out;
   }
 
   function apply(action) {
@@ -1483,7 +1540,11 @@ function createSim() {
       return out;
     },
     isUncovered(t) { return avg[pieceAt[t]]<SIM_THRESHOLD; },
-    brushPoseAt,
+    brushPoseAt,gemKind,phraseTiles,
+    get phrases() { return solvedPhrases; },
+    get gemCount() { return gemPieces.length; },
+    get gems() { return gemPieces.map(piece=>({piece,kind:gemKind[piece]})); },
+    get worth() { return solvedPhrases+SIM_GEM_VALUE*gemPieces.length; },
     get tools() { return {cleaner:tools.cleaner,stand:tools.stand,brush:tools.brush}; },
     get cleanerRadius() { return SIM_CLEANERS[tools.cleaner].radius; },
     get standProgress() {
@@ -1610,18 +1671,17 @@ function createBench(saved) {
     return s.tray[site].slice();
   }
 
-  function solve(site,index,moves,par) {
+  function solve(site,index,worth) {
     if (!isOpen(site)||!Number.isInteger(index)||index<0||index>=SIM_ROCK_COUNT) return null;
+    if (!Number.isInteger(worth)||worth<0) return null;
     const first=s.solved[site][index]===0;
-    const within=moves<=par;
-    let amount=SIM_SITE_CHARGE[site];
-    if (within) amount+=amount/2;
+    let amount=worth;
     if (!first) amount=Math.floor(amount/2);
     s.solved[site][index]++;
     s.charge+=amount;
     s.tray[site]=s.tray[site].filter(i=>i!==index);
     if (!s.tray[site].length) haul(site);
-    return {awarded:amount,first,within};
+    return {awarded:amount,first,worth};
   }
 
   function price(tool,level) {
@@ -1635,7 +1695,7 @@ function createBench(saved) {
     if (!Number.isInteger(level)||level<range[0]||level>range[1]) return 'no such level';
     if (level<=s.owned[tool]) return 'already owned';
     if (level!==s.owned[tool]+1) return 'buy the earlier level first';
-    if (s.charge<price(tool,level)) return 'not enough charge';
+    if (s.charge<price(tool,level)) return 'not enough translated';
     return null;
   }
 
@@ -2320,6 +2380,8 @@ const powderDeclarations=`
   uniform float homePower;
   uniform sampler2D outlineMap;
   uniform float outlinePower;
+  uniform sampler2D gemMap;
+  uniform float gemGlint;
   const float homeGlow=${notch.glow};
   float powderCoverage(vec2 p,vec4 grain) {
     float d=texture2D(dustMask,p).r;
@@ -2387,10 +2449,12 @@ function installPowder(material,uniforms) {
        totalEmissiveRadiance+=vec3(1.,.66,.26)*loosePower*rail*.85*(1.-powderAlpha);
        totalEmissiveRadiance+=vec3(.35,.82,.95)*lockPower*seam*1.5;
        totalEmissiveRadiance+=texture2D(outlineMap,powderUV).rgb*
-         outlinePower*${notch.outline}*(1.-powderAlpha);`
+         outlinePower*${notch.outline}*(1.-powderAlpha);
+       vec4 gemSample=texture2D(gemMap,powderUV);
+       totalEmissiveRadiance+=gemSample.rgb*gemSample.a*gemGlint;`
     );
   };
-  material.customProgramCacheKey=()=>'rune-powder-v9';
+  material.customProgramCacheKey=()=>'rune-powder-v10';
 }
 
 function installBloomMask(material,uniforms) {
@@ -2445,6 +2509,17 @@ function paintTile(tile) {
   tile.baseCtx.drawImage(piece.surface.stone,0,0);
   tile.baseCtx.drawImage(art.inlay,0,0);
   tile.emissionCtx.drawImage(art.emission,0,0);
+  tile.gemCtx.clearRect(0,0,tileSize,tileSize);
+  if (piece.gem>=0) {
+    const sprite=gems[piece.gem].image;
+    const gemHeight=tileSize*.36;
+    const gemWidth=Math.min(tileSize*.5,gemHeight*(sprite.width/sprite.height)/tile.aspect);
+    const gx=tileSize*.74-gemWidth/2,gy=tileSize*.72-gemHeight/2;
+    tile.gemCtx.drawImage(sprite,gx,gy,gemWidth,gemHeight);
+    tile.baseCtx.drawImage(sprite,gx,gy,gemWidth,gemHeight);
+  }
+  tile.gemMap.needsUpdate=true;
+  tile.paintedGem=piece.gem;
   tile.uniforms.powderArt.value=piece.surface.powderMap;
   tile.uniforms.dustMask.value=piece.mask;
   if (!art.outlineTexture) art.outlineTexture=texture(art.outline);
@@ -2536,6 +2611,8 @@ for (let row=0;row<counts.length;row++) {
     const surface=makeSurface(lon0,lon1,lat0,lat1,variation);
     const baseCanvas=makeCanvas(tileSize,tileSize);
     const emissionCanvas=makeCanvas(tileSize,tileSize);
+    const gemCanvas=makeCanvas(tileSize,tileSize);
+    const gemMap=texture(gemCanvas);
     const baseMap=texture(baseCanvas);
     const emissionMap=texture(emissionCanvas);
     const mask=makeDustMap();
@@ -2548,7 +2625,9 @@ for (let row=0;row<counts.length;row++) {
       lockPower:{value:0},
       homePower:{value:0},
       outlineMap:{value:emissionMap},
-      outlinePower:{value:0}
+      outlinePower:{value:0},
+      gemMap:{value:gemMap},
+      gemGlint:{value:0}
     };
     const material=new THREE.MeshStandardMaterial({
       color:0xffffff,
@@ -2589,6 +2668,9 @@ for (let row=0;row<counts.length;row++) {
       darkMaterials:[darkMaterial,darkMaterial],
       baseCtx:baseCanvas.getContext('2d'),
       emissionCtx:emissionCanvas.getContext('2d'),
+      gemCtx:gemCanvas.getContext('2d'),
+      gemMap,
+      paintedGem:-2,
       aspect:(lon1-lon0)*Math.cos((lat0+lat1)*.5)/(lat1-lat0),
       originalPositions:positions.slice(),
       lengths,
@@ -2834,6 +2916,7 @@ const views=tiles.map(tile=>({
   surface:tile.surface,
   mask:tile.mask,
   maskDirty:true,
+  gem:-1,
   version:-1
 }));
 
@@ -2851,10 +2934,14 @@ function syncSim() {
   for (let u=0;u<views.length;u++) {
     const view=views[u];
     view.id=sim.symbolOf[u];
+    view.gem=sim.gemKind[u];
     if (view.version!==sim.dustVersion[u]) {
       view.version=sim.dustVersion[u];
       view.maskDirty=true;
     }
+  }
+  for (let i=0;i<tiles.length;i++) {
+    if (tiles[i].paintedGem!==tiles[i].piece.gem) tiles[i].repaint=true;
   }
   if (hudMoves!==sim.moves||hudLit!==sim.litCount||hudPhase!==stepKey()) updateHud();
   spot.hidden=!(state==='playing'&&sim.phase!=='clean');
@@ -3809,6 +3896,7 @@ function inputLocked() {
 
 canvas.addEventListener('pointerdown',event=>{
   event.preventDefault();
+  if (translate.active) finishTranslate();
   if (event.pointerType==='mouse'&&event.button!==0) return;
   if (pointer.id!==-1) return;
   const p=pointer;
@@ -4360,6 +4448,7 @@ function randomSeed() {
 
 function beginRock(difficulty,rockSeed,options) {
   const extra=options||{};
+  translate.active=false;
   const useTools=extra.tools||bench.active();
   lastStart={difficulty,seed:rockSeed,extra};
   replay=null;
@@ -4424,6 +4513,7 @@ function beginRock(difficulty,rockSeed,options) {
     tile.outline=0;
     tile.outlineAt=0;
     tile.uniforms.outlinePower.value=0;
+    tile.uniforms.gemGlint.value=0;
     tile.sparkle=-10000;
     tile.material.emissiveIntensity=0;
     tile.uniforms.litPower.value=0;
@@ -4440,7 +4530,7 @@ function beginRock(difficulty,rockSeed,options) {
 }
 
 function refreshStart() {
-  $('chargeLine').textContent=`Charge ${bench.charge}`;
+  $('chargeLine').textContent=`Translated ${bench.charge}`;
   for (const button of document.querySelectorAll('.siteButton')) {
     const site=button.dataset.difficulty;
     const open=bench.isOpen(site);
@@ -4464,6 +4554,35 @@ function showHome() {
   $('diffEasy').focus({preventScroll:true});
 }
 
+const gemColors=gems.map(entry=>{
+  const w=entry.image.width,h=entry.image.height;
+  const data=entry.image.getContext('2d').getImageData(0,0,w,h).data;
+  let r=0,g=0,b=0,n=0;
+  for (let i=0;i<data.length;i+=4) {
+    if (data[i+3]<160) continue;
+    r+=data[i];
+    g+=data[i+1];
+    b+=data[i+2];
+    n++;
+  }
+  n=Math.max(1,n);
+  return `rgb(${Math.round(r/n)},${Math.round(g/n)},${Math.round(b/n)})`;
+});
+const rockInfoCache={};
+let infoSim=null;
+
+function rockInfo(site,index) {
+  const key=`${site}-${index}`;
+  if (!rockInfoCache[key]) {
+    if (!infoSim) infoSim=createSim();
+    infoSim.newRock({difficulty:site,rock:index,tools:{}});
+    rockInfoCache[key]={
+      phrases:infoSim.phrases,worth:infoSim.worth,gems:infoSim.gems.map(g=>g.kind)
+    };
+  }
+  return rockInfoCache[key];
+}
+
 function showTray(site) {
   const list=bench.tray(site);
   saveBench();
@@ -4478,12 +4597,27 @@ function showTray(site) {
     button.dataset.site=site;
     button.dataset.rock=String(index);
     button.setAttribute('aria-label','Dusty rock');
+    const info=rockInfo(site,index);
     const shape=document.createElement('span');
-    const width=62+((index*7+siteIndex*3)%5)*6;
-    const height=Math.round(width*(.82+((index*5+siteIndex)%4)*.06));
+    const width=Math.round(clamp(56+2.75*(info.worth-7),52,104));
+    const height=Math.round(width*(.82+((index*5+siteIndex)%4)*.04));
     shape.style.width=`${width}px`;
     shape.style.height=`${height}px`;
     shape.style.transform=`rotate(${(index*37+siteIndex*11)%30-15}deg)`;
+    info.gems.forEach((kind,k)=>{
+      const speck=document.createElement('i');
+      speck.className='speck';
+      const color=gemColors[kind];
+      speck.style.background=color;
+      speck.style.boxShadow=`0 0 6px 1px ${color}`;
+      speck.style.left=`${18+((index*29+k*41+siteIndex*7)%58)}%`;
+      speck.style.top=`${18+((index*17+k*37+siteIndex*5)%44)}%`;
+      shape.appendChild(speck);
+    });
+    const marks=document.createElement('span');
+    marks.className='ticks';
+    for (let t=0;t<Math.max(1,Math.round(info.phrases/5));t++) marks.appendChild(document.createElement('i'));
+    shape.appendChild(marks);
     button.appendChild(shape);
     holder.appendChild(button);
   }
@@ -4568,7 +4702,7 @@ function applyToolChange(tool) {
 }
 
 function renderBench() {
-  $('benchCharge').textContent=`Charge ${bench.charge}`;
+  $('benchCharge').textContent=`Translated ${bench.charge}`;
   const holder=$('benchRows');
   holder.replaceChildren();
   for (const row of toolRows) {
@@ -4603,7 +4737,7 @@ function renderBench() {
       } else {
         const price=bench.price(row.tool,level);
         const reason=bench.buyReason(row.tool,level);
-        sub.textContent=reason?`${price} charge`:`Buy ${price}`;
+        sub.textContent=reason?`Needs ${price} translated`:`Buy for ${price}`;
         if (!reason) button.classList.add('afford');
         button.disabled=!!reason;
       }
@@ -4727,7 +4861,7 @@ function captureRock() {
 
 function recordSolve() {
   if (currentRock===null) return null;
-  const award=bench.solve(currentDifficulty,currentRock,sim.moves,sim.par);
+  const award=bench.solve(currentDifficulty,currentRock,sim.worth);
   if (!award) return null;
   saveBench();
   if (!shelfPictures[currentDifficulty]) shelfPictures[currentDifficulty]={};
@@ -4736,28 +4870,69 @@ function recordSolve() {
   return award;
 }
 
-const earned={active:false,start:0,amount:0,note:''};
+const translate={active:false,start:0,steps:[],next:0,done:0,end:0,award:null};
 
-function startEarned(award,now) {
+function startTranslate(award,now) {
+  const label=$('earned');
   if (!award) {
-    earned.active=false;
-    $('earned').textContent='';
+    translate.active=false;
+    label.textContent='';
     return;
   }
-  earned.active=true;
-  earned.start=now;
-  earned.amount=award.awarded;
-  earned.note=award.first?'':' (solved before, half)';
-  $('earned').textContent='+0 charge';
+  const groups=sim.phraseTiles().map(list=>{
+    let x=0,z=0;
+    for (const t of list) {
+      x+=tiles[t].centerPoint.x;
+      z+=tiles[t].centerPoint.z;
+    }
+    return {list,angle:Math.atan2(x,z)};
+  });
+  groups.sort((a,b)=>a.angle-b.angle);
+  const gap=Math.min(250,2000/Math.max(1,groups.length));
+  const steps=[];
+  groups.forEach((group,i)=>steps.push({time:250+i*gap,weight:1,gem:false,list:group.list}));
+  let at=250+groups.length*gap+120;
+  for (const gem of sim.gems) {
+    let spot=0;
+    for (let t=0;t<tiles.length;t++) if (sim.pieceAt[t]===gem.piece) spot=t;
+    steps.push({time:at,weight:SIM_GEM_VALUE,gem:true,list:[spot]});
+    at+=380;
+  }
+  translate.active=true;
+  translate.start=now;
+  translate.steps=steps;
+  translate.next=0;
+  translate.done=0;
+  translate.end=at;
+  translate.award=award;
+  label.textContent='Translated 0';
 }
 
-function updateEarned(now) {
-  if (!earned.active) return;
-  const t=clamp((now-earned.start)/900,0,1);
-  const shown=Math.round(earned.amount*smooth(t));
-  $('earned').textContent=t>=1?
-    `+${shown} charge${earned.note}, total ${bench.charge}`:`+${shown} charge`;
-  if (t>=1) earned.active=false;
+function finishTranslate() {
+  if (!translate.active) return;
+  translate.active=false;
+  const award=translate.award;
+  $('earned').textContent=
+    `Translated ${award.awarded}${award.first?'':' (solved before, half)'}, total ${bench.charge}`;
+}
+
+function updateTranslate(now) {
+  if (!translate.active) return;
+  const elapsed=now-translate.start;
+  const steps=translate.steps;
+  while (translate.next<steps.length&&steps[translate.next].time<=elapsed) {
+    const step=steps[translate.next++];
+    translate.done+=step.weight;
+    for (const t of step.list) {
+      const tile=tiles[t];
+      tile.flash=Math.max(tile.flash,step.gem?2.8:1.4);
+      if (step.gem) sparkle(tile,now);
+    }
+    dirty=true;
+  }
+  const award=translate.award;
+  $('earned').textContent=`Translated ${Math.floor(award.awarded*translate.done/award.worth)}`;
+  if (translate.next>=steps.length&&elapsed>=translate.end) finishTranslate();
 }
 
 function drawEffects(now,dt) {
@@ -4860,7 +5035,7 @@ function updateShine(now) {
     controls.hidden=true;
     spot.hidden=true;
     complete.hidden=false;
-    startEarned(award,now);
+    startTranslate(award,now);
     $('next').focus({preventScroll:true});
   }
 }
@@ -4918,7 +5093,7 @@ function animate(now) {
   updatePress(now,dt);
   updateBrushView();
   updateStand(now,dt);
-  updateEarned(now);
+  updateTranslate(now);
   const breathClock=now*.001571;
   for (let i=0;i<rings.length;i++) {
     const ring=rings[i];
@@ -5007,6 +5182,12 @@ function animate(now) {
     const outlinePower=tile.outline*(1-tile.level);
     if (Math.abs(uniforms.outlinePower.value-outlinePower)>.001) {
       uniforms.outlinePower.value=outlinePower;
+      dirty=true;
+    }
+    const glint=tile.piece.gem<0?0:
+      sim.phase==='clean'&&state==='playing'?.55+.25*Math.sin(now*.0023+i*1.7):.7;
+    if (Math.abs(uniforms.gemGlint.value-glint)>.002) {
+      uniforms.gemGlint.value=glint;
       dirty=true;
     }
     if (uniforms.lockPower.value!==tile.ring.seam) {

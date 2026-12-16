@@ -554,6 +554,7 @@ button:focus-visible {
 <div id="hint" aria-live="polite"></div>
 <button id="spot" class="spotButton" type="button" hidden>Next</button>
 <div id="controls" hidden>
+  <button id="refreshWire" type="button">Refresh wire</button>
   <button id="nextRock" type="button">Next rock</button>
 </div>
 <div id="mtop" hidden>
@@ -4367,6 +4368,7 @@ function nextMachineRock() {
 }
 
 $('next').addEventListener('click',nextMachineRock);
+$('refreshWire').addEventListener('click',machineClear);
 $('nextRock').addEventListener('click',nextMachineRock);
 $('startButton').addEventListener('click',startMachineRock);
 

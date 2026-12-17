@@ -4738,7 +4738,7 @@ const mach={
   dots:[],stubs:[],labels:[],
   pad:{c:1,r:0,x:0,y:0},
   owned:PART_ORDER.slice(),wire:WIRE_START,hands:0,flickRng:null,flickMark:null,wireShown:-1,rev:0,orderRev:-1,orderOwned:0,order:{},
-  slowNext:true,holds:[],partAt:new Map(),hintUntil:0,turnerHinted:false,armX:{brush:0,turner:0},
+  slowNext:true,holds:[],partAt:new Map(),hintUntil:0,toolHintUntil:0,turnerHinted:false,armX:{brush:0,turner:0},
   acted:{starter:0,brush:0,presser:0,spinner:0,turner:0,base:0,flicker:0},
   waves:0,reached:0,runs:0,
   taps:0,pulseCount:0,
@@ -4902,11 +4902,25 @@ function removeSeg(seg) {
   return true;
 }
 
-function machineHint(text,ms) {
+function machineHint(text,ms,tool) {
+  const now=performance.now();
+  if (!tool&&now<mach.toolHintUntil) return;
   mhint.textContent=text;
   mhint.hidden=false;
   mach.hintOn=false;
-  mach.hintUntil=performance.now()+ms;
+  mach.hintUntil=now+ms;
+  if (tool) mach.toolHintUntil=now+ms;
+}
+
+function toolHint(text) {
+  machineHint(text,2500,true);
+}
+
+function toolDim(name) {
+  if (sim.phase==='clean') return !(name==='spinner'||name==='brush');
+  if (sim.phase==='rings') return !(name==='spinner'||name==='turner'||name==='presser');
+  if (name==='flicker') return !sim.basePressed;
+  return !(name==='spinner'||name==='base');
 }
 
 function layStep(fc,fr,tc,tr,depth) {
@@ -5104,8 +5118,10 @@ function startPart(name) {
   vibrate(12);
   if (name==='spinner') {
     machSpin.on=!machSpin.on;
+    toolHint(machSpin.on?'Spin on':'Spin off');
   } else if (name==='brush') {
     part.row=(part.row+1)%rings.length;
+    toolHint(`Brush moved to row ${part.row+1} of ${rings.length}${sim.phase==='clean'?'':' (nothing left to clean)'}`);
     part.lastSpin=machSpin.angle;
     if (sim.phase==='clean') sim.strokeStart();
   } else if (name==='presser'||name==='base') {
@@ -5169,8 +5185,10 @@ function updateParts(now,dt) {
           sim.turnRing(part.row,1);
           part.turned++;
           part.did=true;
+          toolHint(`Turned ring ${part.row+1} one step`);
         } else {
           blip(330,.04,.05,'triangle',200);
+          toolHint(sim.phase==='rings'&&!sim.done?sim.canTurn(part.row,1):'Rings can only be turned in the ring step');
         }
       }
       ring.group.rotation.y=part.did&&part.age>=120&&part.age<420?
@@ -5181,21 +5199,27 @@ function updateParts(now,dt) {
       part.pressed=true;
       if (state==='playing'&&sim.phase==='rings'&&!sim.done&&press.waveNext<0) {
         pressCap(1,now);
+        let lit=0;
+        for (let i=0;i<rings.length;i++) lit+=sim.ringShown[i];
+        toolHint(`Checked the rings: ${lit} of ${rings.length} lit`);
       } else {
         blip(330,.04,.05,'triangle',200);
         const why=sim.canPressTop();
-        if (state==='playing'&&why) showHint(why==='clean the rock first'?'The press does nothing through dust. Clean the rock first.':why==='the rings are lit'?'The rings are already lit.':why);
+        if (state==='playing'&&why) toolHint(why==='clean the rock first'?'The press does nothing through dust. Clean the rock first.':why==='the rings are lit'?'The rings are already lit.':why);
       }
     }
     if (name==='base'&&!part.pressed&&part.age>=290) {
       part.pressed=true;
       if (state==='playing'&&sim.phase==='icons'&&!sim.done&&press.waveNext<0&&!press.baseDone) {
         pressCap(-1,now);
+        let dark=0;
+        for (let t=0;t<tiles.length;t++) if (sim.tileShown[t]===0) dark++;
+        toolHint(`Checked the icons: ${dark} still dark`);
       } else {
         blip(330,.04,.05,'triangle',200);
         const why=sim.canPressBase();
         if (state==='playing'&&why&&why!=='complete') {
-          showHint(why==='clean the rock first'?'The press does nothing through dust. Clean the rock first.':why==='light the rings first'?'Light the rings first: press the top.':why);
+          toolHint(why==='clean the rock first'?'The press does nothing through dust. Clean the rock first.':why==='light the rings first'?'Light the rings first: press the top.':why);
         }
       }
     }
@@ -5250,7 +5274,7 @@ function flickApply(part) {
   if (reason) {
     part.applied=true;
     blip(330,.04,.05,'triangle',200);
-    if (state==='playing') showHint(reason);
+    if (state==='playing') toolHint(reason);
     return;
   }
   if (motion||state!=='playing'||replay) {
@@ -5262,12 +5286,13 @@ function flickApply(part) {
   const from=unlit[Math.floor(mach.flickRng()*unlit.length)];
   const options=layout.tiles[from].near.filter(t=>sim.canSwap(from,t)===null);
   if (!options.length) {
-    showHint('That icon has no neighbour it can swap with.');
+    toolHint('That icon has no neighbour it can swap with.');
     return;
   }
   const to=options[Math.floor(mach.flickRng()*options.length)];
   mach.flickMark={a:from,b:to,t0:performance.now()};
   startSwap(tiles[from],tiles[to]);
+  toolHint('Swapped two icons at random. Press the base to check them');
 }
 
 function flickReason() {
@@ -5868,6 +5893,7 @@ function drawPart(c,name,now) {
     c.arc(x,y,26,0,TAU);
     c.fill();
   }
+  c.globalAlpha=toolDim(name)?.35:1;
   c.beginPath();
   c.arc(x,y,14,0,TAU);
   c.fillStyle='rgba(5,8,16,.6)';
@@ -5878,6 +5904,7 @@ function drawPart(c,name,now) {
   c.strokeStyle=lit?'rgba(170,240,255,.95)':'rgba(244,196,110,.9)';
   c.lineWidth=1.5;
   drawGlyph(c,name,x,y);
+  c.globalAlpha=1;
   const number=mach.order[name];
   if (number) {
     c.fillStyle='rgba(170,240,255,.95)';
@@ -5938,6 +5965,11 @@ const machineApi={
   nextRock() { nextMachineRock(); },
   get owned() { return mach.owned.slice(); },
   get hands() { return mach.hands; },
+  get dim() {
+    const out={};
+    for (const name of mach.owned) out[name]=toolDim(name);
+    return out;
+  },
   get center() { return {x:cx,y:cy,radius:screenRadius}; },
   get wire() { return {budget:mach.wire,used:mach.segs.size,left:Math.max(0,mach.wire-mach.segs.size)}; },
   get order() {

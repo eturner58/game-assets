@@ -5194,6 +5194,8 @@ function updateParts(now,dt) {
         pressCap(1,now);
       } else {
         blip(330,.04,.05,'triangle',200);
+        const why=sim.canPressTop();
+        if (state==='playing'&&why) showHint(why==='clean the rock first'?'The press does nothing through dust. Clean the rock first.':why==='the rings are lit'?'The rings are already lit.':why);
       }
     }
     if (part.age>=PART_BUSY[name]) {

@@ -4253,7 +4253,7 @@ function syncSim() {
   for (let u=0;u<views.length;u++) {
     const view=views[u];
     view.id=sim.symbolOf[u];
-    view.gem=sim.gemKind[u];
+    view.gem=-1;
     if (view.version!==sim.dustVersion[u]) {
       view.version=sim.dustVersion[u];
       view.maskDirty=true;
@@ -6306,7 +6306,7 @@ function blip(freq,gain,dur,type,toFreq) {
 
 function geometryAllowed(c,r) {
   const x=mX(c),y=mY(r);
-  if (y<108||y>height-112) return false;
+  if (r<mach.ky-7||r>mach.ky+8) return false;
   if (Math.hypot(c-mach.kx,r-mach.ky)<4.4) return false;
   if (Math.abs(c-mach.kx)<=3&&r-mach.ky===5) return false;
   if (Math.hypot(x-mach.pad.x,y-mach.pad.y)<20) return false;
@@ -6318,7 +6318,7 @@ function dotAllowed(c,r) {
 }
 
 function layoutMachine() {
-  MP=Math.min(screenRadius/3.5,(height-66-112)/2/8.7);
+  MP=Math.min(screenRadius/3.5,(cy-112)/7.1,(height-112-cy)/8.1);
   const kx=Math.floor((cx-8)/MP),ky=Math.floor((cy-8)/MP);
   mach.kx=kx;
   mach.ky=ky;
@@ -7705,9 +7705,14 @@ function drawPart(c,name,now) {
   c.lineWidth=1.5;
   drawGlyph(c,kind,x,y);
   c.globalAlpha=1;
-  const number=mach.order[name];
+  let number=mach.order[name];
+  let dim=false;
+  if (!number&&machine.copies[kind]>1) {
+    number=machine.namesOf(kind).indexOf(name)+1;
+    dim=true;
+  }
   if (number) {
-    c.fillStyle='rgba(170,240,255,.95)';
+    c.fillStyle=dim?'rgba(170,240,255,.45)':'rgba(170,240,255,.95)';
     c.font='600 12px system-ui,sans-serif';
     c.textAlign='center';
     c.fillText(String(number),x+15,y-12);
@@ -7778,6 +7783,7 @@ const machineApi={
   get view() { return viewQuat.toArray(); },
   get collar() { return {inner:screenRadius,outer:collarOuter()}; },
   get facing() { return face.on; },
+  get sweeping() { return machine.namesOf('brush').filter(name=>mach.parts[name].sweeping); },
   get partModes() {
     const out={};
     for (const name of Object.keys(mach.parts)) out[name]=mach.parts[name].mode;

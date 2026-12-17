@@ -499,6 +499,8 @@ button:focus-visible {
   padding:0 12px;
   font-size:13px;
 }
+body.zout canvas:not(#fx):not(#mx) { pointer-events:none; }
+body.zout #zoomBtn { top:auto; bottom:calc(12px + env(safe-area-inset-bottom)); }
 body.zout #hud,body.zout #controls,body.zout #mcopies,body.zout #partsTray,body.zout #spot { display:none !important; }
 #partsTray {
   position:fixed;
@@ -4024,7 +4026,7 @@ const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,30);
 camera.position.set(0,0,5);
 camera.lookAt(0,0,0);
 
-const rock=new THREE.Group();
+let rock=new THREE.Group();
 scene.add(rock);
 rock.rotation.set(.14,-.23,-.075);
 
@@ -4111,7 +4113,7 @@ for (let i=0;i<corePositions.count;i++) {
 coreGeometry.setAttribute('color',new THREE.Float32BufferAttribute(coreColors,3));
 coreGeometry.computeVertexNormals();
 
-const core=new THREE.Mesh(coreGeometry,new THREE.MeshStandardMaterial({
+let core=new THREE.Mesh(coreGeometry,new THREE.MeshStandardMaterial({
   map:coreMap,
   vertexColors:true,
   roughness:1,
@@ -4120,9 +4122,9 @@ const core=new THREE.Mesh(coreGeometry,new THREE.MeshStandardMaterial({
 }));
 rock.add(core);
 
-const tiles=[];
-const rings=[];
-const pickable=[core];
+let tiles=[];
+let rings=[];
+let pickable=[core];
 const darkMaterial=new THREE.MeshBasicMaterial({color:0x000000});
 const black=new THREE.Color(0x000000);
 const sideMaterial=new THREE.MeshStandardMaterial({
@@ -4739,8 +4741,8 @@ function makeCap(sign) {
   return cap;
 }
 
-const caps=[makeCap(1),makeCap(-1)];
-const occluders=[core,...caps].map(mesh=>({mesh,material:mesh.material}));
+let caps=[makeCap(1),makeCap(-1)];
+let occluders=[core,...caps].map(mesh=>({mesh,material:mesh.material}));
 
 const hdr=renderer.extensions.has('EXT_color_buffer_float');
 const targetType=hdr?THREE.HalfFloatType:THREE.UnsignedByteType;
@@ -4858,14 +4860,35 @@ function resize() {
 
 function renderRock() {
   let bloomActive=false;
-  for (let i=0;i<tiles.length;i++) {
-    const tile=tiles[i];
-    if (tile.repaint) paintTile(tile);
-    if (tile.piece.maskDirty) uploadDust(tile.piece);
-    if (tile.material.emissiveIntensity>.001||
-        tile.uniforms.ringPower.value>.001||
-        tile.uniforms.lockPower.value>.001) {
-      bloomActive=true;
+  const keepK=boundK;
+  const live=[];
+  for (let k=0;k<3;k++) {
+    const st=stands3[k];
+    if (!st.relic.rock.visible) continue;
+    bindVis(k);
+    for (let i=0;i<tiles.length;i++) {
+      const tile=tiles[i];
+      if (tile.repaint) paintTile(tile);
+      if (tile.piece.maskDirty) uploadDust(tile.piece);
+    }
+    live.push(st);
+  }
+  bindVis(keepK);
+  const relics=[];
+  const standsDrawn=[];
+  for (const st of live) {
+    relics.push(st.relic);
+    standsDrawn.push(st.stand);
+  }
+  for (const d of departing) relics.push(d.relic);
+  for (const rel of relics) {
+    for (let i=0;i<rel.tiles.length;i++) {
+      const tile=rel.tiles[i];
+      if (tile.material.emissiveIntensity>.001||
+          tile.uniforms.ringPower.value>.001||
+          tile.uniforms.lockPower.value>.001) {
+        bloomActive=true;
+      }
     }
   }
 
@@ -4874,28 +4897,34 @@ function renderRock() {
 
   if (bloomActive||bloomWasActive) {
     scene.background=black;
-    for (let i=0;i<occluders.length;i++) {
-      occluders[i].mesh.material=darkMaterial;
+    for (const rel of relics) {
+      for (let i=0;i<rel.occ.length;i++) rel.occ[i].mesh.material=darkMaterial;
     }
-    for (let i=0;i<tiles.length;i++) {
-      const tile=tiles[i];
-      const energy=tile.material.emissiveIntensity;
-      if (energy>.001||tile.uniforms.ringPower.value>.001||
-          tile.uniforms.lockPower.value>.001) {
-        tile.bloomMaterial.color.setScalar(energy);
-        tile.mesh.material=tile.bloomMaterials;
-      } else {
-        tile.mesh.material=tile.darkMaterials;
+    for (const sd of standsDrawn) {
+      for (let i=0;i<sd.occ.length;i++) sd.occ[i].mesh.material=darkMaterial;
+    }
+    for (const rel of relics) {
+      for (let i=0;i<rel.tiles.length;i++) {
+        const tile=rel.tiles[i];
+        const energy=tile.material.emissiveIntensity;
+        if (energy>.001||tile.uniforms.ringPower.value>.001||
+            tile.uniforms.lockPower.value>.001) {
+          tile.bloomMaterial.color.setScalar(energy);
+          tile.mesh.material=tile.bloomMaterials;
+        } else {
+          tile.mesh.material=tile.darkMaterials;
+        }
       }
     }
     renderer.setRenderTarget(bloomTarget);
     renderer.render(scene,camera);
     bloom.render(renderer,null,bloomTarget,0,false);
-    for (let i=0;i<occluders.length;i++) {
-      occluders[i].mesh.material=occluders[i].material;
+    for (const rel of relics) {
+      for (let i=0;i<rel.occ.length;i++) rel.occ[i].mesh.material=rel.occ[i].material;
+      for (let i=0;i<rel.tiles.length;i++) rel.tiles[i].mesh.material=rel.tiles[i].normalMaterials;
     }
-    for (let i=0;i<tiles.length;i++) {
-      tiles[i].mesh.material=tiles[i].normalMaterials;
+    for (const sd of standsDrawn) {
+      for (let i=0;i<sd.occ.length;i++) sd.occ[i].mesh.material=sd.occ[i].material;
     }
     scene.background=skyMap;
   }
@@ -4923,7 +4952,7 @@ function uncovered(tile) {
   return sim.isUncovered(tile.index);
 }
 
-const views=tiles.map(tile=>({
+let views=tiles.map(tile=>({
   uid:tile.index,
   id:0,
   surface:tile.surface,
@@ -4936,6 +4965,12 @@ const views=tiles.map(tile=>({
 for (const tile of tiles) tile.piece=views[tile.index];
 
 function syncSim() {
+  syncVisual();
+  if (hudMoves!==sim.moves||hudLit!==sim.litCount||hudPhase!==stepKey()) updateHud();
+  spot.hidden=true;
+}
+
+function syncVisual() {
   for (let i=0;i<tiles.length;i++) {
     const tile=tiles[i];
     const view=views[sim.pieceAt[i]];
@@ -4956,8 +4991,6 @@ function syncSim() {
   for (let i=0;i<tiles.length;i++) {
     if (tiles[i].paintedGem!==tiles[i].piece.gem) tiles[i].repaint=true;
   }
-  if (hudMoves!==sim.moves||hudLit!==sim.litCount||hudPhase!==stepKey()) updateHud();
-  spot.hidden=true;
 }
 
 function makeSprite(kind) {
@@ -6234,8 +6267,11 @@ function updateMomentum(dt) {
   dirty=true;
 }
 
-const standGroup=new THREE.Group();
+let standGroup=new THREE.Group();
 scene.add(standGroup);
+let standOcc=[];
+let partGroup=standGroup;
+let partOcc=standOcc;
 const standSteel=new THREE.MeshStandardMaterial({color:0x4f6a85,metalness:.5,roughness:.5});
 const standDeep=new THREE.MeshStandardMaterial({color:0x2a3b4e,metalness:.4,roughness:.65});
 const standPadMaterial=new THREE.MeshStandardMaterial({
@@ -6256,8 +6292,8 @@ standGroup.visible=false;
 function standPart(geometry,material,x,y,z) {
   const mesh=new THREE.Mesh(geometry,material);
   mesh.position.set(x,y,z);
-  standGroup.add(mesh);
-  occluders.push({mesh,material});
+  partGroup.add(mesh);
+  partOcc.push({mesh,material});
   return mesh;
 }
 
@@ -6268,16 +6304,6 @@ function placeRod(mesh,a,b) {
   mesh.position.copy(a).addScaledVector(rodDir,length*.5);
   mesh.scale.set(1,length,1);
   mesh.quaternion.setFromUnitVectors(yAxis,rodDir);
-}
-
-standPart(new THREE.BoxGeometry(2,.12,.8),standSteel,0,-1.5,-.2);
-standPart(new THREE.BoxGeometry(.12,3.5,.12),standDeep,0,.12,-1.4);
-const cradleArc=Math.PI*.72;
-const cradle=standPart(new THREE.TorusGeometry(1.17,.04,8,56,cradleArc),standSteel,0,0,0);
-cradle.rotation.z=-Math.PI/2-cradleArc/2;
-for (const side of [-1,1]) {
-  const strut=standPart(new THREE.CylinderGeometry(.035,.035,1,8),standDeep,0,0,0);
-  placeRod(strut,new THREE.Vector3(side*1.06,-.5,0),new THREE.Vector3(side*.8,-1.44,-.2));
 }
 
 function makeArm(anchor,rest,withBrush) {
@@ -6297,15 +6323,173 @@ function makeArm(anchor,rest,withBrush) {
 
 const BRUSH_ANCHORS=[.55,.95,.15,1.3,-.25,-.65,-1.05];
 const TURNER_ANCHORS=[.55,.95,.15];
-const arms={
-  top:makeArm([0,1.78,-.5],[0,1.42,-.5],false),
-  bottom:makeArm([0,-1.46,-.4],[0,-1.2,-.4],false),
-  brushes:BRUSH_ANCHORS.map(y=>makeArm([-1.75,y,.3],[-1.45,y-.1,.4],true)),
-  turners:TURNER_ANCHORS.map(y=>makeArm([1.75,y,.3],[1.45,y-.1,.4],false))
+function buildStand() {
+  standPart(new THREE.BoxGeometry(2,.12,.8),standSteel,0,-1.5,-.2);
+  standPart(new THREE.BoxGeometry(.12,3.5,.12),standDeep,0,.12,-1.4);
+  const cradleArc=Math.PI*.72;
+  const cradle=standPart(new THREE.TorusGeometry(1.17,.04,8,56,cradleArc),standSteel,0,0,0);
+  cradle.rotation.z=-Math.PI/2-cradleArc/2;
+  for (const side of [-1,1]) {
+    const strut=standPart(new THREE.CylinderGeometry(.035,.035,1,8),standDeep,0,0,0);
+    placeRod(strut,new THREE.Vector3(side*1.06,-.5,0),new THREE.Vector3(side*.8,-1.44,-.2));
+  }
+  const a={
+    top:makeArm([0,1.78,-.5],[0,1.42,-.5],false),
+    bottom:makeArm([0,-1.46,-.4],[0,-1.2,-.4],false),
+    brushes:BRUSH_ANCHORS.map(y=>makeArm([-1.75,y,.3],[-1.45,y-.1,.4],true)),
+    turners:TURNER_ANCHORS.map(y=>makeArm([1.75,y,.3],[1.45,y-.1,.4],false))
+  };
+  a.side=a.brushes[0];
+  a.turner=a.turners[0];
+  return a;
+}
+
+let arms=buildStand();
+let allArms=[arms.top,arms.bottom,...arms.brushes,...arms.turners];
+
+let boundK=0;
+const stands3=[null,null,null];
+const spareRelics=[];
+const departing=[];
+const standMach=()=>({tips:{},rotRows:new Set(),flickGeo:new Set(),turnerRest:{},armsBusy:false});
+
+function relicOf() {
+  return {rock,core,tiles,rings,pickable,caps,views,occ:occluders};
+}
+
+const primaryRelic=relicOf();
+
+function cloneRelic() {
+  const src=primaryRelic;
+  const r=new THREE.Group();
+  scene.add(r);
+  r.rotation.copy(src.rock.rotation);
+  const c=new THREE.Mesh(src.core.geometry,src.core.material);
+  r.add(c);
+  const rel={rock:r,core:c,tiles:[],rings:[],pickable:[c],caps:[],views:[],occ:[]};
+  for (const ring0 of src.rings) {
+    const group=new THREE.Group();
+    r.add(group);
+    const ring={
+      group,count:ring0.count,step:ring0.step,row:ring0.row,tiles:[],light:0,
+      looseLevel:0,rightLevel:0,lockFlash:0,seam:0,homeLevel:0,
+      angle:0,speed:0,v:0,lastT:0,mode:'idle',inZone:false,
+      hT:new Float64Array(6),hA:new Float64Array(6),hCount:0,hHead:-1,
+      height:ring0.height
+    };
+    rel.rings.push(ring);
+    for (const t0 of ring0.tiles) {
+      const baseCanvas=makeCanvas(tileSize,tileSize);
+      const emissionCanvas=makeCanvas(tileSize,tileSize);
+      const gemCanvas=makeCanvas(tileSize,tileSize);
+      const gemMap=texture(gemCanvas);
+      const baseMap=texture(baseCanvas);
+      const emissionMap=texture(emissionCanvas);
+      const mask=makeDustMap();
+      const uniforms={
+        powderArt:{value:t0.surface.powderMap},
+        dustMask:{value:mask},
+        ringPower:{value:0},
+        litPower:{value:0},
+        loosePower:{value:0},
+        lockPower:{value:0},
+        homePower:{value:0},
+        outlineMap:{value:emissionMap},
+        outlinePower:{value:0},
+        gemMap:{value:gemMap},
+        gemGlint:{value:0}
+      };
+      const material=new THREE.MeshStandardMaterial({
+        color:0xffffff,
+        map:baseMap,
+        emissive:0xffffff,
+        emissiveMap:emissionMap,
+        emissiveIntensity:0,
+        roughness:.91,
+        metalness:.025
+      });
+      installPowder(material,uniforms);
+      const geometry=t0.mesh.geometry.clone();
+      geometry.attributes.position.array.set(t0.originalPositions);
+      geometry.attributes.position.needsUpdate=true;
+      geometry.computeVertexNormals();
+      const mesh=new THREE.Mesh(geometry,[material,sideMaterial]);
+      const bloomMaterial=new THREE.MeshBasicMaterial({
+        map:emissionMap,
+        color:0xffffff,
+        toneMapped:false
+      });
+      installBloomMask(bloomMaterial,uniforms);
+      const tile={
+        index:t0.index,
+        ring,col:t0.col,center:t0.center,
+        centerPoint:t0.centerPoint.clone(),
+        surface:t0.surface,mask,
+        piece:null,
+        height:t0.height,
+        breath:t0.breath,
+        mesh,material,bloomMaterial,uniforms,
+        normalMaterials:mesh.material,
+        bloomMaterials:[bloomMaterial,darkMaterial],
+        darkMaterials:[darkMaterial,darkMaterial],
+        baseCtx:baseCanvas.getContext('2d'),
+        emissionCtx:emissionCanvas.getContext('2d'),
+        gemCtx:gemCanvas.getContext('2d'),
+        gemMap,
+        paintedGem:-2,
+        aspect:t0.aspect,
+        originalPositions:t0.originalPositions,
+        lengths:t0.lengths,
+        level:0,flash:0,waveAt:0,waveFlash:0,outline:0,outlineAt:0,
+        sparkle:-10000,
+        repaint:true
+      };
+      mesh.userData.tile=tile;
+      rel.tiles.push(tile);
+      ring.tiles.push(tile);
+      rel.pickable.push(mesh);
+      group.add(mesh);
+    }
+  }
+  for (const cap0 of src.caps) {
+    const cap=new THREE.Mesh(cap0.geometry,cap0.material.clone());
+    r.add(cap);
+    rel.caps.push(cap);
+    rel.pickable.push(cap);
+  }
+  rel.occ=[rel.core,...rel.caps].map(mesh=>({mesh,material:mesh.material}));
+  rel.views=rel.tiles.map(tile=>({
+    uid:tile.index,id:0,surface:tile.surface,mask:tile.mask,
+    maskDirty:true,gem:-1,version:-1
+  }));
+  for (const tile of rel.tiles) tile.piece=rel.views[tile.index];
+  return rel;
+}
+
+function cloneStand() {
+  const g=new THREE.Group();
+  scene.add(g);
+  const occ=[];
+  partGroup=g;
+  partOcc=occ;
+  const a=buildStand();
+  partGroup=standGroup;
+  partOcc=standOcc;
+  g.visible=false;
+  return {group:g,arms:a,allArms:[a.top,a.bottom,...a.brushes,...a.turners],occ};
+}
+
+stands3[0]={
+  relic:primaryRelic,
+  stand:{group:standGroup,arms,allArms,occ:standOcc},
+  mach:standMach()
 };
-arms.side=arms.brushes[0];
-arms.turner=arms.turners[0];
-const allArms=[arms.top,arms.bottom,...arms.brushes,...arms.turners];
+for (const k of [1,2]) stands3[k]={relic:cloneRelic(),stand:cloneStand(),mach:standMach()};
+for (let i=0;i<2;i++) {
+  const spare=cloneRelic();
+  spare.rock.visible=false;
+  spareRelics.push(spare);
+}
 
 function placeArm(arm,tip) {
   placeRod(arm.rod,arm.anchor,tip);
@@ -6535,6 +6719,7 @@ function startMachineRock() {
   bench.newRock({});
   ov.slide=[-1e5,-1e5,-1e5];
   ov.lastRock=[-1,-1,-1];
+  for (const st of stands3) resetRelicVisual(st.relic);
   bindStand(focus);
 }
 
@@ -6647,101 +6832,7 @@ function updateShine(now) {
   }
 }
 
-let previousTime=performance.now();
-let effectsVisible=false;
-let devReadout=null;
-
-function animate(now) {
-  requestAnimationFrame(animate);
-  const cpuStart=performance.now();
-  const dt=Math.min(.05,Math.max(0,(now-previousTime)/1000));
-  previousTime=now;
-
-  updateMotion(now);
-  updateView(now);
-  updateMomentum(dt);
-  updateCoast(dt,now);
-  if (devReadout) updateReadout();
-
-  if (replay) {
-    driveReplay(dt,now);
-  } else if ((state==='playing'||state==='shine')&&!overlayOpen) {
-    simCredit=Math.min(simCredit+dt*mach.scale,.05*Math.max(1,mach.scale));
-    while (simCredit>=sim.fixedStep) {
-      simCredit-=sim.fixedStep;
-      bench.step();
-    }
-  } else {
-    simCredit=0;
-  }
-  ovFrame(now,dt);
-  drain(now);
-  syncSim();
-  ovDraw(now);
-  if (state==='shine') updateShine(now);
-  if (autoDue&&now>=autoDue) {
-    autoDue=0;
-    if (state==='playing'&&sim.phase!=='clean'&&!sim.done&&!motion&&
-        gesture.kind==='idle'&&!replay&&press.waveNext<0&&!press.baseDone&&
-        !press.pendingComplete) {
-      if (sim.phase==='rings') {
-        if (!anySpot()) presentCap(1,now);
-      } else if (sim.basePressed&&(autoForce||!facingSpot())) {
-        goNext(now);
-      }
-    }
-    autoForce=false;
-  }
-
-  if (!brush.active||now-brush.last>95) {
-    brush.power*=Math.exp(-15*dt);
-    if (brush.power<.003) brush.power=0;
-  }
-
-  const pulseTime=(now-pulseStart)/800;
-  const pulseY=pulseTime>=0&&pulseTime<1?1.25-2.5*smooth(pulseTime):9;
-  updatePress(now,dt);
-  updateBrushView(dt);
-  updateMachine(now,dt);
-  const breathClock=now*.001571;
-  for (let i=0;i<rings.length;i++) {
-    const ring=rings[i];
-    const target=ring===highlightedRing?1:0;
-    if (Math.abs(ring.light-target)>.001) {
-      ring.light+=(target-ring.light)*(1-Math.exp(-20*dt));
-      if (Math.abs(ring.light-target)<.001) ring.light=target;
-      dirty=true;
-    }
-    const looseTarget=0;
-    const rightTarget=ovRight(i);
-    if (Math.abs(ring.rightLevel-rightTarget)>.001) {
-      ring.rightLevel+=(rightTarget-ring.rightLevel)*(1-Math.exp(-7*dt));
-      if (Math.abs(ring.rightLevel-rightTarget)<.001) ring.rightLevel=rightTarget;
-      dirty=true;
-    }
-    if (Math.abs(ring.looseLevel-looseTarget)>.001) {
-      ring.looseLevel+=(looseTarget-ring.looseLevel)*(1-Math.exp(-8*dt));
-      if (Math.abs(ring.looseLevel-looseTarget)<.001) ring.looseLevel=looseTarget;
-      dirty=true;
-    }
-    if (ring.lockFlash>0) {
-      ring.lockFlash*=Math.exp(-3.2*dt);
-      if (ring.lockFlash<.01) ring.lockFlash=0;
-      dirty=true;
-    }
-    const dy=ring.height-pulseY;
-    ring.seam=Math.min(1,ring.lockFlash+Math.exp(-dy*dy/.05));
-    const close=clamp(
-      1-Math.abs(homeDelta(ring,ring.group.rotation.y))/(notch.approach*ring.step),0,1
-    );
-    const homeTarget=0;
-    const rate=homeTarget>ring.homeLevel?1-Math.exp(-dt/.05):1-Math.exp(-dt/notch.fade);
-    if (Math.abs(ring.homeLevel-homeTarget)>.002) {
-      ring.homeLevel+=(homeTarget-ring.homeLevel)*rate;
-      dirty=true;
-    }
-  }
-
+function updateTiles(now,dt,pulseY,breathClock) {
   for (let i=0;i<tiles.length;i++) {
     const tile=tiles[i];
     const waiting=now<tile.waveAt;
@@ -6808,13 +6899,114 @@ function animate(now) {
       dirty=true;
     }
   }
+}
+
+let previousTime=performance.now();
+let effectsVisible=false;
+let devReadout=null;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const cpuStart=performance.now();
+  const dt=Math.min(.05,Math.max(0,(now-previousTime)/1000));
+  previousTime=now;
+  ovBeginFrame();
+
+  updateMotion(now);
+  updateView(now);
+  updateMomentum(dt);
+  updateCoast(dt,now);
+  if (devReadout) updateReadout();
+
+  if (replay) {
+    driveReplay(dt,now);
+  } else if ((state==='playing'||state==='shine')&&!overlayOpen) {
+    simCredit=Math.min(simCredit+dt*mach.scale,.05*Math.max(1,mach.scale));
+    while (simCredit>=sim.fixedStep) {
+      simCredit-=sim.fixedStep;
+      bench.step();
+    }
+  } else {
+    simCredit=0;
+  }
+  ovFrame(now,dt);
+  drain(now);
+  syncSim();
+  ovDraw(now);
+  if (state==='shine') updateShine(now);
+  if (autoDue&&now>=autoDue) {
+    autoDue=0;
+    if (state==='playing'&&sim.phase!=='clean'&&!sim.done&&!motion&&
+        gesture.kind==='idle'&&!replay&&press.waveNext<0&&!press.baseDone&&
+        !press.pendingComplete) {
+      if (sim.phase==='rings') {
+        if (!anySpot()) presentCap(1,now);
+      } else if (sim.basePressed&&(autoForce||!facingSpot())) {
+        goNext(now);
+      }
+    }
+    autoForce=false;
+  }
+
+  if (!brush.active||now-brush.last>95) {
+    brush.power*=Math.exp(-15*dt);
+    if (brush.power<.003) brush.power=0;
+  }
+
+  const pulseTime=(now-pulseStart)/800;
+  const pulseY=pulseTime>=0&&pulseTime<1?1.25-2.5*smooth(pulseTime):9;
+  updatePress(now,dt);
+  updateBrushView(dt);
+  updateMachine(now,dt);
+  const breathClock=now*.001571;
+  ovMini(now,dt,pulseY,breathClock);
+  for (let i=0;i<rings.length;i++) {
+    const ring=rings[i];
+    const target=ring===highlightedRing?1:0;
+    if (Math.abs(ring.light-target)>.001) {
+      ring.light+=(target-ring.light)*(1-Math.exp(-20*dt));
+      if (Math.abs(ring.light-target)<.001) ring.light=target;
+      dirty=true;
+    }
+    const looseTarget=0;
+    const rightTarget=ovRight(i);
+    if (Math.abs(ring.rightLevel-rightTarget)>.001) {
+      ring.rightLevel+=(rightTarget-ring.rightLevel)*(1-Math.exp(-7*dt));
+      if (Math.abs(ring.rightLevel-rightTarget)<.001) ring.rightLevel=rightTarget;
+      dirty=true;
+    }
+    if (Math.abs(ring.looseLevel-looseTarget)>.001) {
+      ring.looseLevel+=(looseTarget-ring.looseLevel)*(1-Math.exp(-8*dt));
+      if (Math.abs(ring.looseLevel-looseTarget)<.001) ring.looseLevel=looseTarget;
+      dirty=true;
+    }
+    if (ring.lockFlash>0) {
+      ring.lockFlash*=Math.exp(-3.2*dt);
+      if (ring.lockFlash<.01) ring.lockFlash=0;
+      dirty=true;
+    }
+    const dy=ring.height-pulseY;
+    ring.seam=Math.min(1,ring.lockFlash+Math.exp(-dy*dy/.05));
+    const close=clamp(
+      1-Math.abs(homeDelta(ring,ring.group.rotation.y))/(notch.approach*ring.step),0,1
+    );
+    const homeTarget=0;
+    const rate=homeTarget>ring.homeLevel?1-Math.exp(-dt/.05):1-Math.exp(-dt/notch.fade);
+    if (Math.abs(ring.homeLevel-homeTarget)>.002) {
+      ring.homeLevel+=(homeTarget-ring.homeLevel)*rate;
+      dirty=true;
+    }
+  }
+
+  updateTiles(now,dt,pulseY,breathClock);
 
   const showingEffects=particleCount>0||brush.power>0||
     now<sparkleUntil||state==='shine';
   if (effectsVisible||showingEffects) drawEffects(now,dt);
   effectsVisible=showingEffects;
 
-  if (dirty&&ov.zt>.02) {
+  ovPlace(now);
+  if (dirty) {
     renderRock();
     dirty=false;
   }
@@ -7044,7 +7236,6 @@ function layoutMachine() {
       if (dotAllowed(c,r)) mach.dots.push(mX(c),mY(r));
     }
   }
-  standGroup.visible=true;
   ovLayout();
   dirty=true;
 }
@@ -8627,7 +8818,7 @@ const OV_STEP=4;
 const OV_TILT=.34;
 const OV_HAND_ANGLE=1.8;
 const ov={
-  zt:1,goal:1,pp:8,ref:0,yc:0,
+  zt:1,goal:1,pp:8,ref:0,yc:0,portrait:false,
   slide:[-1e5,-1e5,-1e5],lastRock:[-1,-1,-1],
   touch:null,ghost:null,drag:null,hand:null,
   swingAng:[null,null],swingTo:[0,1],
@@ -8640,11 +8831,267 @@ const ovP=[0,0,0];
 const ovQ=[0,0,0];
 
 function ovLayout() {
-  const m=12;
-  const top=150,bottom=130;
-  ov.pp=Math.max(3,Math.min((width-2*m)/52.5,(height-top-bottom)/27));
-  ov.ref=width/2-13.25*ov.pp;
-  ov.yc=top+(height-top-bottom-27*ov.pp)/2+8.5*ov.pp;
+  ov.portrait=height>width;
+  const m=8;
+  if (ov.portrait) {
+    const top=64,bottom=70;
+    const avail=height-top-bottom;
+    ov.pp=Math.max(3,Math.min((width-2*m)/27,avail/51.4));
+    ov.ref=width/2-13.5*ov.pp+7.8*ov.pp;
+    ov.yc=top+(avail-51.4*ov.pp)/2+8.6*ov.pp;
+  } else {
+    const short=height<500;
+    const top=short?64:110,bottom=short?56:100;
+    ov.pp=Math.max(3,Math.min((width-2*m)/52.5,(height-top-bottom)/27));
+    ov.ref=width/2-13.25*ov.pp;
+    ov.yc=top+(height-top-bottom-27*ov.pp)/2+8.5*ov.pp;
+  }
+}
+
+function ovStandPos(k) {
+  const pp=ov.pp;
+  if (ov.portrait) return [ov.ref,ov.yc+17*pp*k];
+  return [ov.ref+16*pp*k,ov.yc];
+}
+
+function ovNodePos(i,j) {
+  const pp=ov.pp;
+  if (ov.portrait) return [ov.ref+10*pp+4*pp*j,ov.yc+4.25*pp*(i-2)];
+  return [ov.ref-13*pp+4*pp*i,ov.yc+(OV_LANE+OV_STEP*j)*pp];
+}
+
+function ovFeedPoint(k) {
+  const [x,y]=ovStandPos(k);
+  if (ov.portrait) return [x+7.4*ov.pp,y];
+  return [x-4*ov.pp,y+7*ov.pp];
+}
+
+function ovNearestNode(x,y) {
+  let best={i:0,j:0},bd=1e12;
+  for (let j=0;j<LINE_ROWS;j++) {
+    for (let i=0;i<LINE_COLS;i++) {
+      const p=ovNodePos(i,j);
+      const d=(x-p[0])*(x-p[0])+(y-p[1])*(y-p[1]);
+      if (d<bd) {
+        bd=d;
+        best={i,j};
+      }
+    }
+  }
+  return best;
+}
+
+function bindVis(k) {
+  if (k!==boundK) {
+    const old=stands3[boundK].mach;
+    old.tips=mach.tips;
+    old.rotRows=mach.rotRows;
+    old.flickGeo=mach.flickGeo;
+    old.turnerRest=mach.turnerRest;
+    old.armsBusy=mach.armsBusy;
+    const next=stands3[k].mach;
+    mach.tips=next.tips;
+    mach.rotRows=next.rotRows;
+    mach.flickGeo=next.flickGeo;
+    mach.turnerRest=next.turnerRest;
+    mach.armsBusy=next.armsBusy;
+    boundK=k;
+  }
+  const b=bench.stands[k];
+  sim=b.sim;
+  machine=b.machine;
+  machSpin=machine.spin;
+  segView=segViews[k];
+  const st=stands3[k];
+  const r=st.relic;
+  rock=r.rock;
+  core=r.core;
+  tiles=r.tiles;
+  rings=r.rings;
+  pickable=r.pickable;
+  caps=r.caps;
+  occluders=r.occ;
+  views=r.views;
+  standGroup=st.stand.group;
+  arms=st.stand.arms;
+  allArms=st.stand.allArms;
+  standOcc=st.stand.occ;
+}
+
+function resetRelicVisual(rel) {
+  rel.rock.rotation.set(.34,0,0);
+  for (const ring of rel.rings) {
+    ring.group.rotation.y=0;
+    ring.light=0;
+    ring.looseLevel=0;
+    ring.rightLevel=0;
+    ring.lockFlash=0;
+    ring.seam=0;
+    ring.homeLevel=0;
+    ring.angle=0;
+    ring.speed=0;
+    ring.v=0;
+    ring.mode='idle';
+    ring.inZone=false;
+  }
+  for (const tile of rel.tiles) {
+    restoreGeometry(tile);
+    tile.level=0;
+    tile.flash=0;
+    tile.waveAt=0;
+    tile.waveFlash=0;
+    tile.outline=0;
+    tile.outlineAt=0;
+    tile.sparkle=-10000;
+    tile.material.emissiveIntensity=0;
+    tile.uniforms.outlinePower.value=0;
+    tile.uniforms.gemGlint.value=0;
+    tile.uniforms.litPower.value=0;
+    tile.uniforms.loosePower.value=0;
+    tile.uniforms.lockPower.value=0;
+    tile.uniforms.homePower.value=0;
+    tile.uniforms.ringPower.value=0;
+    tile.repaint=true;
+  }
+  for (const view of rel.views) {
+    view.version=-1;
+    view.gem=-1;
+    view.maskDirty=true;
+  }
+  for (const cap of rel.caps) cap.position.y=0;
+}
+
+function ovSwapRelic(k,now) {
+  const st=stands3[k];
+  const seen=k===focus||ov.zt<.999;
+  if (!seen||!spareRelics.length) {
+    resetRelicVisual(st.relic);
+    ov.slide[k]=-1e5;
+    bindVis(boundK);
+    return;
+  }
+  const next=spareRelics.pop();
+  departing.push({relic:st.relic,k,t0:now});
+  st.relic=next;
+  resetRelicVisual(next);
+  next.rock.visible=true;
+  ov.slide[k]=now;
+  bindVis(boundK);
+}
+
+function setArmsFor(m,a) {
+  setArm(a.top,true);
+  setArm(a.bottom,true);
+  for (let i=0;i<a.brushes.length;i++) setArm(a.brushes[i],i<m.copies.brush);
+  for (let i=0;i<a.turners.length;i++) setArm(a.turners[i],i<m.copies.turner);
+}
+
+function ovBeginFrame() {
+  for (let k=0;k<3;k++) {
+    const st=stands3[k];
+    st.relic.rock.position.set(0,0,0);
+    st.relic.rock.scale.set(1,1,1);
+    st.stand.group.position.set(0,0,0);
+    st.stand.group.scale.set(1,1,1);
+  }
+  for (const d of departing) {
+    d.relic.rock.position.set(0,0,0);
+    d.relic.rock.scale.set(1,1,1);
+  }
+}
+
+const miniYaw=new THREE.Quaternion();
+
+function ovMiniRings(dt,py) {
+  for (let i=0;i<rings.length;i++) {
+    const ring=rings[i];
+    ring.light=0;
+    ring.looseLevel=0;
+    ring.homeLevel=0;
+    const rightTarget=ovRight(i);
+    if (Math.abs(ring.rightLevel-rightTarget)>.001) {
+      ring.rightLevel+=(rightTarget-ring.rightLevel)*(1-Math.exp(-7*dt));
+      if (Math.abs(ring.rightLevel-rightTarget)<.001) ring.rightLevel=rightTarget;
+    }
+    if (ring.lockFlash>0) {
+      ring.lockFlash*=Math.exp(-3.2*dt);
+      if (ring.lockFlash<.01) ring.lockFlash=0;
+    }
+    const dy=ring.height-py;
+    ring.seam=Math.min(1,ring.lockFlash+Math.exp(-dy*dy/.05));
+  }
+}
+
+function ovMini(now,dt,pulseY,breathClock) {
+  if (ov.zt>=1) return;
+  const keep=boundK;
+  const keepShine=shinePower;
+  const keepSweep=sweepY;
+  shinePower=0;
+  sweepY=9;
+  for (let k=0;k<3;k++) {
+    if (k===focus) continue;
+    bindVis(k);
+    const st=stands3[k];
+    for (const e of machine.drainEvents()) {
+      if (e.type==='press') st.sweep=now;
+    }
+    const sw=st.sweep===undefined?-1e5:st.sweep;
+    const t=(now-sw)/800;
+    const py=t>=0&&t<1?1.25-2.5*smooth(t):9;
+    syncVisual();
+    miniYaw.setFromAxisAngle(yAxis,spinView());
+    rock.quaternion.copy(homeQuat).multiply(miniYaw);
+    ovMiniRings(dt,py);
+    updateTiles(now,dt,py,breathClock);
+    setArmsFor(machine,arms);
+    updateParts(now,dt);
+  }
+  shinePower=keepShine;
+  sweepY=keepSweep;
+  bindVis(keep);
+  dirty=true;
+}
+
+function ovPlace(now) {
+  const cam=ovCam();
+  const f=cam.s*ov.pp/MP*(1+(3.5*MP/screenRadius-1)*(1-smooth(ov.zt)));
+  const zin=ov.zt>=.9995;
+  for (let k=0;k<3;k++) {
+    const st=stands3[k];
+    const show=k===focus||(!zin&&state!=='start');
+    const [X,Y]=ovPt(cam,...ovStandPos(k));
+    const wx=(X-cx)/screenRadius,wy=-(Y-cy)/screenRadius;
+    const age=clamp((now-ov.slide[k])/650,0,1);
+    const slide=(1-smooth(age))*3.8*f;
+    const rk=st.relic.rock;
+    rk.visible=show;
+    rk.position.set(wx+slide,wy,0);
+    rk.scale.set(f,f,f);
+    const sg=st.stand.group;
+    sg.visible=show;
+    sg.position.set(wx,wy,0);
+    sg.scale.set(f,f,f);
+    if (slide>.001) dirty=true;
+  }
+  for (let i=departing.length-1;i>=0;i--) {
+    const d=departing[i];
+    const age=clamp((now-d.t0)/650,0,1);
+    const rk=d.relic.rock;
+    if (age>=1) {
+      rk.visible=false;
+      spareRelics.push(d.relic);
+      departing.splice(i,1);
+      dirty=true;
+      continue;
+    }
+    const [X,Y]=ovPt(cam,...ovStandPos(d.k));
+    const wx=(X-cx)/screenRadius,wy=-(Y-cy)/screenRadius;
+    rk.visible=d.k===focus||!zin;
+    rk.position.set(wx-smooth(age)*3.8*f,wy,0);
+    rk.scale.set(f,f,f);
+    dirty=true;
+  }
 }
 
 function ovCapture(kx,ky) {
@@ -8671,14 +9118,11 @@ function ovRestore(keep,kx,ky) {
   }
 }
 
-const ovStandX=k=>ov.ref+16*ov.pp*k;
-const ovNodeX=i=>ov.ref-13*ov.pp+4*ov.pp*i;
-const ovNodeY=j=>ov.yc+(OV_LANE+OV_STEP*j)*ov.pp;
-const ovOrbR=()=>screenRadius*ov.pp/MP;
+const ovOrbR=()=>3.5*ov.pp;
 
 function ovCam() {
   const z=smooth(ov.zt);
-  const wx=ovStandX(focus),wy=ov.yc;
+  const [wx,wy]=ovStandPos(focus);
   const s=Math.exp(Math.log(MP/ov.pp)*z);
   return {s,wx,wy,px:wx+(cx-wx)*z,py:wy+(cy-wy)*z};
 }
@@ -8708,11 +9152,7 @@ zoomBtn.addEventListener('click',()=>{
 
 function bindStand(index) {
   focus=index;
-  const st=bench.stands[index];
-  sim=st.sim;
-  machine=st.machine;
-  machSpin=machine.spin;
-  segView=segViews[index];
+  bindVis(index);
   bench.setWatch(index);
   mach.touch=null;
   mach.drag=null;
@@ -8729,11 +9169,11 @@ function bindStand(index) {
 }
 
 function ovRight(i) {
-  let v=press.reveal[i];
+  let v=boundK===focus?press.reveal[i]:sim.ringShown[i];
   if (machine.spooled[i]) return 0;
   const sp=machine.parts.spool;
   if (sp&&sp.row===i) return 0;
-  if (ov.hand&&ov.hand.row===i) v*=1-clamp(ov.hand.p,0,1);
+  if (boundK===focus&&ov.hand&&ov.hand.row===i) v*=1-clamp(ov.hand.p,0,1);
   return v;
 }
 
@@ -8763,7 +9203,7 @@ function ovFrame(now,dt) {
   for (let k=0;k<3;k++) {
     const m=bench.stands[k].machine;
     if (ov.lastRock[k]!==m.rock) {
-      if (ov.lastRock[k]>=0) ov.slide[k]=now;
+      if (ov.lastRock[k]>=0) ovSwapRelic(k,now);
       ov.lastRock[k]=m.rock;
     }
   }
@@ -8773,12 +9213,7 @@ function ovFrame(now,dt) {
     if (Math.abs(ov.zt-ov.goal)<.001) ov.zt=ov.goal;
     dirty=true;
   }
-  const shown=ov.zt>.02;
   const op=clamp((ov.zt-.45)/.45,0,1);
-  const vis=shown?'visible':'hidden';
-  if (canvas.style.visibility!==vis) canvas.style.visibility=vis;
-  const opText=String(Math.round(op*100)/100);
-  if (canvas.style.opacity!==opText) canvas.style.opacity=opText;
   const fxOpacity=String(Math.round(op*op*100)/100);
   if (fx.style.opacity!==fxOpacity) fx.style.opacity=fxOpacity;
   const out=ov.zt<.98;
@@ -8789,12 +9224,7 @@ function ovFrame(now,dt) {
     zoomBtn.textContent=label;
   }
   zoomBtn.hidden=state==='start';
-  const slideAge=clamp((now-ov.slide[focus])/650,0,1);
-  const slideX=(1-smooth(slideAge))*3.8;
-  if (rock.position.x!==slideX) {
-    rock.position.x=slideX;
-    dirty=true;
-  }
+  if (ov.zt<1) dirty=true;
   for (let i=ov.pops.length-1;i>=0;i--) if (now-ov.pops[i].t0>1200) ov.pops.splice(i,1);
   for (let x=0;x<2;x++) {
     const sw=bench.swings[x];
@@ -8808,8 +9238,8 @@ function ovCpu(ms) {
 
 function ovAdvanceSwings(cam,dt) {
   for (let x=0;x<2;x++) {
-    const [sx,sy]=ovPt(cam,ovNodeX(LINE_SWING_COL[x]),ovNodeY(0));
-    const [tx,ty]=ovPt(cam,ovStandX(ov.swingTo[x]),ov.yc);
+    const [sx,sy]=ovPt(cam,...ovNodePos(LINE_SWING_COL[x],0));
+    const [tx,ty]=ovPt(cam,...ovStandPos(ov.swingTo[x]));
     const want=Math.atan2(ty-sy,tx-sx);
     if (ov.swingAng[x]===null) ov.swingAng[x]=want;
     let d=want-ov.swingAng[x];
@@ -8822,12 +9252,7 @@ function ovAdvanceSwings(cam,dt) {
 function orbAt(th,lat,out,mini) {
   const cl=Math.cos(lat);
   markV.set(Math.sin(th)*cl,Math.sin(lat),Math.cos(th)*cl);
-  if (mini) {
-    markV.applyAxisAngle(yAxis,machSpin.angle);
-    markV.applyAxisAngle(xAxis,OV_TILT);
-  } else {
-    markV.applyQuaternion(rock.quaternion);
-  }
+  markV.applyQuaternion(rock.quaternion);
   out[0]=cx+markV.x*screenRadius*1.01;
   out[1]=cy-markV.y*screenRadius*1.01;
   out[2]=markV.z;
@@ -8850,73 +9275,6 @@ function drawArcOrb(c,lat,th0,th1,mini) {
     }
   }
   c.stroke();
-}
-
-function drawOrbMini(c,k,now) {
-  const st=bench.stands[k];
-  const s=st.sim,m=st.machine;
-  const R=screenRadius;
-  const age=clamp((now-ov.slide[k])/650,0,1);
-  const shift=(1-smooth(age))*R*3.2;
-  c.save();
-  c.translate(shift,0);
-  c.globalAlpha*=.4+.6*smooth(age);
-  const body=c.createRadialGradient(cx-R*.35,cy-R*.4,R*.1,cx,cy,R*1.02);
-  body.addColorStop(0,'#3a4560');
-  body.addColorStop(1,'#10141e');
-  c.fillStyle=body;
-  c.beginPath();
-  c.arc(cx,cy,R,0,TAU);
-  c.fill();
-  const ang=m.spin.angle;
-  const tiles=layout.tiles;
-  for (let i=0;i<tiles.length;i++) {
-    const cp=tiles[i].centerPoint;
-    markV.set(cp[0],cp[1],cp[2]);
-    markV.applyAxisAngle(yAxis,ang);
-    markV.applyAxisAngle(xAxis,OV_TILT);
-    if (markV.z<.02) continue;
-    const dust=s.avg[s.pieceAt[i]];
-    const x=cx+markV.x*R,y=cy-markV.y*R;
-    const r=R*.12*(.45+.55*markV.z);
-    c.beginPath();
-    c.arc(x,y,r,0,TAU);
-    if (dust>.06) c.fillStyle=`rgba(168,146,112,${.3+.65*dust})`;
-    else if (s.tileShown[i]) c.fillStyle='rgba(150,236,255,.95)';
-    else c.fillStyle='rgba(88,104,134,.9)';
-    c.fill();
-  }
-  c.strokeStyle='rgba(120,200,230,.28)';
-  c.lineWidth=Math.max(1,R*.03);
-  c.beginPath();
-  c.arc(cx,cy,R,0,TAU);
-  c.stroke();
-  const sp=m.parts.spool;
-  c.lineWidth=Math.max(1.2,R*.045);
-  for (let r=0;r<7;r++) {
-    const peeling=sp&&sp.row===r;
-    if (!peeling&&(!s.ringShown[r]||m.spooled[r])) continue;
-    c.strokeStyle='rgba(240,184,96,.92)';
-    const lat=m.rowLat(r);
-    if (peeling) drawArcOrb(c,lat,sp.progress*TAU,TAU,true);
-    else drawArcOrb(c,lat,0,TAU,true);
-  }
-  c.strokeStyle='rgba(127,227,255,.75)';
-  c.lineWidth=Math.max(1.2,R*.05);
-  const names=m.namesOf('brush').concat(m.guests);
-  for (const name of names) {
-    const part=m.parts[name];
-    if (part&&part.sweeping) drawArcOrb(c,part.lat,0,TAU,true);
-  }
-  for (const name of m.namesOf('turner')) {
-    const part=m.parts[name];
-    if (part&&part.row>=0) {
-      c.setLineDash([R*.12,R*.1]);
-      drawArcOrb(c,m.rowLat(part.row),0,TAU,true);
-      c.setLineDash([]);
-    }
-  }
-  c.restore();
 }
 
 function drawSpoolFlow(c,now,mini) {
@@ -8978,26 +9336,28 @@ function drawPops(c,now) {
   }
 }
 
-function drawStandMini(c,k,now,alpha) {
-  const keep=[machine,sim,machSpin,segView];
-  machine=bench.stands[k].machine;
-  sim=bench.stands[k].sim;
-  machSpin=machine.spin;
-  segView=segViews[k];
+function drawStandMini(c,k,now,alpha,ghost) {
+  const keep=boundK;
+  bindVis(k);
   mach.orderRev=-1;
   c.save();
   c.globalAlpha=alpha;
-  drawOrbMini(c,k,now);
+  if (ghost) {
+    c.beginPath();
+    c.arc(cx,cy,screenRadius,0,TAU);
+    c.fillStyle='rgba(120,200,230,.14)';
+    c.fill();
+    c.strokeStyle='rgba(150,225,255,.6)';
+    c.lineWidth=2;
+    c.stroke();
+  }
   drawMachineBody(c,now,true);
   c.restore();
-  machine=keep[0];
-  sim=keep[1];
-  machSpin=keep[2];
-  segView=keep[3];
+  bindVis(keep);
   mach.orderRev=-1;
 }
 
-function ovStandTransform(c,cam,x,y,k) {
+function ovStandTransform(c,cam,x,y) {
   const [X,Y]=ovPt(cam,x,y);
   const f=cam.s*ov.pp/MP;
   c.translate(X,Y);
@@ -9021,7 +9381,7 @@ function drawOverview(now,dt) {
     c.fillStyle='rgba(150,200,240,.4)';
     for (let j=0;j<LINE_ROWS;j++) {
       for (let i=0;i<LINE_COLS;i++) {
-        const [x,y]=ovPt(cam,ovNodeX(i),ovNodeY(j));
+        const [x,y]=ovPt(cam,...ovNodePos(i,j));
         c.beginPath();
         c.arc(x,y,rad,0,TAU);
         c.fill();
@@ -9033,7 +9393,7 @@ function drawOverview(now,dt) {
       for (let j=0;j<LINE_ROWS;j++) {
         for (let i=0;i<LINE_COLS;i++) {
           if (Math.abs(i-head.i)+Math.abs(j-head.j)>3) continue;
-          const [x,y]=ovPt(cam,ovNodeX(i),ovNodeY(j));
+          const [x,y]=ovPt(cam,...ovNodePos(i,j));
           c.beginPath();
           c.arc(x,y,rad*1.3,0,TAU);
           c.fill();
@@ -9041,8 +9401,8 @@ function drawOverview(now,dt) {
       }
     }
     for (const seg of bench.trunk.values()) {
-      const [ax,ay]=ovPt(cam,ovNodeX(seg.a[0]),ovNodeY(seg.a[1]));
-      const [bx,by]=ovPt(cam,ovNodeX(seg.b[0]),ovNodeY(seg.b[1]));
+      const [ax,ay]=ovPt(cam,...ovNodePos(seg.a[0],seg.a[1]));
+      const [bx,by]=ovPt(cam,...ovNodePos(seg.b[0],seg.b[1]));
       const glow=seg.active>0?1:0;
       c.beginPath();
       c.moveTo(ax,ay);
@@ -9066,7 +9426,7 @@ function drawOverview(now,dt) {
       }
     }
     for (const p of bench.tPulses) {
-      const ax=ovNodeX(p.fi),ay=ovNodeY(p.fj),bx=ovNodeX(p.ti),by=ovNodeY(p.tj);
+      const [ax,ay]=ovNodePos(p.fi,p.fj),[bx,by]=ovNodePos(p.ti,p.tj);
       const f=Math.min(1,p.pos);
       const [x,y]=ovPt(cam,ax+(bx-ax)*f,ay+(by-ay)*f);
       const [x0,y0]=ovPt(cam,ax+(bx-ax)*Math.max(0,f-.3),ay+(by-ay)*Math.max(0,f-.3));
@@ -9085,8 +9445,8 @@ function drawOverview(now,dt) {
       c.fill();
     }
     for (let k=0;k<LINE_STANDS;k++) {
-      const [nx,ny]=ovPt(cam,ovNodeX(LINE_INPUT_COL[k]),ovNodeY(0));
-      const [sx,sy]=ovPt(cam,ovStandX(k)-4*pp,ov.yc+7*pp);
+      const [nx,ny]=ovPt(cam,...ovNodePos(LINE_INPUT_COL[k],0));
+      const [sx,sy]=ovPt(cam,...ovFeedPoint(k));
       c.beginPath();
       c.moveTo(nx,ny);
       c.lineTo(sx,sy);
@@ -9144,12 +9504,12 @@ function drawOverview(now,dt) {
   const order=[0,1,2].sort((a,b)=>(a===focus?1:0)-(b===focus?1:0));
   for (const k of order) {
     c.save();
-    ovStandTransform(c,cam,ovStandX(k),ov.yc,k);
+    ovStandTransform(c,cam,...ovStandPos(k));
     drawStandMini(c,k,now,1);
     c.restore();
     const flash=Math.max(0,1-(now-ov.pasteFlash[k])/700);
     if (flash>0) {
-      const [X,Y]=ovPt(cam,ovStandX(k),ov.yc);
+      const [X,Y]=ovPt(cam,...ovStandPos(k));
       c.beginPath();
       c.arc(X,Y,ovOrbR()*cam.s*(1.2+.6*(1-flash)),0,TAU);
       c.strokeStyle=`rgba(190,245,255,${flash*.9})`;
@@ -9161,7 +9521,7 @@ function drawOverview(now,dt) {
     c.globalAlpha=lane;
     for (let x=0;x<2;x++) {
       const sw=bench.swings[x];
-      const [sx,sy]=ovPt(cam,ovNodeX(LINE_SWING_COL[x]),ovNodeY(0));
+      const [sx,sy]=ovPt(cam,...ovNodePos(LINE_SWING_COL[x],0));
       const u=Math.max(9,pp*1.1)*cam.s;
       if (!sw.placed) {
         c.strokeStyle='rgba(244,196,110,.7)';
@@ -9177,7 +9537,7 @@ function drawOverview(now,dt) {
         c.restore();
       } else {
         const ang=ov.swingAng[x];
-        const [tx,ty]=ovPt(cam,ovStandX(ov.swingTo[x]),ov.yc);
+        const [tx,ty]=ovPt(cam,...ovStandPos(ov.swingTo[x]));
         const reach=Math.max(u*1.5,Math.hypot(tx-sx,ty-sy)-ovOrbR()*cam.s*.95);
         const ex=sx+Math.cos(ang)*reach,ey=sy+Math.sin(ang)*reach;
         const busy=sw.busy>=0;
@@ -9208,7 +9568,7 @@ function drawOverview(now,dt) {
   if (ov.ghost) drawGhost(c,now,cam);
   if (ov.drag) {
     const head=ov.drag.path[ov.drag.path.length-1];
-    const [x,y]=ovPt(cam,ovNodeX(head.i),ovNodeY(head.j));
+    const [x,y]=ovPt(cam,...ovNodePos(head.i,head.j));
     c.beginPath();
     c.arc(x,y,5,0,TAU);
     c.fillStyle='rgba(200,246,255,.95)';
@@ -9239,10 +9599,10 @@ function drawGhost(c,now,cam) {
   c.translate(g.x,g.y);
   c.scale(f,f);
   c.translate(-cx,-cy);
-  drawStandMini(c,g.from,now,.5);
+  drawStandMini(c,g.from,now,.5,true);
   c.restore();
   if (g.over>=0) {
-    const [X,Y]=ovPt(cam,ovStandX(g.over),ov.yc);
+    const [X,Y]=ovPt(cam,...ovStandPos(g.over));
     c.beginPath();
     c.arc(X,Y,ovOrbR()*cam.s*1.45,0,TAU);
     c.strokeStyle='rgba(190,245,255,.8)';
@@ -9266,7 +9626,8 @@ function ovNodeAt(x,y,tol) {
   let best=null,bd=tol;
   for (let j=0;j<LINE_ROWS;j++) {
     for (let i=0;i<LINE_COLS;i++) {
-      const d=Math.hypot(x-ovNodeX(i),y-ovNodeY(j));
+      const np=ovNodePos(i,j);
+      const d=Math.hypot(x-np[0],y-np[1]);
       if (d<bd) {
         bd=d;
         best={i,j};
@@ -9279,7 +9640,7 @@ function ovNodeAt(x,y,tol) {
 function ovSegAt(x,y) {
   let best=null,bd=Math.max(8,ov.pp*.9);
   for (const seg of bench.trunk.values()) {
-    const ax=ovNodeX(seg.a[0]),ay=ovNodeY(seg.a[1]),bx=ovNodeX(seg.b[0]),by=ovNodeY(seg.b[1]);
+    const [ax,ay]=ovNodePos(seg.a[0],seg.a[1]),[bx,by]=ovNodePos(seg.b[0],seg.b[1]);
     const dx=bx-ax,dy=by-ay;
     const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
     const d=Math.hypot(x-(ax+dx*t),y-(ay+dy*t));
@@ -9294,7 +9655,8 @@ function ovSegAt(x,y) {
 function ovStandAt(x,y,grow) {
   const hw=7.8*ov.pp*(grow||1),hh=8.6*ov.pp*(grow||1);
   for (let k=0;k<LINE_STANDS;k++) {
-    if (Math.abs(x-ovStandX(k))<=hw&&Math.abs(y-ov.yc)<=hh) return k;
+    const sp=ovStandPos(k);
+    if (Math.abs(x-sp[0])<=hw&&Math.abs(y-sp[1])<=hh) return k;
   }
   return -1;
 }
@@ -9335,10 +9697,10 @@ function ovDragTo(x,y) {
   const gap=4*ov.pp;
   for (let guard=0;guard<12;guard++) {
     const head=d.path[d.path.length-1];
-    const hx=ovNodeX(head.i),hy=ovNodeY(head.j);
+    const [hx,hy]=ovNodePos(head.i,head.j);
     if (Math.hypot(x-hx,y-hy)<gap*.55) break;
-    const ti=clamp(Math.round((x-ovNodeX(0))/gap),0,LINE_COLS-1);
-    const tj=clamp(Math.round((y-ovNodeY(0))/gap),0,LINE_ROWS-1);
+    const near=ovNearestNode(x,y);
+    const ti=near.i,tj=near.j;
     const di=ti-head.i,dj=tj-head.j;
     if (!di&&!dj) break;
     let si=0,sj=0;
@@ -9559,9 +9921,10 @@ const lineApi={
     ov.goal=out?0:1;
     ov.zt=ov.goal;
   },
-  node(i,j) { return {x:ovNodeX(i),y:ovNodeY(j)}; },
+  node(i,j) { const p=ovNodePos(i,j); return {x:p[0],y:p[1]}; },
   stand(k) {
-    return {x:ovStandX(k),y:ov.yc,r:ovOrbR(),w:15.6*ov.pp,h:17.2*ov.pp};
+    const p=ovStandPos(k);
+    return {x:p[0],y:p[1],r:ovOrbR(),w:15.6*ov.pp,h:17.2*ov.pp};
   },
   get pp() { return ov.pp; },
   get bench() { return bench; },
@@ -9581,6 +9944,13 @@ const lineApi={
   get earned() { return bench.earned; },
   get relics() { return bench.relics; },
   get cpuMs() { return ov.cpuMs; },
+  get sets() {
+    return stands3.map(st=>{
+      const r=st.relic.rock;
+      return {visible:r.visible,x:cx+r.position.x*screenRadius,y:cy-r.position.y*screenRadius,r:r.scale.x*screenRadius};
+    });
+  },
+  get departing() { return departing.length; },
   get done() { return bench.stands.map(st=>st.sim.done); },
   get spooled() { return bench.stands.map(st=>Array.from(st.machine.spooled)); },
   get rocks() { return bench.stands.map(st=>st.machine.rock); },

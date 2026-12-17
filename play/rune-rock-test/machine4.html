@@ -493,6 +493,23 @@ button:focus-visible {
 #controls { bottom:calc(22px + env(safe-area-inset-bottom)); }
 #controls { gap:8px; }
 #controls button { min-width:0; padding:0 11px; }
+#thumb {
+  position:fixed;
+  z-index:3;
+  width:46px;
+  height:46px;
+  margin:-23px 0 0 -23px;
+  border:2px solid #e8c36a;
+  border-radius:50%;
+  pointer-events:none;
+  box-shadow:0 0 10px rgba(232,195,106,.5);
+}
+#thumb.thumbOn { animation:thumbPulse 750ms ease-out forwards; }
+#thumb.thumbHold { opacity:.85; }
+@keyframes thumbPulse {
+  0% { opacity:1; transform:scale(1.5); }
+  100% { opacity:0; transform:scale(.75); }
+}
 #mtop {
   position:fixed;
   z-index:2;
@@ -556,7 +573,10 @@ button:focus-visible {
 <div id="controls" hidden>
   <button id="refreshWire" type="button">Refresh wire</button>
   <button id="nextRock" type="button">Next rock</button>
+  <button id="demoRun" type="button" hidden>Run</button>
+  <button id="demoStop" type="button" hidden>Stop</button>
 </div>
+<div id="thumb" hidden></div>
 <div id="mtop" hidden>
   <span id="mcount">Hands 0 · Taps 0 · Pulses 0</span>
   <span id="mwire"><i id="mwireBar"></i><b id="mwireText">Wire 0</b></span>
@@ -4347,10 +4367,11 @@ let rockIndex=0;
 
 function startMachineRock() {
   beginRock('easy',null,{rock:rockIndex,tools:MACHINE_TOOLS});
+  if (DEMO) demoSetup();
 }
 
 function nextMachineRock() {
-  rockIndex=(rockIndex+1)%SIM_ROCKS.easy.length;
+  if (!DEMO) rockIndex=(rockIndex+1)%SIM_ROCKS.easy.length;
   startMachineRock();
 }
 
@@ -4454,7 +4475,9 @@ function updateShine(now) {
     bloom.strength=1.05;
     ambient.intensity=.63;
     mach.wire+=WIRE_GROWTH;
-    $('result').textContent=`Moves ${sim.moves} / par ${sim.par} · Hands ${mach.hands} · +${WIRE_GROWTH} wire`;
+    $('result').textContent=DEMO?
+      `By hand: ${demo.baseline} actions. This machine: ${mach.hands} hands, ${mach.taps} taps.`:
+      `Moves ${sim.moves} / par ${sim.par} · Hands ${mach.hands} · +${WIRE_GROWTH} wire`;
     hud.hidden=true;
     controls.hidden=true;
     complete.hidden=false;
@@ -4715,7 +4738,8 @@ const BENCH={
 };
 const MACHINE_KEY='runeRock.machine3.layout';
 const PART_ORDER=['spinner','brush','presser','turner','base','flicker'];
-const WIRE_START=new URLSearchParams(location.search).has('freewire')?999:20;
+const DEMO=new URLSearchParams(location.search).has('demo');
+const WIRE_START=DEMO||new URLSearchParams(location.search).has('freewire')?999:20;
 const WIRE_GROWTH=5;
 const HOLD_MS=600;
 const LONG_PRESS=450;
@@ -4843,12 +4867,14 @@ function layoutMachine() {
 }
 
 function saveLayout() {
+  if (DEMO) return;
   const all=readStore(MACHINE_KEY)||{};
   all[mach.dims]=Array.from(mach.segs.values()).map(s=>[s.ac,s.ar,s.bc,s.br]);
   writeStore(MACHINE_KEY,all);
 }
 
 function loadLayout() {
+  if (DEMO) return;
   const all=readStore(MACHINE_KEY)||{};
   const list=all[mach.dims];
   if (!Array.isArray(list)) return;
@@ -6007,6 +6033,275 @@ function applyBench() {
 }
 
 applyBench();
+
+const demo={running:false,baseline:0,scrubbing:false};
+const thumb=$('thumb');
+const demoRunButton=$('demoRun');
+const demoStopButton=$('demoStop');
+const demoSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+function showThumb(x,y) {
+  thumb.style.left=x+'px';
+  thumb.style.top=y+'px';
+  thumb.className='';
+  thumb.hidden=false;
+  void thumb.offsetWidth;
+  thumb.className='thumbOn';
+}
+
+function demoButtons() {
+  demoRunButton.hidden=!DEMO||demo.running;
+  demoStopButton.hidden=!DEMO||!demo.running;
+}
+
+function demoRoute(from,to,avoid) {
+  const blocked=new Set(avoid.map(p=>p.join(',')));
+  for (const key of Object.keys(mach.ports)) if (key!==from&&key!==to) blocked.add(mach.ports[key].join(','));
+  const start=mach.ports[from],goal=mach.ports[to];
+  const prev=new Map([[start.join(','),null]]);
+  const queue=[start];
+  while (queue.length) {
+    const cur=queue.shift();
+    if (cur[0]===goal[0]&&cur[1]===goal[1]) break;
+    for (const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const next=[cur[0]+dc,cur[1]+dr];
+      const key=next.join(',');
+      if (prev.has(key)||blocked.has(key)||!dotAllowed(next[0],next[1])) continue;
+      prev.set(key,cur);
+      queue.push(next);
+    }
+  }
+  if (!prev.has(goal.join(','))) return null;
+  const path=[];
+  for (let cur=goal;cur;cur=prev.get(cur.join(','))) path.unshift(cur);
+  return path;
+}
+
+function demoPair(from,to,maxLen) {
+  const a=mach.ports[from],b=mach.ports[to];
+  const stops=new Set(Object.keys(mach.ports).filter(k=>k!==from&&k!==to).map(k=>mach.ports[k].join(',')));
+  const paths=[];
+  const seen=new Set([a.join(',')]);
+  const walk=(cur,path)=>{
+    if (path.length-1>maxLen) return;
+    if (cur[0]===b[0]&&cur[1]===b[1]) {
+      paths.push(path.slice());
+      return;
+    }
+    for (const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const next=[cur[0]+dc,cur[1]+dr];
+      const key=next.join(',');
+      if (seen.has(key)||stops.has(key)||!dotAllowed(next[0],next[1])) continue;
+      seen.add(key);
+      path.push(next);
+      walk(next,path);
+      path.pop();
+      seen.delete(key);
+    }
+  };
+  walk(a,[a]);
+  const lengths=Array.from(new Set(paths.map(p=>p.length))).sort((x,y)=>x-y);
+  for (const len of lengths) {
+    const list=paths.filter(p=>p.length===len);
+    for (let i=0;i<list.length;i++) {
+      for (let j=i+1;j<list.length;j++) {
+        const p=list[i],q=list[j];
+        const inner=new Set(p.slice(1,-1).map(c=>c.join(',')));
+        if (q.slice(1,-1).some(c=>inner.has(c.join(',')))) continue;
+        if (p[1].join(',')===q[1].join(',')||p[p.length-2].join(',')===q[q.length-2].join(',')) continue;
+        return [p,q];
+      }
+    }
+  }
+  return null;
+}
+
+function demoSetup() {
+  demo.running=false;
+  demo.scrubbing=false;
+  thumb.hidden=true;
+  machineClear();
+  let used=[];
+  const pair=demoPair('starterOut','brush',16);
+  if (pair) {
+    for (const path of pair) for (let k=0;k+1<path.length;k++) machineApi.lay(path[k][0],path[k][1],path[k+1][0],path[k+1][1]);
+    used=pair[0].concat(pair[1]).filter(c=>!(c[0]===mach.ports.brush[0]&&c[1]===mach.ports.brush[1]));
+  }
+  const names=pair?['brush','presser','base']:['starterOut','presser','base'];
+  for (let i=0;i+1<names.length;i++) {
+    const cells=demoRoute(names[i],names[i+1],used);
+    if (!cells) break;
+    for (let k=0;k+1<cells.length;k++) machineApi.lay(cells[k][0],cells[k][1],cells[k+1][0],cells[k+1][1]);
+    used=used.concat(cells);
+  }
+  mach.slowNext=false;
+  let turns=0,swaps=0;
+  for (const mv of sim.solution()) {
+    if (mv.kind==='turn') turns++;
+    else swaps++;
+  }
+  demo.baseline=2+6+turns+swaps+3;
+  mhint.textContent='The machine is wired: pad, brush (twice a tap), top press, base press. Press Run.';
+  mhint.hidden=false;
+  demoButtons();
+}
+
+function demoSettled() {
+  if (mach.pulses.length||mach.holds.length||press.baseDone||press.waveNext>=0||motion||viewMove.active||autoDue>0) return false;
+  for (const name of mach.owned) if (mach.parts[name].mode!=='idle') return false;
+  return true;
+}
+
+async function demoWait(test,limit) {
+  const t0=performance.now();
+  while (!test()) {
+    if (!demo.running) throw new Error('stopped');
+    if (performance.now()-t0>(limit||90000)) throw new Error('timeout');
+    await demoSleep(80);
+  }
+}
+
+function demoTileAt(index) {
+  const out=projectTile(tiles[index],new THREE.Vector3());
+  return {x:cx+out.x*screenRadius,y:cy-out.y*screenRadius};
+}
+
+function demoReachableClean() {
+  let total=0,count=0;
+  for (let t=0;t<tiles.length;t++) {
+    if (tiles[t].ring.row>4) continue;
+    total+=sim.avg[sim.pieceAt[t]];
+    count++;
+  }
+  return total/count<.012;
+}
+
+async function demoScrub() {
+  const g=gesture,p=pointer;
+  demo.scrubbing=true;
+  mach.hands++;
+  p.onRock=true;
+  g.kind='clean';
+  g.ux=g.uy=g.travel=0;
+  let y=cy-screenRadius*.78,dir=1;
+  let x=cx-dir*Math.sqrt(Math.max(0,(screenRadius*.9)**2-(y-cy)**2));
+  g.x=x;
+  g.y=y;
+  sim.strokeStart();
+  thumb.className='thumbHold';
+  thumb.hidden=false;
+  const speed=screenRadius*.2;
+  let last=performance.now();
+  while (sim.phase==='clean'&&!sim.revealing&&demo.running&&!demoReachableClean()) {
+    await demoSleep(16);
+    const now=performance.now();
+    let left=speed*Math.min(60,now-last)/16;
+    last=now;
+    while (left>0) {
+      const half=Math.sqrt(Math.max(0,(screenRadius*.9)**2-(y-cy)**2));
+      const target=cx+dir*half;
+      const move=Math.min(left,Math.abs(target-x));
+      x+=dir*move;
+      left-=move;
+      if (Math.abs(target-x)<.5) {
+        dir=-dir;
+        y+=screenRadius*.16;
+        if (y>cy+screenRadius*.78) y=cy-screenRadius*.78;
+        const h2=Math.sqrt(Math.max(0,(screenRadius*.9)**2-(y-cy)**2));
+        x=cx-dir*h2;
+        g.x=x;
+        g.y=y;
+        sim.strokeStart();
+        g.travel=0;
+      }
+    }
+    wipe(x,y,now);
+    thumb.style.left=x+'px';
+    thumb.style.top=y+'px';
+  }
+  sim.strokeEnd();
+  stopBrush();
+  g.kind='idle';
+  p.onRock=false;
+  demo.scrubbing=false;
+  thumb.hidden=true;
+  if (!demo.running) throw new Error('stopped');
+}
+
+async function demoTap() {
+  await demoWait(demoSettled);
+  showThumb(mach.pad.x,mach.pad.y);
+  await demoSleep(350);
+  fireStarter();
+  await demoSleep(700);
+}
+
+async function demoRunAll() {
+  if (demo.running||state!=='playing') return;
+  demo.running=true;
+  demoButtons();
+  mhint.hidden=true;
+  try {
+    const turns=sim.solution().filter(mv=>mv.kind==='turn');
+    const sp=mach.ports.spinner;
+    showThumb(mX(sp[0]),mY(sp[1]));
+    await demoSleep(350);
+    handPart('spinner',performance.now());
+    await demoSleep(700);
+    await demoScrub();
+    for (let n=0;n<8&&sim.phase==='clean';n++) {
+      await demoTap();
+      await demoWait(demoSettled);
+      const until=performance.now()+(n<2?1200:7000);
+      await demoWait(()=>sim.phase!=='clean'||performance.now()>until);
+    }
+    await demoWait(()=>sim.phase==='rings'&&!sim.revealing&&!motion);
+    await demoSleep(400);
+    for (const mv of turns) {
+      await demoWait(()=>!motion);
+      const ring=rings[mv.row];
+      const tile=tiles.find(t=>t.ring.row===mv.row);
+      const at=demoTileAt(tile.index);
+      showThumb(at.x,at.y);
+      await demoSleep(350);
+      ring.angle=mv.steps*ring.step;
+      ring.group.rotation.y=ring.angle;
+      snapRing(ring);
+      await demoSleep(600);
+    }
+    await demoTap();
+    await demoWait(()=>sim.phase==='icons'&&sim.basePressed&&demoSettled());
+    const swaps=sim.solution().filter(mv=>mv.kind==='swap');
+    for (const swap of swaps) {
+      await demoWait(()=>!motion);
+      const at=demoTileAt(swap.a);
+      showThumb(at.x,at.y);
+      await demoSleep(450);
+      commitSwap(tiles[swap.a],tiles[swap.b]);
+      await demoSleep(900);
+    }
+    await demoWait(()=>!motion);
+    await demoTap();
+  } catch (error) {
+    if (error.message!=='stopped'&&error.message!=='timeout') throw error;
+  }
+  demo.running=false;
+  thumb.hidden=true;
+  demoButtons();
+}
+
+demoRunButton.addEventListener('click',demoRunAll);
+demoStopButton.addEventListener('click',()=>{
+  demo.running=false;
+  demoButtons();
+});
+if (DEMO) {
+  document.body.classList.add('demo');
+  $('refreshWire').hidden=true;
+  $('nextRock').hidden=true;
+  $('next').textContent='Run again';
+  demoButtons();
+}
 // ===MACHINE-END===
 
 if (new URLSearchParams(location.search).get('dev')==='1') {
@@ -6095,6 +6390,17 @@ if (new URLSearchParams(location.search).get('dev')==='1') {
       beginRock(difficulty,value);
     },
     setSeed(value) { beginRock(currentDifficulty,value>>>0); },
+    handSwap(a,b) { commitSwap(tiles[a],tiles[b]); },
+    scrub() {
+      demo.running=true;
+      return demoScrub().then(()=>{ demo.running=false; },()=>{ demo.running=false; });
+    },
+    handCap(sign) {
+      if (!capWanted(sign)) return false;
+      mach.hands++;
+      pressCap(sign,performance.now());
+      return true;
+    },
     turnRing(row,steps) {
       const ring=rings[row];
       ring.angle=steps*ring.step;

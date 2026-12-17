@@ -4715,7 +4715,7 @@ const BENCH={
 };
 const MACHINE_KEY='runeRock.machine3.layout';
 const PART_ORDER=['spinner','brush','presser','turner','base','flicker'];
-const WIRE_START=20;
+const WIRE_START=new URLSearchParams(location.search).has('freewire')?999:20;
 const WIRE_GROWTH=5;
 const HOLD_MS=600;
 const LONG_PRESS=450;

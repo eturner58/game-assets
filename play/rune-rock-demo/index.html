@@ -11882,7 +11882,12 @@ function demoRelicState(k) {
   return {index:s.done?2:1,value,level};
 }
 
+const PULSE_MODE=benchQuery.get('pulse')||'sound';
+const PULSE_LIGHT=PULSE_MODE==='light'||PULSE_MODE==='both';
+const PULSE_SOUND=PULSE_MODE==='sound'||PULSE_MODE==='both';
+
 function relicGlow(c,k,x,y,R) {
+  if (!PULSE_LIGHT) return;
   const st=demoRelicState(k);
   if (st.index===0) return;
   const strength=st.index===2?1:.1+.45*st.value+.35*st.level/7;
@@ -11906,7 +11911,7 @@ const pulseSeen=[null,null,null];
 const pulseBeat=[-1,-1,-1];
 
 function demoPulseTick() {
-  if (!music.started) return;
+  if (!music.started||!PULSE_SOUND) return;
   const orbs=bench.demo.lineOpen?3:1;
   const beat=Math.floor((bench.ticks-music.tick0)/BEAT_TICKS);
   for (let k=0;k<orbs;k++) {

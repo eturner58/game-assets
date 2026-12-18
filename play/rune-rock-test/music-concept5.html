@@ -1,0 +1,2313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rune Rock · The Resonant Engine V</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#070d16;
+  --panel:#0d1725;
+  --line:#24374a;
+  --ice:#a9eaff;
+  --gold:#ebc58a;
+  --text:#e0eaf4;
+  --muted:#8fa6bc
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:radial-gradient(ellipse at 50% 0%,#16283d,transparent 59%),var(--bg);
+  color:var(--text);
+  font:14px/1.5 system-ui,sans-serif;
+  min-height:100vh
+}
+main{width:min(1060px,100%);margin:auto;padding:28px 17px 48px}
+header{display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:clamp(27px,5vw,42px);font-weight:430;letter-spacing:-.045em;margin:4px 0}
+p{margin:4px 0;color:var(--muted)}
+.eyebrow,small,h2{font-size:10px;letter-spacing:.18em;font-weight:600;color:var(--gold)}
+.mono,#clock,#phase,#log,.time{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mono{font-size:11px;color:var(--muted)}
+.panel,.card{border:1px solid var(--line);border-radius:15px;background:#0d1725e8}
+.monitor{overflow:hidden}
+.toolbar,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;flex-wrap:wrap}
+.toolbar{border-bottom:1px solid var(--line)}
+#current{font-size:16px;color:var(--ice);font-weight:550}
+#phase{font-size:11px;color:var(--gold);min-height:17px;margin-top:3px}
+#clock{font-size:13px;color:var(--muted)}
+#progress{height:2px;background:#1a2c3e}
+#fill{height:100%;width:0;background:var(--ice);box-shadow:0 0 12px #68dfff}
+canvas{display:block;width:100%;height:340px;background:#08121e}
+.controls{border-top:1px solid var(--line)}
+button,select{
+  font:inherit;font-weight:550;color:var(--ice);
+  background:#13293b;border:1px solid #35566c;border-radius:22px;
+  padding:10px 17px;cursor:pointer;touch-action:manipulation
+}
+button:hover,select:hover{background:#1c394e}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+#stop{color:var(--gold);background:transparent;border-color:#715938}
+label{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}
+input{accent-color:var(--ice);max-width:120px}
+select{font-size:12px;padding:8px 12px}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.card{padding:15px;display:flex;flex-direction:column;gap:5px}
+.card strong{font-size:16px;font-weight:550;line-height:1.35}
+.card p{font-size:12px;flex:1;min-height:38px}
+.card button{margin-top:7px;width:100%}
+.card.active{border-color:#77bbd3;box-shadow:inset 0 0 30px #68cbff0a}
+.card.final{background:linear-gradient(145deg,#232633,#111c2b);border-color:#675537}
+.final button{background:#30291f;color:#ecc78d;border-color:#77613e}
+.final.active{border-color:var(--gold)}
+.card small{display:flex;justify-content:space-between;gap:5px;letter-spacing:.1em}
+.time{color:var(--muted);letter-spacing:0}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.details section{padding:15px 17px;min-width:0}
+h2{margin:0 0 12px;color:var(--muted)}
+.key{display:flex;align-items:center;gap:9px;margin:7px 0;font-size:12px}
+.key i{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.key b{min-width:70px;font-weight:550}
+.key span{color:var(--muted)}
+#log{font-size:11px;min-height:148px}
+.entry{display:grid;grid-template-columns:50px 50px 1fr;gap:5px;border-bottom:1px solid #1a2a3a;padding:4px 0}
+.entry span:first-child{color:var(--muted)}
+.note{font-size:12px;margin-top:14px}
+#tuningNote{font-size:11px;margin-top:11px;color:var(--muted)}
+.stringSwitch{color:#acdfee;border:1px solid #34596c;border-radius:20px;padding:7px 11px}
+.stringSwitch input{margin:0}
+.solo{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:18px;margin-top:12px;padding:17px 19px;
+  background:linear-gradient(110deg,#10283a,#0c1929);
+  border-color:#2f5669
+}
+.solo strong{display:block;font-size:16px;font-weight:550;color:var(--ice);margin:4px 0}
+.solo p{font-size:12px}
+.solo button{flex-shrink:0}
+.solo.active{border-color:var(--ice)}
+#stringsState{min-width:63px}
+@media(max-width:730px){
+ main{padding:18px 12px 35px}
+ header{margin-bottom:16px}
+ .choices{grid-template-columns:1fr 1fr}
+ .card{padding:12px}
+ .card strong{font-size:14px}
+ .card p{min-height:0}
+ .details{grid-template-columns:1fr}
+ canvas{height:300px}
+ .controls,.toolbar{padding:12px}
+ input{max-width:95px}
+ #current{font-size:14px}
+ .solo{padding:13px}
+}
+@media(max-width:440px){
+ .choices{grid-template-columns:1fr}
+ .card{display:grid;grid-template-columns:1fr 73px;gap:3px 9px}
+ .card small,.card strong,.card p{grid-column:1}
+ .card button{grid-column:2;grid-row:1/4;margin:auto;padding:10px 5px}
+ .card p{margin:0}
+ .card small{justify-content:start;gap:12px}
+ canvas{height:275px}
+ .controls{gap:14px}
+ #clock{font-size:11px}
+ .solo{align-items:stretch;flex-direction:column;gap:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div>
+  <div class="eyebrow">RUNE ROCK / SOUND STUDY 05</div>
+  <h1>The Resonant Engine</h1>
+  <p>The wire is the string. Light sets it vibrating.</p>
+ </div>
+ <div class="mono">120 BPM · 60 TICKS/S · 125 ms WIRE</div>
+</header>
+
+<section class="panel monitor">
+ <div class="toolbar">
+  <div>
+   <div id="current">Choose a listening run</div>
+   <div id="phase">Five sections waiting for power</div>
+  </div>
+  <div id="clock">0.00 s</div>
+ </div>
+ <div id="progress"><div id="fill"></div></div>
+ <canvas id="bench" aria-label="Synchronized orb schematic with moving lights, string nodes, seven rings, brush sweeps, spinner rates and drop flashes"></canvas>
+ <div class="controls">
+  <label>Tuning
+   <select id="tuning">
+    <option value="pentatonic">D minor pentatonic</option>
+    <option value="harmonic">D harmonic series</option>
+   </select>
+  </label>
+  <label>Volume <input type="range" id="volume" min="0" max="100" value="65"></label>
+  <label><input type="checkbox" id="dots" checked>Wire grains</label>
+  <label class="stringSwitch">
+   <input type="checkbox" id="strings" checked>
+   <span id="stringsState">Strings on</span>
+  </label>
+  <button id="stop" disabled>Stop</button>
+ </div>
+</section>
+
+<section class="panel solo" id="soloCard">
+ <div>
+  <small>07 / ISOLATED WIRE · 12 S</small>
+  <strong>Follow one light</strong>
+  <p>A long descent, two branches, a brush strike and a glowing join. No drums, bass or bell lead.</p>
+ </div>
+ <button data-run="6">Strings alone</button>
+</section>
+
+<section class="choices">
+ <article class="card">
+  <small>01 / ORIGINAL <span class="time">16.5 s</span></small>
+  <strong>By hand</strong>
+  <p>Loose strokes, small adjustments and the first illuminated rings.</p>
+  <button data-run="0">Play</button>
+ </article>
+ <article class="card">
+  <small>02 / ORIGINAL <span class="time">18 s</span></small>
+  <strong>One orb</strong>
+  <p>One complete tool cycle, including the flicker and loader.</p>
+  <button data-run="1">Play</button>
+ </article>
+ <article class="card">
+  <small>03 / THE SOLVE <span class="time">20 s</span></small>
+  <strong>One orb: build and drop</strong>
+  <p>The brush climbs. The bass slides. The orb lands at eight seconds.</p>
+  <button data-run="2">Play</button>
+ </article>
+ <article class="card">
+  <small>04 / PLAYER TIMING <span class="time">28 s</span></small>
+  <strong>Three orbs: staggered drops</strong>
+  <p>Stone, bass and lead arrive two bars apart and keep playing together.</p>
+  <button data-run="3">Play</button>
+ </article>
+ <article class="card">
+  <small>05 / THE LINE <span class="time">36 s</span></small>
+  <strong>Five orbs: sections</strong>
+  <p>Hear the arrangement assemble one part at a time, then wind down.</p>
+  <button data-run="4">Play</button>
+ </article>
+ <article class="card final">
+  <small>06 / ENDING <span class="time">60 s</span></small>
+  <strong>Final state: the track (60 s)</strong>
+  <p>A cold opening, a rising machine, two drops and a final unspooling.</p>
+  <button data-run="5">Play</button>
+ </article>
+</section>
+
+<div class="details">
+ <section class="panel">
+  <h2>THE FIVE SECTIONS + WIRE</h2>
+  <div id="key"></div>
+  <p id="tuningNote"></p>
+ </section>
+ <section class="panel">
+  <h2>LIVE MACHINE EVENTS</h2>
+  <div id="log" aria-live="off"></div>
+ </section>
+</div>
+<p class="note">Switch strings on and off during a run to compare the same arrangement. The split opens into stereo, the join rings like a harmonic, and the spool bows the wire. Change tuning to hear the next notes respond.</p>
+</main>
+
+<script>
+(function(){
+"use strict";
+
+const PENTA=[0,3,5,7,10].map(n=>2**(n/12));
+const HARM=[1,9/8,5/4,3/2,7/4];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const num=(x,d)=>Number.isFinite(x)?x:d;
+let ac,noise,session,wave;
+let enabled=true,volume=.65,count=1,tuning=PENTA,strings=true;
+
+function pitch(n){
+  n=Math.round(n);
+  return 73.41619*2**Math.floor(n/5)*tuning[((n%5)+5)%5];
+}
+
+function gain(v){
+  const g=ac.createGain();
+  g.gain.value=v;
+  return g;
+}
+
+function init(){
+  if(ac)return;
+  ac=new (window.AudioContext||window.webkitAudioContext)();
+  noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
+  const a=noise.getChannelData(0);
+  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+  wave=ac.createPeriodicWave(new Float32Array(9),
+    new Float32Array([0,1,.24,.18,.18,.16,.115,.055,.025]));
+}
+
+function makeSession(solo=false){
+  const out=gain(enabled?volume*.84:0);
+  const bed=gain(1),impact=gain(1);
+  const comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-13;
+  comp.knee.value=7;
+  comp.ratio.value=5;
+  comp.attack.value=.003;
+  comp.release.value=.105;
+  bed.connect(comp);
+  impact.connect(comp);
+  comp.connect(out);
+  out.connect(ac.destination);
+
+  const wire=gain(solo?1.65:1);
+  const gate=gain(strings?1:0);
+  const duck=gain(1);
+  const hp=ac.createBiquadFilter();
+  const lp=ac.createBiquadFilter();
+  hp.type="highpass";
+  hp.frequency.value=175;
+  hp.Q.value=.62;
+  lp.type="lowpass";
+  lp.frequency.value=3050;
+  lp.Q.value=.62;
+  wire.connect(hp);
+  hp.connect(lp);
+  lp.connect(duck);
+  duck.connect(gate);
+  gate.connect(out);
+
+  return {
+    zero:ac.currentTime,out,bed,impact,comp,solo,
+    wire,gate,duck,stringsources:new Set(),plucks:new Set(),
+    lit:new Set(),spooling:new Set(),bow:null,
+    lastPluck:-Infinity,lastNode:-Infinity,
+    voices:new Set(),spins:new Map(),brushes:new Map(),
+    sub:null,cloud:null,lastDot:-Infinity,lastDrop:-Infinity,
+    lastKick:-Infinity,lastSnare:-Infinity,lastLead:-Infinity,
+    lastSwap:-Infinity,lastTexture:-Infinity,lastBass:-Infinity,
+    lastRipple:-Infinity,hatCount:0,leadCount:0
+  };
+}
+
+function stop(){
+  const s=session;
+  session=null;
+  if(!s)return;
+  const t=ac.currentTime;
+  s.out.gain.cancelScheduledValues(t);
+  s.out.gain.setTargetAtTime(0,t,.008);
+  for(const v of s.voices){
+    try{v.src.stop(t+.045);}catch{}
+  }
+  for(const src of s.stringsources){
+    try{src.stop(t+.045);}catch{}
+  }
+  s.spins.clear();
+  s.brushes.clear();
+  setTimeout(()=>{
+    s.out.disconnect();
+    s.comp.disconnect();
+    s.gate.disconnect();
+  },90);
+}
+
+async function start(options={}){
+  init();
+  stop();
+  const s=session=makeSession(options?.stringsOnly===true);
+  await ac.resume();
+  if(session===s)s.zero=ac.currentTime;
+  return ()=>ac.currentTime-s.zero-.10;
+}
+
+function reserve(s,t,end,priority,src){
+  for(const v of s.voices)
+    if(v.end<=ac.currentTime)s.voices.delete(v);
+  if(s.voices.size>=48){
+    let victim=null;
+    for(const v of s.voices){
+      if(v.priority>=priority)continue;
+      if(!victim||v.priority<victim.priority||
+        (v.priority===victim.priority&&v.end<victim.end))victim=v;
+    }
+    if(!victim)return null;
+    try{victim.src.stop(t);}catch{}
+    s.voices.delete(victim);
+  }
+  const v={src,end,priority};
+  s.voices.add(v);
+  src.onended=()=>s.voices.delete(v);
+  return v;
+}
+
+function route(s,node,x,front=false){
+  const p=ac.createStereoPanner();
+  p.pan.value=clamp(x,-.8,.8);
+  node.connect(p);
+  p.connect(front?s.impact:s.bed);
+  return p;
+}
+
+function tone(s,t,f,a,d,x=0,type="sine",bend=1,priority=2,
+              attack=.003,front=false){
+  if(a<=0)return;
+  const o=ac.createOscillator();
+  if(!reserve(s,t,t+d,priority,o))return;
+  const g=gain(.00001);
+  o.type=type;
+  o.frequency.setValueAtTime(f*bend,t);
+  if(bend!==1)
+    o.frequency.exponentialRampToValueAtTime(f,t+Math.min(.048,d*.32));
+  const peak=t+Math.min(attack,d*.35);
+  g.gain.setValueAtTime(.00001,t);
+  g.gain.linearRampToValueAtTime(a,peak);
+  g.gain.exponentialRampToValueAtTime(Math.max(.00002,a*.28),
+    peak+(t+d-peak)*.42);
+  g.gain.exponentialRampToValueAtTime(.00001,t+d);
+  o.connect(g);
+  route(s,g,x,front);
+  o.start(t);
+  o.stop(t+d);
+  return o;
+}
+
+function hiss(s,t,f,a,d,x=0,q=1.5,priority=1,front=false){
+  if(a<=0)return;
+  const src=ac.createBufferSource();
+  if(!reserve(s,t,t+d,priority,src))return;
+  src.buffer=noise;
+  src.loop=true;
+  const b=ac.createBiquadFilter();
+  b.type="bandpass";
+  b.frequency.value=Math.min(f,ac.sampleRate*.44);
+  b.Q.value=q;
+  const g=gain(.00001);
+  g.gain.setValueAtTime(.00001,t);
+  g.gain.linearRampToValueAtTime(a,t+Math.min(.002,d*.16));
+  g.gain.exponentialRampToValueAtTime(.00001,t+d);
+  src.connect(b);
+  b.connect(g);
+  route(s,g,x,front);
+  src.start(t,(t*.731)%1.9);
+  src.stop(t+d);
+}
+
+function stone(s,t,f,a,x,d=.29){
+  tone(s,t,f,a,d,x,"triangle",1.045,3);
+  tone(s,t,f*1.99,a*.37,d*.56,x,"sine",1.025);
+  tone(s,t,f*3.71,a*.13,.068,x);
+  hiss(s,t,1150,a*.49,.055,x,2);
+}
+
+function metal(s,t,f,a,x,d=.34){
+  tone(s,t,f,a,d,x,"sine",1.015,3);
+  tone(s,t,f*2.013,a*.26,d*.57,x);
+  tone(s,t,f*3.64,a*.12,d*.27,x);
+}
+
+function kick(s,t,a){
+  if(t-s.lastKick<.064||a<=0)return;
+  s.lastKick=t;
+  tone(s,t,48,.47*a,.31,0,"sine",4.4,7,.0015,true);
+  tone(s,t,96,.12*a,.125,0,"triangle",2.1,6,.001,true);
+  hiss(s,t,2200,.16*a,.039,0,1,5,true);
+}
+
+function snare(s,t,a,x,ghost=false){
+  if(t-s.lastSnare<.05||a<=0)return;
+  s.lastSnare=t;
+  const m=ghost?.52:1;
+  tone(s,t,192,.195*a*m,.17,x*.35,"triangle",1.32,6,.001,true);
+  tone(s,t,407,.081*a*m,.086,x,"sine",1.08,5,.001,true);
+  hiss(s,t,2350,.52*a*m,.19,x*.4,.86,6,true);
+  hiss(s,t+.009,5100,.21*a*m,.097,x,1.4,4,true);
+}
+
+function hat(s,t,a,x,d=.058){
+  hiss(s,t,8350,.235*a,d,x*.49,1.15,3,true);
+  hiss(s,t,5800,.088*a,d*.62,x*.32,2.1,2,true);
+  tone(s,t,6930,.012*a,.026,x,"sine",1,1,.001,true);
+}
+
+function wireHats(s,t,a,x){
+  if(a<=0||t-s.lastDot<.119)return;
+  s.lastDot=t;
+  const i=s.hatCount++;
+  if(t-s.lastDrop<.49)return;
+  hat(s,t,a*.95,x);
+  hat(s,t+1/6,a*.53,-x);
+  if(i%4!==2)hat(s,t+1/3,a*.69,x,.072);
+  if(i%4===3){
+    hat(s,t+1/4,a*.43,-x,.035);
+    hat(s,t+5/12,a*.49,x,.038);
+  }
+}
+
+function fade(v,t,d=.035){
+  if(!v||v.end<=t)return;
+  const p=v.env.gain;
+  if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);
+  else{
+    p.cancelScheduledValues(t);
+    p.setTargetAtTime(.00001,t,d/5);
+  }
+  p.linearRampToValueAtTime(.00001,t+d);
+  v.end=t+d;
+  v.q.end=v.end;
+  try{v.src.stop(v.end);}catch{}
+}
+
+function bass(s,t,n,a,d=.55,slide=.09,force=false){
+  if(a<=0||(!force&&t-s.lastBass<.055))return;
+  const f=pitch(n)*.5;
+  const old=s.sub;
+  const from=old&&old.end>t&&!force?old.f:f*1.16;
+  fade(old,t,.024);
+  const src=ac.createOscillator();
+  const q=reserve(s,t,t+d,7,src);
+  if(!q)return;
+  src.setPeriodicWave(wave);
+  const env=gain(.00001);
+  src.frequency.setValueAtTime(from,t);
+  src.frequency.exponentialRampToValueAtTime(f,t+Math.min(slide,d*.38));
+  env.gain.setValueAtTime(.00001,t);
+  env.gain.linearRampToValueAtTime(.43*a,t+.018);
+  env.gain.exponentialRampToValueAtTime(.31*a,t+d*.49);
+  env.gain.exponentialRampToValueAtTime(.00001,t+d);
+  src.connect(env);
+  env.connect(s.impact);
+  src.start(t);
+  src.stop(t+d);
+  s.sub={src,q,env,f,end:t+d};
+  s.lastBass=t;
+}
+
+function lead(s,t,n,a,x){
+  const f=pitch(n);
+  tone(s,t,f,.119*a,.315,x,"sine",1.049,5,.002);
+  tone(s,t,f*1.987,.041*a,.18,x+.045,"sine",1.026,4,.001);
+  tone(s,t,f*2.719,.025*a,.104,x-.05,"sine",1.018,3,.001);
+  tone(s,t,f*4.165,.009*a,.045,x,"sine",1,2,.001);
+  hiss(s,t,2750,.041*a,.032,x,3.5);
+  if(a>0){
+    const g=s.duck.gain;
+    g.setTargetAtTime(.39,t,.005);
+    g.setTargetAtTime(1,t+.135,.055);
+  }
+}
+
+function glass(s,t,n,a,x){
+  const f=pitch(n);
+  tone(s,t,f,.055*a,1.12,x,"sine",1.002,2,.095);
+  tone(s,t,f*1.501,.026*a,.79,x+.14,"sine",1,2,.071);
+  tone(s,t,f*2.007,.013*a,.56,x-.13,"sine",1,2,.045);
+}
+
+function texture(s,t,n,a,x){
+  if(t-s.lastTexture<.075)return;
+  s.lastTexture=t;
+  hiss(s,t,6150,.119*a,.074,x,2.6);
+  tone(s,t,pitch(n),.023*a,.118,x,"sine",1.038,1);
+}
+
+function spin(s,t,id,level){
+  s.spins.set(id,{level});
+  if(t-s.lastBass>.21)bass(s,t,0,.58,.64,.055);
+}
+
+function setSpin(s,t,id,level){
+  const v=s.spins.get(id);
+  if(!v)return;
+  v.level=level;
+  if(t-s.lastBass<.22)return;
+  const n=[0,0,3,4,0][level];
+  bass(s,t,n,.49+.055*level,.67,.038+level*.028);
+}
+
+function release(map,id,t,d=.08){
+  const v=map.get(id);
+  if(!v)return;
+  map.delete(id);
+  if(v.env)fade(v,t,d);
+}
+
+function brush(s,t,id,x){
+  release(s.brushes,id,t);
+  const src=ac.createBufferSource();
+  const end=t+20;
+  const q=reserve(s,t,end,4,src);
+  if(!q)return;
+  src.buffer=noise;
+  src.loop=true;
+  const env=gain(.00001);
+  const b=ac.createBiquadFilter();
+  b.type="bandpass";
+  b.frequency.value=310;
+  b.Q.value=3.4;
+  src.connect(b);
+  b.connect(env);
+  route(s,env,x);
+  env.gain.setValueAtTime(.00001,t);
+  env.gain.linearRampToValueAtTime(.065,t+.1);
+  src.start(t);
+  src.stop(end);
+  s.brushes.set(id,{src,q,env,b,end,progress:0});
+}
+
+function section(s,t,id,k,a,x){
+  const h=tuning===HARM;
+  switch(id){
+    case 0:
+      stone(s,t,pitch([0,3,5,0,3,3,0][k]),.145*a,x,.25);
+      break;
+    case 1:{
+      const n=(h?[0,4,3,0,1,4,0]:[0,1,3,0,4,3,0])[k];
+      const level=s.spins.get(1)?.level||2;
+      bass(s,t,n,a,.63,.042+level*.029);
+      break;
+    }
+    case 2:{
+      const i=s.leadCount++;
+      if(t-s.lastDrop<.72||t-s.lastLead<.48||i%4===1)return;
+      s.lastLead=t;
+      lead(s,t,[10,9,13,11,9,8,10][k],a,x);
+      break;
+    }
+    case 3:
+      glass(s,t,[5,8,9,8,5,9,5][k],a,x);
+      break;
+    case 4:
+      texture(s,t,[15,18,19,16,18,19,15][k],a,x);
+      break;
+  }
+}
+
+function drop(s,t,id,x,a){
+  release(s.brushes,id,t,.04);
+  if(t-s.lastDrop>=.34){
+    s.lastDrop=t;
+    const g=s.bed.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(.17,t);
+    g.linearRampToValueAtTime(.58,t+.075);
+    g.linearRampToValueAtTime(1,t+.21);
+    kick(s,t,1.12*a);
+    bass(s,t,0,1.16*a,1.02,.045,true);
+    for(let i=0;i<6;i++)
+      hat(s,t+i/12,a*[1,.41,.71,.48,.86,.52][i],
+        i%2?.19:-.19,i===4?.083:.046);
+    lead(s,t+.25,13,.91*a,.11);
+    lead(s,t+.5,9,.74*a,-.11);
+    s.lastLead=t+.5;
+  }
+  if(id!==1&&id!==2)section(s,t,id,0,a,x);
+}
+
+const tools=[
+  [9,.48,.22,.73],
+  [12,.66,.39,.48],
+  [11,.27,.11,.87],
+  [13,.53,.29,.64],
+  [8,.32,.18,.95],
+  [15,.39,.43,.72],
+  [10,.83,.31,.39],
+  [7,.46,.14,.81]
+];
+
+function stringRoute(s,node,x){
+  const p=ac.createStereoPanner();
+  p.pan.value=clamp(x,-.85,.85);
+  node.connect(p);
+  p.connect(s.wire);
+}
+
+function trackString(s,src,v){
+  s.stringsources.add(src);
+  src.onended=()=>{
+    s.stringsources.delete(src);
+    if(v)s.plucks.delete(v);
+  };
+}
+
+function damp(s,t,id){
+  for(const v of s.plucks){
+    if(v.id!==id||v.start>t||v.end<=t)continue;
+    const g=v.env.gain;
+    if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(t);
+    else g.cancelScheduledValues(t);
+    g.setTargetAtTime(.00001,t,.009);
+    v.end=t+.055;
+    try{v.src.stop(v.end);}catch{}
+  }
+}
+
+function pluck(s,t,id,f,a,d,x,point=.23,bright=.65){
+  if(a<=0||s.plucks.size>=32)return;
+  const rate=ac.sampleRate;
+  const size=Math.ceil(rate*d);
+  const buffer=ac.createBuffer(1,size,rate);
+  const data=buffer.getChannelData(0);
+  const period=rate/f-.5;
+  const length=Math.floor(period);
+  const frac=period-length;
+  const seed=new Float32Array(length+3);
+  let random=(Math.round(f*131)+Math.round(point*1000)+17)>>>0;
+  let mean=0;
+  for(let i=0;i<seed.length;i++){
+    random=(Math.imul(random,1664525)+1013904223)>>>0;
+    seed[i]=random/2147483648-1;
+    mean+=seed[i];
+  }
+  mean/=seed.length;
+  const offset=Math.max(1,Math.round(length*point));
+  let previous=0;
+  let peak=.0001;
+  const loss=Math.exp(-5.4/(f*d));
+  for(let i=0;i<size;i++){
+    let v;
+    if(i<length+2){
+      const j=i%length;
+      const z=seed[j]-mean;
+      const p=seed[(j+offset)%length]-mean;
+      v=.54*(z-p)+.46*Math.sin(2*Math.PI*j/length);
+    }else{
+      const j=i-length;
+      const z=data[j]*(1-frac)+data[j-1]*frac;
+      const p=data[j-1]*(1-frac)+data[j-2]*frac;
+      v=(z+p)*.5*loss;
+    }
+    const smooth=i<length+2?.32+.5*bright:1;
+    previous+=smooth*(v-previous);
+    data[i]=previous;
+    peak=Math.max(peak,Math.abs(previous));
+  }
+  for(let i=0;i<size;i++){
+    const age=i/rate;
+    const edge=Math.min(1,age/.0018,(size-i)/(rate*.018));
+    data[i]=edge*(data[i]/peak+
+      .18*Math.sin(2*Math.PI*f*1.004*age)*Math.exp(-5.8*age/d)+
+      .11*bright*Math.sin(2*Math.PI*f*2.026*age)*Math.exp(-12*age/d));
+  }
+  const src=ac.createBufferSource();
+  src.buffer=buffer;
+  const env=gain(a);
+  src.connect(env);
+  stringRoute(s,env,x);
+  const v={src,env,id,start:t,end:t+d};
+  s.plucks.add(v);
+  trackString(s,src,v);
+  src.start(t);
+  src.stop(t+d);
+}
+
+function harmonic(s,t,id,x){
+  const root=pitch(6);
+  for(const [ratio,a,d,pan] of [
+    [3,.026,1.32,-.09],[4,.014,.96,.09],
+    [6,.008,.74,0],[3.006,.009,1.18,.16]
+  ]){
+    if(s.plucks.size>=32)return;
+    const src=ac.createOscillator();
+    src.frequency.value=root*ratio;
+    const env=gain(.00001);
+    env.gain.setValueAtTime(.00001,t);
+    env.gain.linearRampToValueAtTime(a,t+.012);
+    env.gain.exponentialRampToValueAtTime(.00001,t+d);
+    src.connect(env);
+    stringRoute(s,env,x+pan);
+    const v={src,env,id,start:t,end:t+d};
+    s.plucks.add(v);
+    trackString(s,src,v);
+    src.start(t);
+    src.stop(t+d);
+  }
+}
+
+function bowState(s,t){
+  const spool=s.spooling.size>0;
+  const full=s.lit.size===count;
+  const target=spool?.039:full?.014:0;
+  if(!target){
+    if(s.bow){
+      const b=s.bow;
+      b.env.gain.setTargetAtTime(.00001,t,.055);
+      for(const src of b.sources)src.stop(t+.32);
+      s.bow=null;
+    }
+    return;
+  }
+  if(!s.bow){
+    const env=gain(.00001);
+    const filter=ac.createBiquadFilter();
+    filter.type="bandpass";
+    filter.frequency.value=695;
+    filter.Q.value=.85;
+    filter.connect(env);
+    stringRoute(s,env,0);
+    const sources=[];
+    for(const cents of [-3.8,3.8]){
+      const o=ac.createOscillator();
+      o.type="sawtooth";
+      o.frequency.value=pitch(5);
+      o.detune.value=cents;
+      const g=gain(.53);
+      o.connect(g);
+      g.connect(filter);
+      trackString(s,o);
+      o.start(t);
+      sources.push(o);
+    }
+    s.bow={env,filter,sources,target:0};
+  }
+  const b=s.bow;
+  b.target=target;
+  b.env.gain.setTargetAtTime(target,t,spool?.075:.26);
+  b.filter.frequency.setTargetAtTime(spool?820:570,t,.16);
+}
+
+function stringEvent(s,name,d,t,id,x,a){
+  const index=Math.max(0,Math.floor(num(d.index,0)));
+  switch(name){
+    case "pulseDot":{
+      if(index%4!==0&&index!==1)return;
+      if(t-s.lastPluck<.235||t-s.lastNode<.085)return;
+      if(!s.solo&&t-s.lastDrop<.49)return;
+      s.lastPluck=t;
+      let degree=17-Math.floor(index/3);
+      if(degree<8)degree=8+((degree-8)%10+10)%10;
+      pluck(s,t,id,pitch(degree),.064*(.76+.24*a),
+        .49+.025*(index%5),x,.21,.62);
+      break;
+    }
+    case "pulseNode":{
+      s.lastNode=t;
+      if(d.value==="split"){
+        pluck(s,t,id,pitch(10),.078,.69,-.62,.19,.81);
+        pluck(s,t,id,pitch(13),.069,.61,.62,.31,.72);
+      }else if(d.value==="join"){
+        harmonic(s,t,id,x*.45);
+      }else if(d.value==="tool"){
+        const i=clamp(Math.round(num(d.level,0)),0,7);
+        const [n,duration,point,bright]=tools[i];
+        pluck(s,t,id,pitch(n),.109,duration,x,point,bright);
+        pluck(s,t+.006,id,pitch(n)*2.008,.028,
+          duration*.43,x*.7,point*.73,bright);
+      }
+      break;
+    }
+    case "pulseEnd":
+      damp(s,t,id);
+      pluck(s,t,id,pitch(8),.051,.082,x,.12,.31);
+      break;
+    case "orbLit":
+      s.lit.add(id);
+      bowState(s,t);
+      break;
+    case "spoolStart":
+      s.lit.delete(id);
+      s.spooling.add(id);
+      bowState(s,t);
+      break;
+    case "ringOff":{
+      s.lit.delete(id);
+      if(!s.spooling.size){
+        bowState(s,t);
+        break;
+      }
+      const b=s.bow;
+      if(!b)return;
+      b.env.gain.setTargetAtTime(b.target*.32,t,.012);
+      b.env.gain.setTargetAtTime(b.target,t+.04,.044);
+      b.filter.frequency.setTargetAtTime(index%2?670:990,t,.064);
+      break;
+    }
+    case "spoolEnd":
+    case "loadOut":
+    case "loadIn":
+      s.lit.delete(id);
+      s.spooling.delete(id);
+      bowState(s,t);
+      break;
+  }
+}
+
+function event(name,data={}){
+  const s=session;
+  if(!s||!enabled)return;
+  const d=data||{};
+  const tick=Math.max(0,Math.round(num(d.tick,0)));
+  const t=s.zero+tick/60+.10;
+  const id=Math.round(num(d.orb,0));
+  if(id<0||id>=count)return;
+  const x=clamp(num(d.x,0),-1,1)*.65;
+  const y=clamp(num(d.y,.5),0,1);
+  const a=clamp(num(d.value,1),0,1);
+  const level=clamp(Math.round(num(d.level,1)),1,4);
+  const k=clamp(Math.round(num(d.index,(1-y)*6)),0,6);
+  const n=(lo,hi)=>pitch(Math.round(lo+y*(hi-lo)));
+
+  stringEvent(s,name,d,t,id,x,a);
+  if(s.solo)return;
+
+  switch(name){
+    case "padTap":stone(s,t,n(5,8),.145*a,x);break;
+    case "pulseDot":wireHats(s,t,a,x);break;
+    case "pulseSplit":
+      metal(s,t,n(10,14),.045*a,x-.12,.22);
+      metal(s,t+1/12,n(13,17),.032*a,x+.12,.15);
+      if(level>=3)texture(s,t+1/6,15,.52*a,x);
+      break;
+    case "pulseEnd":metal(s,t,n(8,12),.034*a,x,.23);break;
+    case "spinStart":
+      spin(s,t,id,level);
+      stone(s,t,pitch(5),.053,x,.17);
+      break;
+    case "spinLevel":setSpin(s,t,id,level);break;
+    case "spinStop":
+      s.spins.delete(id);
+      if(!s.spins.size&&s.sub&&t-s.lastBass>.12)fade(s.sub,t,.115);
+      break;
+    case "brushStart":
+      brush(s,t,id,x);
+      stone(s,t,n(6,9),.035,x,.13);
+      break;
+    case "brushDust":{
+      const v=s.brushes.get(id);
+      if(!v||t>=v.end)break;
+      v.progress=Math.max(v.progress,1-a);
+      v.b.frequency.setTargetAtTime(310*2**(4*v.progress),t,.065);
+      v.env.gain.setTargetAtTime(.055+.095*v.progress,t,.04);
+      hiss(s,t,3400+2800*v.progress,.045,.065,x,2.3);
+      break;
+    }
+    case "brushEnd":
+      release(s.brushes,id,t,.08);
+      metal(s,t,n(10,13),.032,x,.21);
+      break;
+    case "pressTop":snare(s,t,a,x);break;
+    case "pressBase":
+      kick(s,t,a);
+      if(s.spins.size&&count===1&&t-s.lastBass>.26){
+        const l=s.spins.get(id)?.level||1;
+        bass(s,t,[0,0,3,4,0][l],.74*a,.56,.04+l*.026);
+      }
+      break;
+    case "ringLit":
+      if(count===1&&d.index==null)metal(s,t,n(10,15),.073*a,x,.28);
+      else section(s,t,id,k,a,x);
+      break;
+    case "ringTurnStart":
+      stone(s,t,n(6,9),.052*a,x,.23);
+      hiss(s,t,n(5,8)*2,.061*a,.18,x,2);
+      break;
+    case "ringHome":
+      stone(s,t,n(7,11),.074*a,x,.19);
+      snare(s,t,a,x,true);
+      break;
+    case "iconRipple":
+      if(t-s.lastRipple>=.054){
+        s.lastRipple=t;
+        hiss(s,t,pitch(12+Math.round(y*7)),.16,.15,x,12);
+        tone(s,t,n(9,14),.021,.14,x,"sine",1.04);
+      }
+      break;
+    case "flickStart":
+      metal(s,t,n(10,13),.044*a,x,.21);
+      metal(s,t+1/12,n(14,17),.024*a,x,.12);
+      break;
+    case "swapKept":metal(s,t,n(10,15),.052*a,x,.21);break;
+    case "swapBack":stone(s,t,n(8,10),.034*a,x,.105);break;
+    case "flickEnd":metal(s,t,n(8,11),.041*a,x,.24);break;
+    case "orbLit":drop(s,t,id,x,a);break;
+    case "spoolStart":
+      s.spins.delete(id);
+      tone(s,t,n(8,10),.054*a,.32,x,"triangle",1.04);
+      metal(s,t,n(12,14),.025*a,x,.19);
+      break;
+    case "ringOff":metal(s,t,pitch(16-k),.066*a,x,.43);break;
+    case "spoolEnd":
+      stone(s,t,pitch(5),.099*a,x,.24);
+      metal(s,t,pitch(10),.041*a,x,.31);
+      break;
+    case "loadOut":
+      s.spins.delete(id);
+      release(s.brushes,id,t,.09);
+      for(let i=0;i<4;i++)
+        stone(s,t+i*.125,pitch([5,3,1,0][i]),(.041+i*.014)*a,x,.17);
+      break;
+    case "loadIn":
+      stone(s,t,pitch(0),.16*a,x,.39);
+      metal(s,t+.125,pitch(10),.039*a,x,.29);
+      break;
+    case "handClean":
+      hiss(s,t,n(6,12)*2,.17*a,.43,x,2.1);
+      tone(s,t,n(6,12),.018*a,.31,x);
+      break;
+    case "handRing":stone(s,t,n(5,11),.086*a,x,.21);break;
+    case "handSwap":
+      if(t-s.lastSwap<.075)break;
+      s.lastSwap=t;
+      metal(s,t,n(9,14),.054*a,x,.17);
+      break;
+    default:return;
+  }
+}
+
+function setEnabled(v){
+  enabled=!!v;
+  const s=session;
+  if(!s)return;
+  const t=ac.currentTime;
+  s.out.gain.setTargetAtTime(enabled?volume*.84:0,t,.012);
+  if(!enabled){
+    s.spins.clear();
+    fade(s.sub,t,.045);
+    for(const id of [...s.brushes.keys()])release(s.brushes,id,t,.045);
+    s.lit.clear();
+    s.spooling.clear();
+    bowState(s,t);
+    for(let id=0;id<count;id++)damp(s,t,id);
+  }
+}
+
+function setVolume(v){
+  volume=clamp(num(v,.65),0,1);
+  if(session)
+    session.out.gain.setTargetAtTime(enabled?volume*.84:0,ac.currentTime,.02);
+}
+
+function setTuning(v){
+  if(v==="pentatonic")tuning=PENTA;
+  if(v==="harmonic")tuning=HARM;
+}
+
+function setStrings(v){
+  strings=!!v;
+  if(session){
+    const g=session.gate.gain;
+    const t=ac.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(strings?1:0,t,.009);
+    g.setValueAtTime(strings?1:0,t+.07);
+  }
+}
+
+function setOrbCount(n){
+  count=clamp(Math.round(num(n,1)),1,5);
+  if(!session)return;
+  for(const map of [session.spins,session.brushes])
+    for(const id of [...map.keys()])
+      if(id>=count)release(map,id,ac.currentTime,.08);
+  for(const set of [session.lit,session.spooling])
+    for(const id of [...set])if(id>=count)set.delete(id);
+  bowState(session,ac.currentTime);
+}
+
+window.RRMusic=Object.freeze({
+  start,stop,setEnabled,setTuning,setVolume,setOrbCount,setStrings,event
+});
+})();
+</script>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+const canvas=$("bench");
+const c=canvas.getContext("2d");
+const M=window.RRMusic;
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const colors=["#bbc7d9","#9e9bff","#edbc76","#8de5ff","#78d7ba","#99edff"];
+const labels=["STONE","BASS","LEAD","GLASS","DUST","WIRE"];
+const descriptions=[
+  "Heavy kick, hard rim and struck stone",
+  "Sliding 808 and low harmonics",
+  "Cold, detuned metal strikes",
+  "Short, suspended glass harmonics",
+  "Triplet wire hats and dust percussion",
+  "Plucked metal, natural harmonics and bowed tension"
+];
+const pans=[-.27,-.08,.16,.43,-.49];
+const toolNames=["Spinner","Brush","Top presser","Turner",
+  "Base presser","Flicker","Spool","Loader"];
+
+for(let i=0;i<6;i++){
+  const row=document.createElement("div");
+  row.className="key";
+  const dot=document.createElement("i");
+  dot.style.background=colors[i];
+  const title=document.createElement("b");
+  title.textContent=labels[i];
+  title.style.color=colors[i];
+  const desc=document.createElement("span");
+  desc.textContent=descriptions[i];
+  row.append(dot,title,desc);
+  $("key").append(row);
+}
+
+function add(list,seconds,name,orb=0,data={}){
+  list.push([name,{
+    tick:Math.round(seconds*60),orb,
+    x:pans[orb],y:.5,...data
+  }]);
+}
+
+function step(list,q,name,id=0,data={}){
+  add(list,q/8,name,id,data);
+}
+
+function sort(list){
+  return list.sort((a,b)=>a[1].tick-b[1].tick);
+}
+
+function node(out,q,id,value,level=0,x=pans[id],y=.5){
+  step(out,q,"pulseNode",id,{value,level,x,y});
+}
+
+const HAND=[
+  [.35,"handClean",.32,.31,.95],
+  [1.04,"handClean",.58,.46,.78],
+  [1.89,"handClean",.41,.68,.52],
+  [2.82,"handClean",.55,.24,.25],
+  [3.95,"handRing",.38,.65],
+  [4.28,"handRing",.38,.65],
+  [4.73,"ringHome",.38,.65],
+  [5.94,"handRing",.61,.27],
+  [6.38,"ringHome",.61,.27],
+  [7.62,"handSwap",.34,.54],
+  [8.19,"handSwap",.69,.39],
+  [8.68,"swapKept",.69,.39],
+  [10,"pressTop",.50,.10],
+  [12.30,"pressBase",.50,.96],
+  [12.50,"iconRipple",.46,.85],
+  [12.625,"iconRipple",.55,.65],
+  [12.75,"iconRipple",.35,.45],
+  [12.875,"iconRipple",.62,.25],
+  [13,"orbLit",.50,.50]
+];
+
+const ONE=[
+  [0,"padTap",.08,.92],
+  [.50,"pulseSplit",.08,.60,2],
+  [1,"spinStart",.20,.26,1],
+  [1.50,"spinLevel",.20,.26,2],
+  [2,"spinLevel",.20,.26,3],
+  [2,"brushStart",.80,.35],
+  [2,"brushDust",.80,.35,.90],
+  [2.50,"spinLevel",.20,.26,4],
+  [2.50,"brushDust",.80,.40,.98],
+  [3,"brushDust",.80,.48,.68],
+  [3.50,"brushDust",.80,.55,.43],
+  [4,"brushDust",.80,.62,.22],
+  [4.50,"brushDust",.80,.70,.07],
+  [5,"brushEnd",.80,.70],
+  [5,"spinStop",.20,.26],
+  [5,"ringTurnStart",.82,.68],
+  [5.50,"ringHome",.82,.68],
+  [5.50,"ringTurnStart",.82,.35],
+  [6,"ringHome",.82,.35],
+  [6,"pressTop",.50,.05],
+  [7,"pulseSplit",.87,.54,3],
+  [7.50,"flickStart",.82,.42],
+  [7.625,"handSwap",.52,.55,.3],
+  [7.750,"swapBack",.52,.55],
+  [7.875,"handSwap",.40,.31,.3],
+  [8,"swapKept",.40,.31],
+  [8.125,"handSwap",.63,.62,.3],
+  [8.25,"swapKept",.63,.62],
+  [8.50,"handSwap",.59,.22,.3],
+  [8.625,"swapBack",.59,.22],
+  [8.75,"handSwap",.31,.47,.3],
+  [8.875,"swapKept",.31,.47],
+  [9,"flickEnd",.82,.42],
+  [9,"pressBase",.50,.95],
+  [9.50,"pulseEnd",.95,.81],
+  [10.50,"orbLit",.50,.50],
+  [11.50,"spoolStart",.12,.78],
+  [13.50,"spoolEnd",.12,.78],
+  [14,"loadOut",.50,.85],
+  [15,"loadIn",.50,.85],
+  [15.50,"handRing",.50,.85,.58]
+];
+
+const ROUTES=[
+  [0,8,.08,.92,.20,.26],
+  [.50,12,.08,.60,.80,.35],
+  [2,24,.80,.35,.82,.68],
+  [5,8,.82,.68,.50,.05],
+  [6,8,.50,.05,.87,.54],
+  [7,4,.87,.54,.82,.42],
+  [7,16,.87,.54,.50,.95],
+  [7,20,.87,.54,.95,.81],
+  [10.50,8,.50,.50,.12,.78],
+  [13.50,4,.12,.78,.50,.85]
+];
+
+function original(rows,automated){
+  const out=[];
+  for(const [t,name,x,y,v] of rows){
+    const data={x:x*2-1,y:1-y};
+    if(v!=null){
+      if(["spinStart","spinLevel","pulseSplit"].includes(name))
+        data.level=v;
+      else data.value=v;
+    }
+    add(out,t,name,0,data);
+    if(automated&&name==="pulseSplit")
+      add(out,t,"pulseNode",0,{...data,value:"split"});
+  }
+  for(let i=0;i<7;i++){
+    add(out,(automated?6.125:10.125)+i/8,"ringLit",0,{
+      x:0,y:1-(.08+i*.14)
+    });
+    if(automated)
+      add(out,11.75+i/4,"ringOff",0,{
+        x:-.76,y:1-(.08+i*.14),index:i
+      });
+  }
+  if(automated){
+    const offsets=[0,4,16,40,48,56,56,56,0,8];
+    ROUTES.forEach(([t,n,x1,y1,x2,y2],r)=>{
+      for(let i=1;i<n;i++){
+        const f=i/n;
+        add(out,t+i/8,"pulseDot",0,{
+          x:2*(x1+(x2-x1)*f)-1,
+          y:1-(y1+(y2-y1)*f),
+          index:offsets[r]+i,
+          value:i===1||i%4===0?1:0
+        });
+      }
+    });
+    for(const [t,level,x,y] of [
+      [1,0,.20,.26],[2,1,.80,.35],
+      [5,3,.82,.68],[6,2,.50,.05],
+      [7.5,5,.82,.42],[9,4,.50,.95],
+      [11.5,6,.12,.78],[14,7,.50,.85]
+    ])node(out,t*8,0,"tool",level,x*2-1,1-y);
+    for(let i=0;i<84;i++){
+      const row=Math.floor(i/7);
+      add(out,9.125+row/8,"iconRipple",0,{
+        x:2*(.25+(i%7)/12)-1,
+        y:1-(.94-row*.08)
+      });
+    }
+  }
+  return sort(out);
+}
+
+function wire(out,q,id,length=8){
+  for(let i=0;i<length;i++){
+    step(out,q+i,"pulseDot",id,{
+      index:i,
+      x:-1+2*i/Math.max(1,length-1),
+      y:.12+.17*Math.sin(Math.PI*i/length),
+      value:i%4===0?.64:0
+    });
+  }
+}
+
+function build(out,id,drop,beats=12,drums=true){
+  const q=drop-beats*4;
+  step(out,q,"padTap",id,{value:.72});
+  step(out,q,"brushStart",id);
+  step(out,q,"spinStart",id,{level:1});
+  wire(out,q,id,8);
+  node(out,q+4,id,"split",0,0,.29);
+  node(out,q+8,id,"tool",1,.85,.19);
+  for(let i=0;i<beats;i++){
+    const f=i/(beats-1);
+    step(out,q+i*4,"brushDust",id,{value:1-f,y:f});
+    if(i>0&&i%Math.max(1,Math.floor(beats/4))===0)
+      step(out,q+i*4,"spinLevel",id,{
+        level:Math.min(4,1+Math.floor(i*4/beats))
+      });
+    if(drums&&i%2===0&&i<beats-1)
+      step(out,q+i*4,"pressBase",id,{value:.37+.28*f});
+    if(drums&&i>=beats-5&&i<beats-1)
+      step(out,q+i*4,"pressTop",id,{value:.27+.42*f});
+  }
+  step(out,drop-8,"spinLevel",id,{level:4});
+  step(out,drop-8,"ringTurnStart",id,{y:.7});
+  node(out,drop-8,id,"tool",3);
+  step(out,drop-4,"ringHome",id,{y:.82,value:.65});
+  step(out,drop-4,"brushEnd",id);
+  step(out,drop-4,"spinStop",id);
+  node(out,drop-4,id,"join");
+  step(out,drop,"orbLit",id);
+}
+
+function unwind(out,q,id,loader=true){
+  node(out,q,id,"tool",6);
+  step(out,q,"spoolStart",id);
+  for(let i=0;i<7;i++)
+    step(out,q+2+i*2,"ringOff",id,{
+      index:i,y:1-i/6,value:.84
+    });
+  step(out,q+16,"spoolEnd",id);
+  if(loader){
+    node(out,q+20,id,"tool",7);
+    step(out,q+20,"loadOut",id);
+    step(out,q+24,"loadIn",id);
+  }
+}
+
+const DRUMS=[
+  [[0,6,11],[8],[3,14]],
+  [[0,5,10,14],[8],[2,12]],
+  [[0,7,10],[8],[3,13,15]],
+  [[0,6,12],[8,15],[2,11]]
+];
+
+const BASS=[
+  [[0,0,1],[3,1,.64],[6,2,.92],[11,3,.83],[14,4,.72]],
+  [[0,0,1],[4,3,.69],[7,4,.92],[10,5,.82],[14,6,.78]],
+  [[0,0,1],[6,2,.85],[9,1,.65],[12,4,.93]],
+  [[0,3,1],[3,2,.73],[7,5,.83],[10,4,.74],[13,6,.9]]
+];
+
+const LEAD=[
+  [[0,0,.9],[6,1,.82],[10,2,1],[14,3,.67]],
+  [[0,4,.92],[6,1,.73],[12,6,.85]],
+  [[2,0,.78],[5,1,.70],[8,2,.95],[12,5,.89]],
+  [[0,3,.88],[4,4,.72],[10,1,.81],[12,6,1]]
+];
+
+function part(out,bar,id,strength=1,variant=bar%4){
+  const q=bar*16;
+  const v=variant%4;
+  const note=(at,index,level=1)=>{
+    step(out,q+at,"ringLit",id,{
+      index,value:Math.min(1,level*strength),y:index/6
+    });
+  };
+  if(id===0){
+    const [kicks,snares,stones]=DRUMS[v];
+    for(const at of kicks)
+      step(out,q+at,"pressBase",0,{
+        value:strength*(at===0?1:.78),y:.04
+      });
+    for(const at of snares)
+      step(out,q+at,"pressTop",0,{
+        value:strength*(at===8?1:.52),y:.96
+      });
+    stones.forEach((at,i)=>note(at,[3,1,5][i],.55));
+  }
+  if(id===1){
+    for(const row of BASS[v])note(...row);
+  }
+  if(id===2){
+    for(const row of LEAD[v])note(...row);
+  }
+  if(id===3){
+    note(0,[0,1,2,4][v],.97);
+    if(v===0||v===2)note(8,3,.57);
+  }
+  if(id===4){
+    const pattern=v===3?[0,2,4,6,9,11,13,14,15]:[2,4,6,10,12,14];
+    pattern.forEach((at,i)=>note(at,(i+v)%7,i%2?.46:.81));
+  }
+}
+
+function oneDrop(){
+  const out=[];
+  build(out,0,64,16,true);
+  step(out,64,"spinStart",0,{level:2});
+  for(let b=4;b<8;b++){
+    part(out,b,0,.91);
+    step(out,b*16,"spinLevel",0,{level:[2,3,4,2][b-4]});
+    wire(out,b*16,0,8);
+    node(out,b*16+8,0,"tool",b%2?0:5,.8,.18);
+    for(let i=0;i<3;i++)
+      step(out,b*16+2+i*4,"swapKept",0,{
+        y:[.25,.70,.48][i],value:.54
+      });
+  }
+  step(out,128,"spinStop",0);
+  unwind(out,128,0);
+  return sort(out);
+}
+
+function staggered(n){
+  const out=[];
+  const drops=n===3?[48,80,112]:[48,80,112,144,176];
+  const end=n===3?12:16;
+  drops.forEach((q,id)=>{
+    build(out,id,q,id===0?12:8,id===0);
+    for(let b=q/16;b<end;b++){
+      part(out,b,id,id===0?.9:.93);
+      if((b+id)%3===0){
+        wire(out,b*16,id,6);
+        node(out,b*16+6,id,"join",0,.8,.17);
+      }
+    }
+  });
+  step(out,80,"spinStart",1,{level:2});
+  for(let b=6;b<end;b++)
+    step(out,b*16,"spinLevel",1,{level:[2,4,3,2][b%4]});
+  step(out,end*16,"spinStop",1);
+  for(let id=0;id<n;id++)
+    unwind(out,end*16+id*2,id,false);
+  return sort(out);
+}
+
+function finalTrack(){
+  const out=[];
+  for(let b=0;b<4;b++){
+    part(out,b,3,.74);
+    wire(out,b*16,4,8);
+    if(b===1||b===3)node(out,b*16+8,4,"join",0,.75,.2);
+    if(b>=1)part(out,b,4,.37);
+    if(b===2||b===3){
+      step(out,b*16,"pressBase",0,{value:.55});
+      step(out,b*16+8,"ringLit",0,{index:3,value:.58});
+    }
+  }
+
+  step(out,0,"padTap",3,{value:.57});
+  step(out,16,"ringHome",4,{y:.72,value:.53});
+  step(out,32,"pulseSplit",2,{level:2,value:.48});
+  node(out,32,2,"split");
+  step(out,48,"ringLit",2,{index:0,value:.44});
+  step(out,54,"ringLit",2,{index:1,value:.39});
+
+  build(out,1,128,16,false);
+
+  for(let b=4;b<8;b++){
+    const q=b*16;
+    if(b<7)part(out,b,3,.65);
+    if(b<7)part(out,b,4,.48);
+    if(b<7){
+      step(out,q,"pressBase",0,{value:.62});
+      step(out,q+8,"pressTop",0,{value:.61});
+    }
+    if(b===5||b===6){
+      step(out,q+2,"ringLit",2,{index:0,value:.48});
+      step(out,q+8,"ringLit",2,{index:1,value:.52});
+      step(out,q+12,"ringLit",2,{index:2,value:.63});
+    }
+    if(b===7){
+      for(const at of [0,4,8,10])
+        step(out,q+at,"pressTop",0,{value:.51+at*.032});
+    }
+  }
+
+  for(const id of [0,2,3,4])
+    step(out,128,"orbLit",id,{value:.82});
+
+  step(out,128,"spinStart",1,{level:2});
+
+  for(let b=8;b<16;b++){
+    const q=b*16;
+    for(let id=0;id<5;id++){
+      const strength=[.96,.96,.88,.75,.67][id];
+      if(id===2&&b===11)continue;
+      part(out,b,id,strength);
+    }
+    step(out,q,"spinLevel",1,{level:[2,4,2,3,4,2,3,4][b-8]});
+    if(b%2===0){
+      wire(out,q,4,8);
+      node(out,q+8,4,b%4===0?"join":"tool",5,.8,.18);
+    }
+    if(b===11){
+      step(out,q+4,"ringLit",2,{index:5,value:.73});
+      step(out,q+10,"ringLit",2,{index:6,value:.85});
+    }
+    if(b===15){
+      step(out,q+12,"flickStart",4,{value:.58});
+      node(out,q+12,4,"tool",5);
+      step(out,q+14,"swapKept",4,{value:.62});
+    }
+  }
+
+  step(out,256,"spinStop",1);
+  node(out,256,2,"tool",6);
+  step(out,256,"spoolStart",2);
+  for(let i=0;i<7;i++)
+    step(out,258+i*2,"ringOff",2,{index:i,value:.71,y:1-i/6});
+  step(out,272,"spoolEnd",2);
+
+  for(let b=16;b<20;b++){
+    part(out,b,3,.91);
+    if(b===16||b===18)part(out,b,4,.34);
+    step(out,b*16+4,"ringLit",2,{index:[0,1,2,4][b-16],value:.52});
+    if(b===17||b===19)
+      step(out,b*16+10,"ringLit",2,{index:6,value:.43});
+    wire(out,b*16,3,8);
+    if(b%2===1)node(out,b*16+8,3,"join",0,.7,.2);
+  }
+
+  build(out,1,352,12,false);
+
+  for(let b=19;b<22;b++){
+    const q=b*16;
+    if(b<21){
+      step(out,q,"pressBase",0,{value:.63});
+      step(out,q+8,"pressTop",0,{value:.57});
+      part(out,b,4,.61);
+    }
+    if(b===20){
+      for(const at of [0,4,8,12])
+        step(out,q+at,"ringLit",2,{
+          index:[0,1,2,5][at/4],value:.64
+        });
+    }
+    if(b===21){
+      for(const at of [0,4,6,8,9,10])
+        step(out,q+at,"pressTop",0,{value:.38+at*.051});
+      step(out,q+8,"ringHome",2,{value:.67,y:.9});
+    }
+  }
+
+  for(const id of [0,2,3,4])
+    step(out,352,"orbLit",id,{value:.91});
+
+  step(out,352,"spinStart",1,{level:4});
+
+  for(let b=22;b<28;b++){
+    const q=b*16;
+    const variant=[0,2,1,3,2,3][b-22];
+    for(let id=0;id<5;id++)
+      part(out,b,id,[1,.98,.98,.83,.75][id],variant);
+    step(out,q,"spinLevel",1,{level:[4,2,3,4,2,1][b-22]});
+    if(b%2===0){
+      wire(out,q,4,8);
+      node(out,q+8,4,b===24?"join":"tool",0,.8,.2);
+    }
+    if(b===25||b===27){
+      step(out,q+14,"swapKept",2,{value:.63,y:.83});
+    }
+  }
+
+  step(out,448,"spinStop",1);
+  step(out,448,"pressBase",0,{value:.96});
+  step(out,448,"ringLit",1,{index:0,value:.98});
+  step(out,448,"ringLit",2,{index:6,value:.92});
+  step(out,448,"ringLit",3,{index:0,value:.85});
+
+  for(let id=0;id<5;id++){
+    const q=448+id*2;
+    node(out,q,id,"tool",6);
+    step(out,q,"spoolStart",id,{value:.43});
+    for(let i=0;i<7;i++)
+      step(out,q+2+i*2,"ringOff",id,{
+        index:i,value:id===2?.65:.24,y:1-i/6
+      });
+    step(out,q+16,"spoolEnd",id,{value:.44});
+  }
+
+  step(out,472,"ringHome",2,{y:.5,value:.52});
+  return sort(out);
+}
+
+const paths={
+  trunk:[[.08,.50],[.18,.50],[.18,.29],[.33,.29],[.33,.50],[.46,.50]],
+  brush:[[.46,.50],[.56,.50],[.56,.25],[.77,.25]],
+  lower:[[.46,.50],[.56,.50],[.56,.69],[.74,.69]],
+  second:[[.74,.89],[.74,.69]],
+  exit:[[.74,.69],[.91,.69]]
+};
+
+function pointOn(path,f){
+  const lengths=[];
+  let total=0;
+  for(let i=1;i<path.length;i++){
+    const d=Math.hypot(path[i][0]-path[i-1][0],
+      path[i][1]-path[i-1][1]);
+    lengths.push(d);
+    total+=d;
+  }
+  let at=clamp(f,0,1)*total;
+  for(let i=0;i<lengths.length;i++){
+    if(at<=lengths[i]||i===lengths.length-1){
+      const u=at/lengths[i];
+      return [
+        path[i][0]+(path[i+1][0]-path[i][0])*u,
+        path[i][1]+(path[i+1][1]-path[i][1])*u
+      ];
+    }
+    at-=lengths[i];
+  }
+  return path[path.length-1];
+}
+
+function stringsAlone(){
+  const out=[];
+  step(out,2,"padTap",0,{x:-.84,y:.5});
+  function travel(path,q,length,offset){
+    for(let i=0;i<length;i++){
+      const [x,y]=pointOn(paths[path],i/length);
+      step(out,q+i,"pulseDot",0,{
+        x:x*2-1,y:1-y,index:offset+i,
+        value:i%4===0?1:0,path
+      });
+    }
+  }
+  travel("trunk",2,38,0);
+  step(out,40,"pulseSplit",0,{x:-.08,y:.5,level:2});
+  node(out,40,0,"split",0,-.08,.5);
+  travel("brush",41,17,39);
+  travel("lower",41,31,39);
+  node(out,58,0,"tool",1,.54,.75);
+  travel("second",61,11,0);
+  node(out,72,0,"join",0,.48,.31);
+  travel("exit",75,14,70);
+  step(out,89,"pulseEnd",0,{x:.82,y:.31,index:84});
+  return sort(out);
+}
+
+const DEMOS=[
+  {
+    name:"By hand",count:1,duration:16.5,events:original(HAND,false),
+    phases:[[0,"Cleaning by hand"],[3.95,"Finding the rings"],
+      [7.62,"Moving the icons"],[10,"Seven rings"],[13,"Fully illuminated"]]
+  },
+  {
+    name:"One orb",count:1,duration:18,events:original(ONE,true),
+    phases:[[0,"Ignition"],[1,"Spinner and brush"],[5,"Ring alignment"],
+      [7.5,"Flicker"],[9,"Icon ripple"],[10.5,"Fully illuminated"],
+      [11.5,"Unspooling"],[14,"Loader exchange"]]
+  },
+  {
+    name:"One orb: build and drop",count:1,duration:20,events:oneDrop(),
+    phases:[[0,"Cleaning · quarter notes"],[2,"Eighth notes"],
+      [4,"Triplet eighths"],[6,"Sixteenth notes"],
+      [7.5,"Release"],[8,"DROP · stone and 808"],
+      [16,"Unspooling"],[18.5,"Loader fill"]]
+  },
+  {
+    name:"Three orbs: staggered drops",count:3,duration:28,events:staggered(3),
+    phases:[[0,"Building the first orb"],[6,"DROP 1 · stone"],
+      [10,"DROP 2 · bass"],[14,"DROP 3 · struck metal"],
+      [18,"Three sections running"],[24,"Unspooling"]]
+  },
+  {
+    name:"Five orbs: sections",count:5,duration:36,events:staggered(5),
+    phases:[[0,"Building the line"],[6,"01 · Stone drums"],
+      [10,"02 · Sliding 808"],[14,"03 · Cold metal"],
+      [18,"04 · Glass harmonics"],[22,"05 · Particulate texture"],
+      [26,"The full line"],[32,"Unspooling"]]
+  },
+  {
+    name:"Final state: the track",count:5,duration:60,events:finalTrack(),
+    phases:[[0,"I · The dormant line"],[4,"Stone wakes"],
+      [8,"II · Pressure rising"],[14,"The last four beats"],
+      [15.5,"Release"],[16,"III · FIRST DROP"],
+      [24,"The lead answers"],[32,"IV · Glass and extracted wire"],
+      [38,"V · Rebuilding pressure"],[43.5,"Release"],
+      [44,"VI · FINAL DROP"],[52,"All five sections"],
+      [56,"VII · The machine winds down"]]
+  },
+  {
+    name:"Strings alone",count:1,duration:12,events:stringsAlone(),
+    phases:[[0,"Pad · one light"],[.25,"Travel · descending plucks"],
+      [5,"Split · two strings"],[7.25,"Brush · struck wire"],
+      [7.625,"A second light approaches"],[9,"Join · natural harmonic"],
+      [9.375,"One wire remains"],[11.125,"End · damped string"]]
+  }
+];
+
+const buttons=[...document.querySelectorAll("[data-run]")];
+const cards=[...document.querySelectorAll(".card"),$("soloCard")];
+let run=null,token=0;
+
+function blank(){
+  return {
+    rings:Array(7).fill(-100),
+    locked:Array(7).fill(false),
+    brush:false,dust:1,level:0,spinAt:0,angle:0,
+    lit:-100,hit:-100,top:-100,base:-100,
+    cloud:-100,wire:-100,wireX:0,wireY:0,
+    hand:-100,handX:0,handY:0,
+    spool:-100,load:-100,absent:false,
+    node:-100,nodeX:0,nodeType:"",
+    last:"WAITING",lastAt:-100
+  };
+}
+
+const eventNames={
+  padTap:"Starter pad",
+  pulseSplit:"Wire split",
+  pulseNode:"String node",
+  pulseEnd:"Wire end",
+  spinStart:"Spinner starts",
+  spinLevel:"Bass movement",
+  spinStop:"Spinner stops",
+  brushStart:"Brush starts",
+  brushEnd:"Brush releases",
+  pressTop:"Snare · top",
+  pressBase:"Kick · base",
+  ringLit:"Ring",
+  ringTurnStart:"Ring turning",
+  ringHome:"Ring home",
+  flickStart:"Flicker starts",
+  swapKept:"Swap kept",
+  swapBack:"Swap reversed",
+  flickEnd:"Flicker ends",
+  orbLit:"DROP",
+  spoolStart:"Unspooling",
+  ringOff:"Wire extracted",
+  spoolEnd:"Spool complete",
+  loadOut:"Loader out",
+  loadIn:"Loader in",
+  handClean:"Hand cleaning",
+  handRing:"Hand adjustment",
+  handSwap:"Hand swap"
+};
+
+function log(name,d,t){
+  if(!eventNames[name])return;
+  const row=document.createElement("div");
+  row.className="entry";
+  let label=eventNames[name];
+  if(name==="spinLevel"||name==="spinStart")
+    label+=" · "+["","1/4","1/8","1/8T","1/16"][d.level||1];
+  if(name==="ringLit"||name==="ringOff")
+    label+=" "+((d.index??Math.round((1-d.y)*6))+1);
+  if(name==="pulseNode"){
+    label=d.value==="split"?"Split · paired pluck":
+      d.value==="join"?"Join · harmonic":
+      "Strike · "+toolNames[d.level];
+  }
+  if(name==="pulseEnd")label="End · damp";
+  const wire=name==="pulseNode"||name==="pulseEnd"||run?.index===6;
+  for(const value of [t.toFixed(2),wire?"WIRE":labels[d.orb],label]){
+    const span=document.createElement("span");
+    span.textContent=value;
+    row.append(span);
+  }
+  row.children[1].style.color=wire?colors[5]:colors[d.orb];
+  if(name==="orbLit")row.lastChild.style.color="#f3cc84";
+  $("log").prepend(row);
+  while($("log").children.length>7)$("log").lastChild.remove();
+}
+
+function show(s,e){
+  const [name,d]=e;
+  const t=d.tick/60;
+  const v=s.orbs[d.orb];
+  const k=d.index??clamp(Math.round((1-d.y)*6),0,6);
+  const level=d.level||1;
+
+  if(!["pulseDot","brushDust","iconRipple"].includes(name)){
+    v.last=eventNames[name]||name;
+    v.lastAt=t;
+    log(name,d,t);
+  }
+
+  switch(name){
+    case "pulseDot":
+      v.wire=t;
+      v.wireX=d.x;
+      v.wireY=d.y;
+      s.pulses.push({id:d.orb,t,x:d.x,y:d.y,path:d.path});
+      break;
+    case "pulseNode":
+    case "pulseEnd":
+      v.node=t;
+      v.nodeX=d.x;
+      v.nodeType=name==="pulseEnd"?"end":d.value;
+      s.nodes.push({t,x:d.x,y:d.y,type:v.nodeType});
+      break;
+    case "spinStart":
+      v.spinAt=t;
+      v.angle=0;
+      v.level=level;
+      break;
+    case "spinLevel":
+      v.angle+=(t-v.spinAt)*v.level*TAU*2;
+      v.spinAt=t;
+      v.level=level;
+      break;
+    case "spinStop":v.level=0;break;
+    case "brushStart":
+      v.brush=true;
+      v.dust=1;
+      break;
+    case "brushDust":v.dust=Math.min(v.dust,d.value);break;
+    case "brushEnd":
+      v.brush=false;
+      v.dust=0;
+      break;
+    case "handClean":
+      v.dust=d.value;
+      v.hand=t;
+      v.handX=d.x;
+      v.handY=d.y;
+      break;
+    case "handRing":
+    case "handSwap":
+    case "ringTurnStart":
+    case "ringHome":
+    case "swapKept":
+    case "swapBack":
+      v.hand=t;
+      v.handX=d.x;
+      v.handY=d.y;
+      v.rings[k]=t;
+      break;
+    case "pressBase":
+      v.base=t;
+      v.hit=t;
+      break;
+    case "pressTop":
+      v.top=t;
+      v.hit=t;
+      break;
+    case "ringLit":
+      v.rings[k]=t;
+      v.locked[k]=true;
+      v.hit=t;
+      break;
+    case "iconRipple":
+      v.cloud=t;
+      v.handY=d.y;
+      break;
+    case "orbLit":
+      v.lit=t;
+      v.dust=0;
+      v.brush=false;
+      v.locked.fill(true);
+      v.rings.fill(t);
+      s.drop=t;
+      break;
+    case "spoolStart":
+      v.spool=t;
+      v.level=0;
+      break;
+    case "ringOff":
+      v.rings[k]=t;
+      v.locked[k]=false;
+      v.lit=-100;
+      v.wire=t;
+      break;
+    case "spoolEnd":
+      v.locked.fill(false);
+      v.lit=-100;
+      break;
+    case "loadOut":
+      v.absent=true;
+      v.load=t;
+      break;
+    case "loadIn":
+      Object.assign(v,blank(),{load:t,last:"LOADED",lastAt:t});
+      break;
+    default:v.hit=t;
+  }
+}
+
+function updateTuning(){
+  const harmonic=$("tuning").value==="harmonic";
+  M.setTuning($("tuning").value);
+  $("tuningNote").textContent=harmonic?
+    "D2 · 1/1 · 9/8 · 5/4 · 3/2 · 7/4":
+    "D minor pentatonic · D · F · G · A · C";
+}
+
+function updateStrings(){
+  const on=$("strings").checked;
+  $("stringsState").textContent=on?"Strings on":"Strings off";
+  M.setStrings(on);
+}
+
+function stop(finished=false){
+  token++;
+  const previous=run;
+  run=null;
+  M.stop();
+  buttons.forEach(b=>b.textContent=b.dataset.run==="6"?"Strings alone":"Play");
+  cards.forEach(card=>card.classList.remove("active"));
+  $("stop").disabled=true;
+  $("current").textContent=finished?"Cycle complete":"Stopped";
+  $("phase").textContent=finished&&previous?.index===5?
+    "The line has returned to silence":"Waiting for power";
+  $("clock").textContent=finished&&previous?
+    previous.demo.duration.toFixed(2)+" s":"0.00 s";
+  $("fill").style.width=finished?"100%":"0%";
+  draw(null,0);
+}
+
+async function play(index){
+  stop();
+  const request=++token;
+  const demo=DEMOS[index];
+  try{
+    if(index===6)$("strings").checked=true;
+    M.setOrbCount(demo.count);
+    M.setVolume(Number($("volume").value)/100);
+    updateTuning();
+    updateStrings();
+    const clock=await M.start({stringsOnly:index===6});
+    if(request!==token)return;
+    run={
+      index,demo,clock,next:0,shown:0,phase:-1,
+      orbs:Array.from({length:demo.count},blank),
+      pulses:[],nodes:[],drop:-100
+    };
+    buttons.find(b=>Number(b.dataset.run)===index).textContent="Restart";
+    cards[index].classList.add("active");
+    $("stop").disabled=false;
+    $("current").textContent=demo.name;
+    $("log").replaceChildren();
+    schedule();
+    if(window.innerWidth<730)
+      document.querySelector(".monitor").scrollIntoView({
+        behavior:"smooth",block:"start"
+      });
+  }catch(error){
+    if(request!==token)return;
+    stop();
+    $("current").textContent="Audio unavailable";
+    $("phase").textContent=error.message;
+  }
+}
+
+function schedule(){
+  const s=run;
+  if(!s)return;
+  const now=s.clock();
+  const a=s.demo.events;
+  while(s.next<a.length&&a[s.next][1].tick/60<=now+.115){
+    const [name,d]=a[s.next++];
+    if(name==="pulseDot"&&!$("dots").checked&&s.index!==6){
+      M.event(name,{...d,value:0});
+      continue;
+    }
+    M.event(name,d);
+  }
+  if(now>=s.demo.duration)stop(true);
+}
+
+buttons.forEach(b=>b.addEventListener("click",()=>play(Number(b.dataset.run))));
+$("stop").addEventListener("click",()=>stop());
+$("tuning").addEventListener("change",updateTuning);
+$("strings").addEventListener("change",updateStrings);
+$("volume").addEventListener("input",()=>M.setVolume(Number($("volume").value)/100));
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&run)stop();
+});
+setInterval(schedule,20);
+
+function circle(x,y,r,color,width=1,fill=false){
+  if(r<=0)return;
+  c.beginPath();
+  c.arc(x,y,r,0,TAU);
+  if(fill){
+    c.fillStyle=color;
+    c.fill();
+  }else{
+    c.strokeStyle=color;
+    c.lineWidth=width;
+    c.stroke();
+  }
+}
+
+function line(x1,y1,x2,y2,color,width=1){
+  c.strokeStyle=color;
+  c.lineWidth=width;
+  c.beginPath();
+  c.moveTo(x1,y1);
+  c.lineTo(x2,y2);
+  c.stroke();
+}
+
+function text(value,x,y,color,size=10){
+  c.fillStyle=color;
+  c.font=size+"px ui-monospace,monospace";
+  c.textAlign="center";
+  c.fillText(value,x,y);
+}
+
+function glow(x,y,r,color,amount){
+  if(amount<=0)return;
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);
+  g.addColorStop(1,"#08121e00");
+  c.save();
+  c.globalAlpha=clamp(amount,0,1);
+  c.fillStyle=g;
+  c.fillRect(x-r,y-r,r*2,r*2);
+  c.restore();
+}
+
+function drawSolo(s,now,w,h){
+  const ice="#a9eaff";
+  const gold="#ebc58a";
+  const green="#8de3ca";
+  const compact=w<480;
+  const size=compact?9:11;
+  text("WIRE STUDY / 01",w/2,25,"#718da4",10);
+
+  for(const path of Object.values(paths)){
+    for(let i=1;i<path.length;i++){
+      const [ax,ay]=path[i-1];
+      const [bx,by]=path[i];
+      line(ax*w,ay*h,bx*w,by*h,"#112f43",6);
+      line(ax*w,ay*h,bx*w,by*h,"#42647a",1.2);
+      const length=Math.hypot((bx-ax)*w,(by-ay)*h);
+      const steps=Math.max(1,Math.floor(length/15));
+      for(let j=1;j<steps;j++){
+        circle((ax+(bx-ax)*j/steps)*w,
+          (ay+(by-ay)*j/steps)*h,1.2,"#67899e",1,true);
+      }
+    }
+  }
+
+  const marks=[
+    [.08,.5,"PAD",.25,ice],
+    [.46,.5,"SPLIT",5,gold],
+    [.77,.25,"BRUSH",7.25,green],
+    [.74,.69,"JOIN",9,ice],
+    [.91,.69,"END",11.125,gold]
+  ];
+
+  for(const [nx,ny,label,at,color] of marks){
+    const x=nx*w,y=ny*h;
+    const age=now-at;
+    const active=age>=0;
+    const flash=active?Math.max(0,1-age/.8):0;
+    if(active)glow(x,y,37,color,.13+.55*flash);
+    circle(x,y,8,"#08121e",1,true);
+    circle(x,y,8,active?color:"#4a687c",1.4);
+    if(active)circle(x,y,3.3,color,1,true);
+    if(flash>0){
+      c.save();
+      c.globalAlpha=flash;
+      circle(x,y,9+age*39,color,1.3);
+      c.restore();
+    }
+    text(label,x,y-17,active?color:"#7b95a8",size);
+  }
+
+  text("SECOND WIRE",w*.74,h*.89+17,"#7894a8",compact?8:10);
+
+  const journeys=[
+    ["trunk",2,38,ice],
+    ["brush",41,17,green],
+    ["lower",41,31,ice],
+    ["second",61,11,gold],
+    ["exit",75,14,ice]
+  ];
+  for(const [name,q,length,color] of journeys){
+    const f=(now*8-q)/length;
+    if(f<0||f>1)continue;
+    for(let j=8;j>=0;j--){
+      const u=f-j*.009;
+      if(u<0)continue;
+      const [x,y]=pointOn(paths[name],u);
+      c.save();
+      c.globalAlpha=(9-j)/9;
+      circle(x*w,y*h,j===0?3.8:2,color,1,true);
+      c.restore();
+      if(j===0)glow(x*w,y*h,22,color,.6);
+    }
+  }
+
+  s.nodes=s.nodes.filter(v=>now-v.t<1.25);
+  for(const v of s.nodes){
+    const age=now-v.t;
+    const x=(v.x+1)*w/2;
+    const y=(1-v.y)*h;
+    c.save();
+    c.globalAlpha=Math.max(0,1-age/1.25)*.64;
+    if(v.type==="join"){
+      circle(x,y,12+age*28,ice,1.1);
+      circle(x,y,12+age*43,ice,.7);
+    }
+    if(v.type==="split"){
+      circle(x-age*34,y,6+age*13,gold,1);
+      circle(x+age*34,y,6+age*13,gold,1);
+    }
+    if(v.type==="tool"){
+      for(let j=-2;j<=2;j++)
+        line(x+j*4,y-8-age*12,x+j*4,y+8+age*12,green,1.4);
+    }
+    c.restore();
+  }
+
+  text($("strings").checked?"STRINGS ONLY":"STRINGS MUTED",
+    w*.2,h*.89,$("strings").checked?ice:gold,compact?8:10);
+}
+
+function draw(s,now){
+  const w=canvas.clientWidth;
+  const h=canvas.clientHeight;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+    canvas.width=Math.round(w*dpr);
+    canvas.height=Math.round(h*dpr);
+  }
+  c.setTransform(dpr,0,0,dpr,0,0);
+  c.clearRect(0,0,w,h);
+
+  const n=s?s.demo.count:5;
+  const states=s?s.orbs:Array.from({length:n},blank);
+  const compact=w<540;
+  const cell=w/n;
+  const r=Math.min(n===1?76:63,cell*.34,h*.205);
+  const cy=h*.456;
+  const bus=h*.79;
+  const beat=Math.floor(Math.max(0,now)*8)%16;
+  const rail=Math.min(w-38,390);
+  const railX=(w-rail)/2;
+  const drop=s?Math.max(0,1-(now-s.drop)/.62):0;
+
+  for(let x=20;x<w;x+=28)
+    for(let y=24;y<h;y+=28)
+      circle(x,y,.65,"#1c3144",1,true);
+
+  if(s?.index===6){
+    drawSolo(s,now,w,h);
+    return;
+  }
+
+  if(drop>0)glow(w/2,cy,w*.55,"#8bbad4",drop*.17);
+
+  for(let i=0;i<16;i++){
+    const x=railX+(i+.5)*rail/16;
+    const active=s&&now>=0&&i===beat;
+    c.fillStyle=active?"#bbefff":i%4===0?"#536d85":"#23394c";
+    const height=i%4===0?9:5;
+    c.fillRect(x-2.5,20-height/2,5,height);
+    if(active)glow(x,20,15,"#95dfff",.35);
+  }
+
+  const start=n===1?w*.14:cell*.5;
+  const end=n===1?w*.86:w-cell*.5;
+  line(start,bus,end,bus,"#29475e",3);
+  line(start,bus-3,end,bus-3,"#152c40");
+
+  for(let j=0;j<=Math.max(8,n*4);j++){
+    const x=start+(end-start)*j/Math.max(8,n*4);
+    circle(x,bus,1.5,"#52738a",1,true);
+  }
+
+  if(s){
+    s.pulses=s.pulses.filter(p=>now-p.t<.38);
+    for(const p of s.pulses){
+      const age=now-p.t;
+      const center=(p.id+.5)*cell;
+      const length=n===1?(end-start)*.5:cell*.42;
+      const px=center+p.x*length;
+      const py=bus-(p.y-.15)*9;
+      c.save();
+      c.globalAlpha=clamp(1-age/.38,0,1);
+      glow(px,py,14,colors[p.id],.5);
+      circle(px,py,2.8,colors[p.id],1,true);
+      c.restore();
+    }
+  }
+
+  states.forEach((v,id)=>{
+    const x=(id+.5)*cell;
+    const color=colors[id];
+    const impact=Math.max(0,1-(now-v.hit)/.24);
+    const flash=Math.max(0,1-(now-v.lit)/.8);
+    const top=Math.max(0,1-(now-v.top)/.21);
+    const base=Math.max(0,1-(now-v.base)/.23);
+    const cloud=Math.max(0,1-(now-v.cloud)/.28);
+    const touch=Math.max(0,1-(now-v.hand)/.36);
+    const lit=v.lit>-50;
+    const rr=r*(1+.038*impact+.075*flash);
+    const bottom=cy+rr+12;
+
+    line(x,bottom,x,bus,"#304b61",2);
+    circle(x,bus,4,"#42637b",1.5);
+    if(now-v.wire<.24){
+      const f=clamp((now-v.wire)/.24,0,1);
+      const py=bus+(bottom-bus)*f;
+      glow(x,py,13,color,.5);
+      circle(x,py,2.5,color,1,true);
+    }
+    if(now-v.node<.65){
+      const age=now-v.node;
+      const nx=x+v.nodeX*(n===1?(end-start)*.5:cell*.42);
+      const nc=v.nodeType==="join"?"#a9eaff":
+        v.nodeType==="tool"?"#8de3ca":"#ebc58a";
+      c.save();
+      c.globalAlpha=clamp(1-age/.65,0,1);
+      glow(nx,bus,26,nc,.58);
+      circle(nx,bus,5+age*25,nc,1.35);
+      circle(nx,bus,3,nc,1,true);
+      if(v.nodeType==="split"){
+        circle(nx-age*40,bus,3,nc,1,true);
+        circle(nx+age*40,bus,3,nc,1,true);
+      }
+      c.restore();
+    }
+    if(flash>0){
+      const age=now-v.lit;
+      c.save();
+      c.globalAlpha=flash*.84;
+      circle(x,cy,rr+age*63,color,1.5);
+      circle(x,cy,rr+age*35,"#f2d19c",1);
+      const spread=Math.min((end-start)/2,age*220);
+      line(Math.max(start,x-spread),bus,Math.min(end,x+spread),bus,color,3);
+      c.restore();
+    }
+
+    glow(x,cy,rr*1.95,color,.07+impact*.19+flash*.48+(lit?.13:0));
+    text(n===1?"01 / STONE":String(id+1).padStart(2,"0"),
+      x,47,color,compact?9:10);
+
+    if(v.absent){
+      circle(x,cy,rr,"#31485c",1);
+      text("EMPTY",x,cy+3,"#668096",9);
+      return;
+    }
+
+    const sphere=c.createRadialGradient(
+      x-rr*.29,cy-rr*.32,rr*.04,x,cy,rr
+    );
+    sphere.addColorStop(0,lit?"#334c61":"#25394c");
+    sphere.addColorStop(.58,"#142636");
+    sphere.addColorStop(1,"#09131f");
+    circle(x,cy,rr,sphere,1,true);
+    circle(x,cy,rr,lit?color:"#486276",lit?1.7:1.1);
+    circle(x,cy,rr*.91,"#2e4558",.8);
+
+    c.save();
+    c.beginPath();
+    c.arc(x,cy,rr*.98,0,TAU);
+    c.clip();
+
+    line(x,cy-rr,x,cy+rr,"#30495a",.7);
+    for(let k=0;k<7;k++){
+      const dy=(k-3)*rr*.215;
+      const rx=Math.sqrt(Math.max(0,rr*rr-dy*dy))*.89;
+      const ry=Math.max(1.6,rr*.112);
+      const hit=Math.max(0,1-(now-v.rings[k])/.46);
+      const on=v.locked[k];
+      c.globalAlpha=hit>.01?.45+.55*hit:on?.64:.57;
+      c.strokeStyle=hit>.01?"#e8f8ff":on?color:"#4c6377";
+      c.lineWidth=hit>.01?2.2:on?1.4:.8;
+      c.beginPath();
+      c.ellipse(x,cy+dy,rx,ry,0,0,TAU);
+      c.stroke();
+      if(hit>.01){
+        c.globalAlpha=hit;
+        circle(x+rx*.67,cy+dy+ry*.73,2.2,color,1,true);
+      }
+    }
+    c.globalAlpha=1;
+
+    if(v.dust>0){
+      const amount=Math.ceil(v.dust*48);
+      for(let j=0;j<amount;j++){
+        const a=j*2.39996;
+        const rad=rr*Math.sqrt(((j*37)%53)/53)*.92;
+        const px=x+Math.cos(a)*rad;
+        const py=cy+Math.sin(a)*rad;
+        circle(px,py,.65+(j%3)*.31,"#73808b88",1,true);
+      }
+    }
+
+    if(cloud>0){
+      c.globalAlpha=cloud;
+      for(let j=0;j<12;j++){
+        const a=j*TAU/12+now*2;
+        const radius=rr*(.39+.28*Math.sin(j*1.7+now*5));
+        circle(x+Math.cos(a)*radius,cy+Math.sin(a)*radius,
+          1.7,"#9eeaff",1,true);
+      }
+    }
+    c.restore();
+
+    if(v.brush){
+      const f=1-v.dust;
+      const y=cy+rr-2*rr*f;
+      line(x-rr*.9,y,x+rr*.9,y,"#9be4cf",1.5);
+      for(let j=0;j<17;j++){
+        const life=(now*1.6+j*.173)%1;
+        const px=x+Math.sin(j*3.71+now)*rr*.83;
+        const py=y-life*rr*.79;
+        c.save();
+        c.globalAlpha=1-life;
+        circle(px,py,1.1,"#a9dece",1,true);
+        c.restore();
+      }
+    }
+
+    if(touch>0){
+      const hx=x+v.handX*rr*.8;
+      const hy=cy+(.5-v.handY)*rr*1.6;
+      glow(hx,hy,rr*.43,"#efca8e",touch*.6);
+      circle(hx,hy,3.2,"#f3d19c",1.2);
+    }
+
+    if(v.level){
+      const a=v.angle+(now-v.spinAt)*v.level*TAU*2;
+      const radius=rr+6;
+      c.strokeStyle=color;
+      c.lineWidth=2.2;
+      c.beginPath();
+      c.arc(x,cy,radius,a-.95,a+.19);
+      c.stroke();
+      const px=x+Math.cos(a)*radius;
+      const py=cy+Math.sin(a)*radius;
+      glow(px,py,12,color,.5);
+      circle(px,py,2.6,color,1,true);
+    }
+
+    const plateWidth=Math.max(11,rr*.6);
+    const topY=cy-rr-10+top*5;
+    const baseY=cy+rr+8-base*5;
+    c.fillStyle=top>.05?"#e5f6ff":"#40586d";
+    c.fillRect(x-plateWidth/2,topY,plateWidth,3);
+    c.fillStyle=base>.05?"#efc58e":"#40586d";
+    c.fillRect(x-plateWidth/2,baseY,plateWidth,3);
+    if(top>0)glow(x,topY,rr*.8,"#d8f0ff",top*.48);
+    if(base>0)glow(x,baseY,rr*.9,"#e9b878",base*.51);
+
+    const labelY=h*.89;
+    text(labels[id],x,labelY,color,compact&&n===5?9:11);
+
+    let status="IDLE";
+    if(v.level)status=["","1/4","1/8","1/8T","1/16"][v.level];
+    else if(v.brush)status="CLEAN";
+    else if(now-v.spool<2)status="SPOOL";
+    else if(lit)status="LIT";
+    else if(now-v.lastAt<.45)status="ACTIVE";
+    else if(v.locked.some(Boolean))status="READY";
+    text(status,x,labelY+16,"#7f99b0",compact?8:9);
+  });
+
+  if(!s)text("WAITING FOR THE FIRST PULSE",w/2,h-8,"#69849c",9);
+}
+
+function frame(){
+  const s=run;
+  if(s){
+    const now=s.clock();
+    const time=Math.max(0,now);
+    while(s.shown<s.demo.events.length&&
+          s.demo.events[s.shown][1].tick/60<=now)
+      show(s,s.demo.events[s.shown++]);
+
+    while(s.phase+1<s.demo.phases.length&&
+          s.demo.phases[s.phase+1][0]<=time){
+      s.phase++;
+      $("phase").textContent=s.demo.phases[s.phase][1];
+    }
+    $("clock").textContent=time.toFixed(2)+" / "+s.demo.duration.toFixed(1)+" s";
+    $("fill").style.width=clamp(time/s.demo.duration*100,0,100)+"%";
+    draw(s,time);
+  }
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener("resize",()=>{
+  if(!run)draw(null,0);
+});
+
+updateTuning();
+updateStrings();
+draw(null,0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

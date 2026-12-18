@@ -1,0 +1,1915 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rune Rock · The Resonant Engine II</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #080e1b;
+  --panel: #0e1727;
+  --line: #233349;
+  --ice: #a6eaff;
+  --gold: #dcb36e;
+  --text: #e2eaf3;
+  --muted: #96a9be;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, #142239, transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, sans-serif;
+  min-height: 100vh;
+}
+main {
+  width: min(940px, 100%);
+  margin: auto;
+  padding: 28px 16px 50px;
+}
+header { margin-bottom: 22px }
+.eyebrow {
+  color: var(--gold);
+  font-size: 10px;
+  letter-spacing: .28em;
+  font-weight: 650;
+}
+h1 {
+  margin: 6px 0;
+  font-size: clamp(25px, 5vw, 38px);
+  font-weight: 450;
+  letter-spacing: -.035em;
+}
+p { color: var(--muted); margin: 5px 0 }
+.choices {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.card, .monitor, .score {
+  background: #0d1626d9;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.card.active {
+  border-color: #659aad;
+  box-shadow: inset 0 0 24px #57caff0b;
+}
+.card small {
+  color: var(--gold);
+  font-size: 10px;
+  letter-spacing: .14em;
+}
+.card strong {
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+.card p { font-size: 12px; flex: 1 }
+.card.final {
+  background: linear-gradient(145deg, #222331, #101a2b);
+  border-color: #63563e;
+}
+.card.final.active {
+  border-color: #e0bb78;
+  box-shadow: inset 0 0 35px #e8bb7010;
+}
+.final button {
+  color: #f2cf92;
+  background: #302a20;
+  border-color: #79603c;
+}
+button {
+  color: var(--ice);
+  background: #122638;
+  border: 1px solid #36576f;
+  border-radius: 24px;
+  padding: 11px 18px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+button:hover { background: #1b354b }
+button:focus-visible { outline: 2px solid var(--gold) }
+button:disabled { opacity: .4; cursor: default }
+.card button { width: 100%; margin-top: 6px }
+.monitor { margin-top: 16px; overflow: hidden }
+.toolbar, .mix {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.toolbar { border-bottom: 1px solid var(--line) }
+#current { color: var(--ice); font-weight: 550 }
+#clock, .mono {
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+#clock {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#section {
+  font-size: 11px;
+  color: var(--gold);
+  min-height: 17px;
+  margin-top: 3px;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 306px;
+}
+.mix {
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.mix label {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+input { accent-color: var(--ice); max-width: 130px }
+#stop {
+  color: var(--gold);
+  border-color: #66563e;
+  background: transparent;
+  padding: 7px 18px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 0 16px 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.events { margin-top: 20px; padding: 0 3px }
+h2 {
+  font-size: 11px;
+  letter-spacing: .16em;
+  color: var(--muted);
+  font-weight: 500;
+}
+#log {
+  min-height: 144px;
+  font: 12px/1.9 ui-monospace, monospace;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 62px 65px 1fr;
+  border-bottom: 1px solid #172437;
+}
+.entry span:first-child { color: var(--muted) }
+.entry span:nth-child(2) { color: var(--gold) }
+.note { font-size: 12px; margin-top: 14px }
+.score { margin-top: 16px; padding: 14px 16px }
+.score h2 { margin: 0 0 12px }
+.part {
+  display: grid;
+  grid-template-columns: 115px repeat(7, 1fr);
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0;
+}
+.part b {
+  font-size: 12px;
+  font-weight: 500;
+}
+.part span {
+  font: 12px ui-monospace, monospace;
+  text-align: center;
+  padding: 7px 0;
+  background: #ffffff04;
+  border: 1px solid #ffffff09;
+  border-radius: 6px;
+  color: inherit;
+}
+.part span.sounding {
+  background: #ffffff18;
+  border-color: currentColor;
+}
+#part0 { color: #b4bacc }
+#part1 { color: #e8bb70 }
+#part2 { color: #87dfff }
+.score p { font-size: 12px; margin-top: 12px }
+#progress {
+  height: 2px;
+  background: #1c3047;
+}
+#progress div {
+  height: 100%;
+  width: 0;
+  background: var(--ice);
+}
+@media(max-width: 720px) {
+  main { padding-top: 19px }
+  .choices { grid-template-columns: 1fr }
+  .card {
+    display: grid;
+    grid-template-columns: 1fr 80px;
+    gap: 2px 10px;
+    padding: 12px 14px;
+  }
+  .card small, .card strong, .card p { grid-column: 1 }
+  .card button {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    margin: auto;
+    padding: 10px 8px;
+  }
+  .card strong { font-size: 15px }
+  .card p { margin: 0 }
+  .toolbar { padding: 12px }
+  #current { font-size: 13px }
+  input { max-width: 100px }
+  .part { grid-template-columns: 80px repeat(7, 1fr); gap: 3px }
+  .part b, .part span { font-size: 10px }
+  .score { padding: 12px 10px }
+  .entry { grid-template-columns: 48px 51px 1fr }
+  #log { font-size: 11px }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">RUNE ROCK / SOUND STUDY 02</div>
+  <h1>The Resonant Engine</h1>
+  <p>One ancient song. Three instruments. Four ways to make them meet.</p>
+  <p class="mono" style="font-size:11px;margin-top:10px">
+    120 BPM · D MINOR PENTATONIC · 125 ms GRID
+  </p>
+</header>
+
+<section class="choices">
+  <article class="card">
+    <small>01 / ORIGINAL</small>
+    <strong>By hand</strong>
+    <p>Dust, stone, glass and the first illuminated rings.</p>
+    <button data-demo="0">Play</button>
+  </article>
+  <article class="card">
+    <small>02 / ORIGINAL</small>
+    <strong>One orb, one of each tool</strong>
+    <p>A complete working cycle, from ignition to replacement.</p>
+    <button data-demo="1">Play</button>
+  </article>
+  <article class="card">
+    <small>03 / 24 SECONDS</small>
+    <strong>Three orbs started together</strong>
+    <p>All three receive the same pulse. Listen for the chord at the beginning of each phrase.</p>
+    <button data-demo="2">Play</button>
+  </article>
+  <article class="card">
+    <small>04 / 28 SECONDS</small>
+    <strong>Three orbs as a round (4 beats apart)</strong>
+    <p>Stone begins alone. The tongue enters two seconds later, then glass joins.</p>
+    <button data-demo="3">Play</button>
+  </article>
+  <article class="card">
+    <small>05 / 25 SECONDS</small>
+    <strong>Three orbs at an awkward offset (3 sixteenths apart)</strong>
+    <p>Each wire delays the next entrance by 375 milliseconds. The notes stay fixed.</p>
+    <button data-demo="4">Play</button>
+  </article>
+  <article class="card final">
+    <small>06 / 40 SECONDS</small>
+    <strong>The song as meant: final state</strong>
+    <p>The restored mechanism hands the melody between its three voices before they settle together.</p>
+    <button data-demo="5">Play</button>
+  </article>
+</section>
+
+<section class="monitor">
+  <div class="toolbar">
+    <div>
+      <div id="current">Choose a demonstration</div>
+      <div id="section">Each ring remembers one note.</div>
+    </div>
+    <div id="clock">0.00 s</div>
+  </div>
+  <div id="progress"><div id="progressFill"></div></div>
+  <canvas id="timeline" aria-label="Moving event timeline"></canvas>
+  <div class="legend" id="legend">
+    <span><i style="background:#b4bacc"></i>Stone</span>
+    <span><i style="background:#e8bb70"></i>Gold</span>
+    <span><i style="background:#87dfff"></i>Light</span>
+    <span><i style="background:#789d9e"></i>Dust</span>
+    <span><i style="background:#8c9be2"></i>Motion</span>
+  </div>
+  <div class="mix">
+    <label>Volume
+      <input id="volume" type="range" min="0" max="100" value="65">
+    </label>
+    <label><input id="dots" type="checkbox" checked> Wire grains</label>
+    <button id="stop" disabled>Stop</button>
+  </div>
+</section>
+
+<section class="score">
+  <h2>THE SEVEN RINGS / FIXED PITCHES</h2>
+  <div class="part" id="part0"><b>I · Stone</b></div>
+  <div class="part" id="part1"><b>II · Tongue</b></div>
+  <div class="part" id="part2"><b>III · Glass</b></div>
+  <p>The machine chooses when each instrument begins. Watch the same seven notes light up in a different relationship.</p>
+</section>
+
+<section class="events">
+  <h2>LIVE MACHINE EVENTS</h2>
+  <div id="log"></div>
+  <p class="note">
+    In the three-instrument studies, a wire carries a pulse and a ring
+    makes a note. Quiet mechanical events leave room for the instrument.
+  </p>
+</section>
+</main>
+
+<script>
+"use strict";
+
+/*
+  EVENT DATA
+
+  Original rows: [seconds, event, x, y, orb, value].
+  Song rows: [seconds, event, x, y, orb, ring, strength, sustain].
+
+  The ring number is zero-based. Its pitch always comes from PARTS.
+  Timing for the new arrangements is written in sixteenth notes.
+*/
+
+const HAND = [
+  [0.35, "stroke", .32, .31, 0, .95],
+  [1.04, "stroke", .58, .46, 0, .78],
+  [1.89, "stroke", .41, .68, 0, .52],
+  [2.82, "stroke", .55, .24, 0, .25],
+  [3.95, "nudge", .38, .65, 0],
+  [4.28, "nudge", .38, .65, 0],
+  [4.73, "home", .38, .65, 0],
+  [5.94, "nudge", .61, .27, 0],
+  [6.38, "home", .61, .27, 0],
+  [7.62, "swipe", .34, .54, 0],
+  [8.19, "swipe", .69, .39, 0],
+  [8.68, "kept", .69, .39, 0],
+  [10.00, "top", .50, .10, 0],
+  [10.125, "ring", .50, .08, 0],
+  [10.250, "ring", .50, .22, 0],
+  [10.375, "ring", .50, .36, 0],
+  [10.500, "ring", .50, .50, 0],
+  [10.625, "ring", .50, .64, 0],
+  [10.750, "ring", .50, .78, 0],
+  [10.875, "ring", .50, .92, 0],
+  [12.30, "base", .50, .96, 0],
+  [12.50, "icon", .46, .85, 0],
+  [12.625, "icon", .55, .65, 0],
+  [12.75, "icon", .35, .45, 0],
+  [12.875, "icon", .62, .25, 0],
+  [13.00, "lit", .50, .50, 0]
+];
+
+const ONE = [
+  [0, "pad", .08, .92, 0],
+  [.50, "split", .08, .60, 0, 2],
+  [1, "spin", .20, .26, 0, 1],
+  [1.50, "speed", .20, .26, 0, 2],
+  [2, "speed", .20, .26, 0, 3],
+  [2, "brush", .80, .35, 0],
+  [2, "dust", .80, .35, 0, .90],
+  [2.50, "speed", .20, .26, 0, 4],
+  [2.50, "dust", .80, .40, 0, .98],
+  [3, "dust", .80, .48, 0, .68],
+  [3.50, "dust", .80, .55, 0, .43],
+  [4, "dust", .80, .62, 0, .22],
+  [4.50, "dust", .80, .70, 0, .07],
+  [5, "brushEnd", .80, .70, 0],
+  [5, "spinEnd", .20, .26, 0],
+  [5, "turn", .82, .68, 0],
+  [5.50, "home", .82, .68, 0],
+  [5.50, "turn", .82, .35, 0],
+  [6, "home", .82, .35, 0],
+  [6, "top", .50, .05, 0],
+  [7, "split", .87, .54, 0, 3],
+  [7.50, "flick", .82, .42, 0],
+  [7.625, "try", .52, .55, 0],
+  [7.750, "undo", .52, .55, 0],
+  [7.875, "try", .40, .31, 0],
+  [8, "kept", .40, .31, 0],
+  [8.125, "try", .63, .62, 0],
+  [8.25, "kept", .63, .62, 0],
+  [8.50, "try", .59, .22, 0],
+  [8.625, "undo", .59, .22, 0],
+  [8.75, "try", .31, .47, 0],
+  [8.875, "kept", .31, .47, 0],
+  [9, "flickEnd", .82, .42, 0],
+  [9, "base", .50, .95, 0],
+  [9.50, "dead", .95, .81, 0],
+  [10.50, "lit", .50, .50, 0],
+  [11.50, "spool", .12, .78, 0],
+  [13.50, "spoolEnd", .12, .78, 0],
+  [14, "out", .50, .85, 0],
+  [15, "in", .50, .85, 0],
+  [15.50, "settle", .50, .85, 0]
+];
+
+const routes = [
+  [0, 8, .08, .92, .20, .26],
+  [.50, 12, .08, .60, .80, .35],
+  [2, 24, .80, .35, .82, .68],
+  [5, 8, .82, .68, .50, .05],
+  [6, 8, .50, .05, .87, .54],
+  [7, 4, .87, .54, .82, .42],
+  [7, 16, .87, .54, .50, .95],
+  [7, 20, .87, .54, .95, .81],
+  [10.50, 8, .50, .50, .12, .78],
+  [13.50, 4, .12, .78, .50, .85]
+];
+
+/*
+  Each instrument owns its seven fixed MIDI pitches.
+  The three timing arrays span 64 sixteenths.
+  The last 16 sixteenths make a shared breathing space.
+*/
+
+const STEP = .125;
+const PHRASE = 64;
+
+const PARTS = [
+  {
+    name: "Stone",
+    notes: [38, 45, 50, 38, 45, 45, 38],
+    steps: [0, 8, 16, 24, 32, 40, 48],
+    accents: [1, .65, .83, .69, .83, .48, .94],
+    pan: -.16,
+    color: "#b4bacc"
+  },
+  {
+    name: "Tongue",
+    notes: [53, 57, 62, 60, 57, 62, 53],
+    steps: [0, 6, 10, 16, 26, 32, 48],
+    accents: [.90, .76, 1, .83, .70, .95, .84],
+    pan: .035,
+    color: "#e8bb70"
+  },
+  {
+    name: "Glass",
+    notes: [69, 74, 77, 69, 77, 74, 69],
+    steps: [0, 14, 16, 30, 32, 44, 48],
+    accents: [.76, .48, .88, .45, .81, .57, .76],
+    pan: .30,
+    color: "#87dfff"
+  }
+];
+
+/*
+  Plain arrangement data.
+  Starts and wire lengths are measured in sixteenths.
+  Each mix row gives the three voice strengths for one phrase.
+*/
+
+const TOGETHER = {
+  starts: [0, 0, 0],
+  wires: [3, 5, 7],
+  mix: [
+    [.88, .96, .69],
+    [.75, 1, .57],
+    [.89, .83, .78]
+  ]
+};
+
+const ROUND = {
+  starts: [0, 16, 32],
+  wires: [3, 6, 9],
+  mix: [
+    [.97, .91, .71],
+    [.78, 1, .66],
+    [.85, .80, .88]
+  ]
+};
+
+const AWKWARD = {
+  starts: [0, 3, 6],
+  wires: [2, 5, 8],
+  mix: [
+    [.88, .96, .69],
+    [.75, 1, .57],
+    [.89, .83, .78]
+  ]
+};
+
+/*
+  Five four-bar sections.
+  Each section preserves all seven pitches, in order.
+  Individual ring strengths shape the accompaniment.
+  No separate backing track is used.
+*/
+
+const FINAL_SCORE = [
+  {
+    title: "I · The three instruments wake",
+    mix: [.92, .86, .67],
+    length: [1.12, 1.08, 1.12],
+    shape: [
+      [1, .75, .9, .65, .84, .56, 1],
+      [1, .8, .9, .8, .8, .95, 1],
+      [1, .48, .78, .55, .74, .66, 1]
+    ],
+    wires: [3, 9, 21]
+  },
+  {
+    title: "II · The stone carries the pulse",
+    mix: [1.20, .54, .35],
+    length: [1.33, .76, .84],
+    shape: [
+      [1, .93, 1, .91, .97, .84, 1],
+      [.78, .48, .72, .65, .40, .70, .8],
+      [.7, .28, .62, .25, .55, .32, .7]
+    ],
+    wires: [5, 13]
+  },
+  {
+    title: "III · The metal tongue sings",
+    mix: [.62, 1.20, .45],
+    length: [.95, 1.31, .88],
+    shape: [
+      [.9, .38, .75, .45, .74, .32, .9],
+      [1, .94, 1, .97, .90, 1, 1],
+      [.58, .34, .66, .3, .73, .46, .7]
+    ],
+    wires: [19, 37]
+  },
+  {
+    title: "IV · Glass answers from above",
+    mix: [.57, .57, 1.12],
+    length: [1, .94, 1.36],
+    shape: [
+      [.85, .40, .67, .37, .60, .32, .86],
+      [.78, .5, .68, .53, .4, .61, .74],
+      [1, .91, 1, .93, 1, .94, 1]
+    ],
+    wires: [11]
+  },
+  {
+    title: "V · All seven rings return home",
+    mix: [1.03, 1.03, .91],
+    length: [1.25, 1.24, 1.22],
+    shape: [
+      [.78, .62, .84, .7, .92, .69, 1.1],
+      [.76, .74, .86, .84, .90, .99, 1.1],
+      [.73, .64, .86, .70, .92, .85, 1.1]
+    ],
+    wires: []
+  }
+];
+
+/* Original demonstration expansion */
+
+for (const [start, count, x1, y1, x2, y2] of routes) {
+  for (let i = 1; i < count; i++) {
+    const f = i / count;
+    ONE.push([
+      start + i / 8, "dot",
+      x1 + (x2 - x1) * f,
+      y1 + (y2 - y1) * f, 0, i
+    ]);
+  }
+}
+
+for (let i = 0; i < 7; i++) {
+  const y = .08 + i * .14;
+  ONE.push([6.125 + i / 8, "ring", .50, y, 0]);
+  ONE.push([11.75 + i / 4, "wire", .12, y, 0]);
+}
+
+for (let i = 0; i < 84; i++) {
+  const row = Math.floor(i / 7);
+  ONE.push([
+    9.125 + row / 8, "icon",
+    .25 + (i % 7) / 12,
+    .94 - row * .08, 0, i
+  ]);
+}
+
+ONE.sort((a, b) => a[0] - b[0]);
+
+/* Song event expansion */
+
+function ringRow(step, id, ring, strength, sustain) {
+  const p = PARTS[id];
+  const low = Math.min(...p.notes);
+  const high = Math.max(...p.notes);
+  const y = .79 - .58 * (p.notes[ring] - low) / (high - low);
+  return [
+    step * STEP, "voice",
+    .5 + p.pan, y, id, ring, strength, sustain
+  ];
+}
+
+function wireRows(events, step, id, length, audible) {
+  for (let k = 1; k <= length; k++) {
+    const f = k / length;
+    events.push([
+      (step + k) * STEP, "grain",
+      .14 + .72 * f, .92 - .1 * f, id,
+      k, audible && k === length ? .8 : 0
+    ]);
+  }
+}
+
+function arrangement(data) {
+  const events = [];
+
+  for (let c = 0; c < data.mix.length; c++) {
+    for (let id = 0; id < 3; id++) {
+      const p = PARTS[id];
+      const start = c * PHRASE + data.starts[id];
+
+      events.push([start * STEP, "pulse", .5, .92, id]);
+
+      for (let k = 0; k < 7; k++) {
+        const strength = p.accents[k] * data.mix[c][id];
+        events.push(ringRow(
+          start + p.steps[k], id, k, strength, 1
+        ));
+      }
+
+      const length = data.wires[id];
+      wireRows(events, start, id, length, id === c % 3);
+
+      if (id === c % 3) {
+        events.push([
+          (start + 20 + length) * STEP,
+          "knock", .36, .88, id, 0, .65
+        ]);
+      }
+    }
+  }
+
+  return events.sort((a, b) => a[0] - b[0]);
+}
+
+function finalArrangement() {
+  const events = [];
+
+  FINAL_SCORE.forEach((section, c) => {
+    const start = c * PHRASE;
+
+    events.push([start * STEP, "section", .5, .5, 0, c]);
+
+    for (let id = 0; id < 3; id++) {
+      const p = PARTS[id];
+
+      events.push([start * STEP, "pulse", .5, .92, id]);
+
+      for (let k = 0; k < 7; k++) {
+        const last = c === 4 && k === 6;
+        const strength = p.accents[k] *
+          section.mix[id] * section.shape[id][k];
+
+        events.push(ringRow(
+          start + p.steps[k],
+          id, k, strength,
+          last ? 1.68 : section.length[id]
+        ));
+      }
+    }
+
+    section.wires.forEach((step, j) => {
+      const id = (c + j) % 3;
+      wireRows(events, start + step - 2, id, 2, true);
+    });
+
+    if (c === 0 || c === 4) {
+      events.push([
+        (start + 48) * STEP, "locked", .5, .5, 0, c
+      ]);
+    }
+  });
+
+  return events.sort((a, b) => a[0] - b[0]);
+}
+
+const LINE_TOGETHER = arrangement(TOGETHER);
+const LINE_ROUND = arrangement(ROUND);
+const LINE_AWKWARD = arrangement(AWKWARD);
+const LINE_FINAL = finalArrangement();
+
+const DEMOS = [
+  {name: "By hand", events: HAND, duration: 16.5},
+  {name: "One orb", events: ONE, duration: 18},
+  {
+    name: "Three orbs started together",
+    events: LINE_TOGETHER, duration: 24,
+    caption: "Common start · 0 / 0 / 0 beats"
+  },
+  {
+    name: "Three orbs as a round",
+    events: LINE_ROUND, duration: 28,
+    caption: "Staggered start · 0 / 4 / 8 beats"
+  },
+  {
+    name: "Three orbs at an awkward offset",
+    events: LINE_AWKWARD, duration: 25,
+    caption: "Staggered start · 0 / 3 / 6 sixteenths"
+  },
+  {
+    name: "The song as meant",
+    events: LINE_FINAL, duration: 40,
+    caption: FINAL_SCORE[0].title
+  }
+];
+
+/* Audio engine */
+
+const $ = id => document.getElementById(id);
+const canvas = $("timeline");
+const ctx = canvas.getContext("2d");
+const buttons = [...document.querySelectorAll("[data-demo]")];
+const cards = [...document.querySelectorAll(".card")];
+
+const colors = {
+  stone: "#b4bacc",
+  gold: "#e8bb70",
+  light: "#87dfff",
+  dust: "#789d9e",
+  motion: "#8c9be2"
+};
+
+const names = {
+  pad: "Starter pad",
+  dot: "Wire dot",
+  split: "Junction split",
+  dead: "Dead end",
+  spin: "Spinner starts",
+  speed: "Spinner speed",
+  spinEnd: "Spinner stops",
+  brush: "Brush starts",
+  dust: "Dust removal",
+  brushEnd: "Brush finishes",
+  top: "Top presser",
+  ring: "Ring illuminates",
+  turn: "Ring turns",
+  home: "Ring clicks home",
+  base: "Base presser",
+  icon: "Icon ripple",
+  flick: "Flicker starts",
+  try: "Swap attempted",
+  kept: "Swap kept",
+  undo: "Swap reversed",
+  flickEnd: "Flicker finishes",
+  lit: "ORB FULLY LIT",
+  spool: "Spool starts",
+  wire: "Gold wire extracted",
+  spoolEnd: "Spool finishes",
+  out: "Orb removed",
+  in: "Orb arrives",
+  settle: "Orb settles",
+  stroke: "Hand · cleaning",
+  nudge: "Hand · ring",
+  swipe: "Hand · icon",
+  pulse: "Phrase begins",
+  grain: "Wire carries pulse",
+  knock: "Relay closes",
+  locked: "Seven rings aligned",
+  voice: "Ring sounds"
+};
+
+function material(type) {
+  if (["ring", "kept", "wire", "lit", "spoolEnd", "home",
+       "locked"].includes(type)) return "gold";
+  if (["stroke", "brush", "dust", "brushEnd"].includes(type))
+    return "dust";
+  if (["spin", "speed", "spinEnd", "spool", "turn"].includes(type))
+    return "motion";
+  if (["dot", "split", "dead", "icon", "try", "undo",
+       "swipe", "flick", "flickEnd", "grain"].includes(type))
+    return "light";
+  return "stone";
+}
+
+function pitchName(midi) {
+  const names = [
+    "C", "C♯", "D", "E♭", "E", "F",
+    "F♯", "G", "A♭", "A", "B♭", "B"
+  ];
+  return names[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+
+function eventColor(e) {
+  return e[1] === "voice" ?
+    PARTS[e[4]].color : colors[material(e[1])];
+}
+
+const ringCells = PARTS.map((part, id) =>
+  part.notes.map(midi => {
+    const cell = document.createElement("span");
+    cell.textContent = pitchName(midi);
+    $("part" + id).append(cell);
+    return cell;
+  })
+);
+
+let ac;
+let master;
+let compressor;
+let impulse;
+let noise;
+let run = null;
+let token = 0;
+
+const db = n => Math.pow(10, n / 20);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const scale = [0, 3, 5, 7, 10];
+
+function pitch(index) {
+  const n = Math.round(index);
+  const octave = Math.floor(n / 5);
+  const degree = ((n % 5) + 5) % 5;
+  return 73.41619 * Math.pow(2, octave + scale[degree] / 12);
+}
+
+function note(y, lo, hi, bias = 0) {
+  return pitch(clamp(
+    Math.round(lo + (1 - clamp(y, 0, 1)) * (hi - lo)) + bias,
+    lo, hi
+  ));
+}
+
+function volume() {
+  return .82 * Math.pow(Number($("volume").value) / 100, 1.5);
+}
+
+function initAudio() {
+  if (ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+
+  master = ac.createGain();
+  master.gain.value = volume();
+
+  compressor = ac.createDynamicsCompressor();
+  compressor.threshold.value = -15;
+  compressor.knee.value = 8;
+  compressor.ratio.value = 4;
+  compressor.attack.value = .006;
+  compressor.release.value = .20;
+
+  compressor.connect(master);
+  master.connect(ac.destination);
+
+  const rate = ac.sampleRate;
+  impulse = ac.createBuffer(2, Math.floor(rate * 2.4), rate);
+
+  for (let c = 0; c < 2; c++) {
+    const a = impulse.getChannelData(c);
+    let smooth = 0;
+    for (let i = 0; i < a.length; i++) {
+      smooth = smooth * .78 + (Math.random() * 2 - 1) * .22;
+      a[i] = smooth * Math.pow(1 - i / a.length, 3.2);
+    }
+  }
+
+  noise = ac.createBuffer(1, rate * 2, rate);
+  const a = noise.getChannelData(0);
+  for (let i = 0; i < a.length; i++) {
+    a[i] = Math.random() * 2 - 1;
+  }
+}
+
+function gain(value = 1) {
+  const g = ac.createGain();
+  g.gain.value = value;
+  return g;
+}
+
+function newSession(demo, index) {
+  const output = gain(1);
+  const bed = gain(1);
+  const reverb = ac.createConvolver();
+  const wet = gain(.68);
+  const dark = ac.createBiquadFilter();
+
+  reverb.buffer = impulse;
+  dark.type = "lowpass";
+  dark.frequency.value = 3600;
+
+  bed.connect(output);
+  reverb.connect(dark);
+  dark.connect(wet);
+  wet.connect(output);
+  output.connect(compressor);
+
+  return {
+    demo, index, output, bed, reverb,
+    start: ac.currentTime + .10,
+    events: [],
+    next: 0,
+    shown: 0,
+    sources: new Set(),
+    spins: new Map(),
+    brushes: new Map(),
+    lastLit: -100,
+    lastDot: -100,
+    lastIcon: -100,
+    lastTry: -100,
+    lastGrain: -100,
+    illuminated: [-1, -1, -1],
+    litUntil: [-1, -1, -1]
+  };
+}
+
+function route(s, source, pan, send, featured = false) {
+  const p = ac.createStereoPanner();
+  p.pan.value = clamp(pan, -.45, .45);
+  source.connect(p);
+  p.connect(featured ? s.output : s.bed);
+
+  if (send > 0) {
+    const g = gain(send);
+    p.connect(g);
+    g.connect(s.reverb);
+  }
+}
+
+function track(s, node) {
+  s.sources.add(node);
+  node.onended = () => s.sources.delete(node);
+  return node;
+}
+
+function partial(s, t, frequency, type, peak, attack, decay,
+                 pan, send, cutoff = 4000, featured = false) {
+  const o = track(s, ac.createOscillator());
+  const env = gain(.00001);
+  const filter = ac.createBiquadFilter();
+
+  o.type = type;
+  o.frequency.value = frequency;
+  filter.type = "lowpass";
+  filter.frequency.value = Math.min(cutoff, ac.sampleRate * .45);
+  filter.Q.value = .55;
+
+  env.gain.setValueAtTime(.00001, t);
+  env.gain.linearRampToValueAtTime(Math.max(.00002, peak), t + attack);
+  env.gain.exponentialRampToValueAtTime(.00001, t + attack + decay);
+
+  o.connect(filter);
+  filter.connect(env);
+  route(s, env, pan, send, featured);
+  o.start(t);
+  o.stop(t + attack + decay + .025);
+}
+
+function stone(s, t, f, level, pan, decay = .45, featured = false) {
+  const a = db(level);
+  partial(s, t, f, "triangle", a, .006, decay,
+          pan, .14, 780, featured);
+  partial(s, t, f * 2, "sine", a * .48, .004, decay * .72,
+          pan, .13, 1300, featured);
+  partial(s, t, f * 4, "sine", a * .13, .002, .085,
+          pan, .08, 1800, featured);
+}
+
+function gold(s, t, f, level, pan, decay = .85, featured = false) {
+  const a = db(level);
+  const variation = .96 + Math.random() * .08;
+
+  partial(s, t, f, "sine", a, .005, decay * variation,
+          pan, .32, 4600, featured);
+  partial(s, t, f * 2, "sine", a * .30, .003, decay * .46,
+          pan, .31, 5200, featured);
+  partial(s, t, f * 4, "sine", a * .08, .002, decay * .17,
+          pan, .23, 6000, featured);
+}
+
+function glass(s, t, f, level, pan, decay = .18, send = .20) {
+  partial(s, t, f, "sine", db(level), .004, decay,
+          pan, send, 3200);
+}
+
+function air(s, t, f, amount, pan, duration) {
+  const src = track(s, ac.createBufferSource());
+  const filter = ac.createBiquadFilter();
+  const env = gain(.00001);
+
+  src.buffer = noise;
+  src.loop = true;
+  filter.type = "bandpass";
+  filter.frequency.value = f * 2;
+  filter.Q.value = 2.1;
+
+  env.gain.setValueAtTime(.00001, t);
+  env.gain.linearRampToValueAtTime(.19 * amount, t + .045);
+  env.gain.exponentialRampToValueAtTime(.00001, t + duration);
+
+  src.connect(filter);
+  filter.connect(env);
+  route(s, env, pan, .22);
+  src.start(t);
+  src.stop(t + duration + .02);
+
+  partial(s, t, f, "sine", .017 * amount, .04,
+          duration * .82, pan, .23, 1600);
+}
+
+function releaseVoice(map, id, t, duration) {
+  const v = map.get(id);
+  if (!v) return;
+
+  v.env.gain.cancelScheduledValues(t);
+  v.env.gain.setTargetAtTime(.00001, t, duration / 5);
+
+  for (const o of v.nodes) {
+    try { o.stop(t + duration + .05) } catch {}
+  }
+  map.delete(id);
+}
+
+function spinner(s, t, id, pan) {
+  releaseVoice(s.spins, id, t, .15);
+
+  const f = pitch(id === 2 ? 0 : 3);
+  const env = gain(.00001);
+  const filter = ac.createBiquadFilter();
+  const nodes = [];
+  const shared = s.spins.size > 0;
+
+  filter.type = "lowpass";
+  filter.frequency.value = 330;
+  filter.Q.value = .7;
+
+  for (const [mult, shape, level] of [
+    [1, "triangle", shared ? .16 : .76],
+    [2, "sine", .53],
+    [4, "sine", .12]
+  ]) {
+    const o = track(s, ac.createOscillator());
+    const g = gain(level);
+    o.type = shape;
+    o.frequency.value = f * mult;
+    o.connect(g);
+    g.connect(filter);
+    o.start(t);
+    nodes.push(o);
+  }
+
+  const flutter = gain(1);
+  const lfo = track(s, ac.createOscillator());
+  const depth = gain(.085);
+  lfo.frequency.value = 2;
+  lfo.connect(depth);
+  depth.connect(flutter.gain);
+  lfo.start(t);
+  nodes.push(lfo);
+
+  filter.connect(flutter);
+  flutter.connect(env);
+  route(s, env, pan * .4, .1);
+
+  env.gain.setValueAtTime(.00001, t);
+  env.gain.linearRampToValueAtTime(shared ? .046 : .085, t + .18);
+
+  s.spins.set(id, {env, filter, lfo, nodes, shared});
+}
+
+function brush(s, t, id, f, pan) {
+  releaseVoice(s.brushes, id, t, .1);
+
+  const src = track(s, ac.createBufferSource());
+  const filter = ac.createBiquadFilter();
+  const env = gain(.00001);
+  const hum = track(s, ac.createOscillator());
+  const humGain = gain(.09);
+
+  src.buffer = noise;
+  src.loop = true;
+  filter.type = "bandpass";
+  filter.frequency.value = f * 2;
+  filter.Q.value = 2.8;
+  hum.type = "sine";
+  hum.frequency.value = f;
+
+  src.connect(filter);
+  filter.connect(env);
+  hum.connect(humGain);
+  humGain.connect(env);
+  route(s, env, pan, .20);
+
+  env.gain.setValueAtTime(.00001, t);
+  env.gain.linearRampToValueAtTime(.07, t + .05);
+  src.start(t);
+  hum.start(t);
+
+  s.brushes.set(id, {env, filter, nodes: [src, hum]});
+}
+
+function completion(s, t, pan) {
+  const full = t - s.lastLit >= 1.5;
+  s.lastLit = t;
+
+  if (full) {
+    const g = s.bed.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(1, t);
+    g.linearRampToValueAtTime(.43, t + .035);
+    g.setValueAtTime(.43, t + .50);
+    g.linearRampToValueAtTime(1, t + 1.50);
+
+    stone(s, t, pitch(0), -17, 0, 2.2, true);
+    gold(s, t, pitch(10), -18, pan, 2.8, true);
+    gold(s, t + .125, pitch(13), -20, pan - .12, 2.5, true);
+  }
+
+  gold(s, t + .25, pitch(15), full ? -19 : -23,
+       pan + .10, 2.3, true);
+  gold(s, t + .375, pitch(16), -25, pan - .10, 1.6, true);
+  gold(s, t + .50, pitch(18), -24, pan + .15, 2, true);
+  gold(s, t + .75, pitch(20), -31, pan, 2.3, true);
+}
+
+/* The restored instruments */
+
+function frequency(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+/*
+  A resonating partial with a short initial strike, an audible body
+  and a separate release. Only the three-orb demonstrations use it.
+*/
+
+function resonator(s, t, f, shape, amplitude, attack, body,
+                   release, pan, send, cutoff, bend = 0) {
+  const o = track(s, ac.createOscillator());
+  const env = gain(.00001);
+  const filter = ac.createBiquadFilter();
+
+  o.type = shape;
+  o.frequency.setValueAtTime(f * (1 + bend), t);
+
+  if (bend !== 0) {
+    o.frequency.exponentialRampToValueAtTime(f, t + .055);
+  }
+
+  filter.type = "lowpass";
+  filter.frequency.value = Math.min(cutoff, ac.sampleRate * .45);
+  filter.Q.value = .52;
+
+  const a = Math.max(.00003, amplitude);
+  const peak = t + attack;
+  const end = peak + body + release;
+
+  env.gain.setValueAtTime(.00001, t);
+  env.gain.linearRampToValueAtTime(a, peak);
+  env.gain.exponentialRampToValueAtTime(a * .34, peak + body);
+  env.gain.exponentialRampToValueAtTime(.00001, end);
+
+  o.connect(filter);
+  filter.connect(env);
+  route(s, env, pan, send);
+  o.start(t);
+  o.stop(end + .025);
+}
+
+function foundation(s, t, f, v, length, pan) {
+  const a = .134 * v;
+
+  resonator(s, t, f, "sine", a, .023,
+    .46 * length, .64 * length, pan, .145, 680, .013);
+
+  resonator(s, t, f * 2, "triangle", a * .43, .012,
+    .24 * length, .48 * length, pan, .13, 850);
+
+  partial(s, t, f * 3, "sine", a * .13,
+    .005, .16, pan, .07, 950);
+}
+
+function tongue(s, t, f, v, length, pan) {
+  const a = .096 * v;
+
+  resonator(s, t, f, "triangle", a, .008,
+    .27 * length, .67 * length, pan, .25, 1450, .0035);
+
+  resonator(s, t, f * 2, "sine", a * .32, .005,
+    .12 * length, .34 * length, pan, .21, 2200);
+
+  partial(s, t, f * 3.002, "sine", a * .14,
+    .003, .20, pan, .16, 2600);
+}
+
+function answer(s, t, f, v, length, pan) {
+  const a = .065 * v;
+
+  resonator(s, t, f, "sine", a, .034,
+    .22 * length, .86 * length, pan, .38, 2600);
+
+  resonator(s, t + .009, f * 2, "sine", a * .145,
+    .019, .09 * length, .35 * length,
+    pan - .08, .28, 3400);
+
+  partial(s, t, f * 3, "sine", a * .037,
+    .013, .19, pan, .17, 4400);
+}
+
+function songSound(s, e, t) {
+  const [seconds, type, x, y, id, k, v, length] = e;
+  const p = PARTS[id];
+
+  if (type === "voice") {
+    const f = frequency(p.notes[k]);
+
+    if (id === 0) foundation(s, t, f, v, length, p.pan);
+    if (id === 1) tongue(s, t, f, v, length, p.pan);
+    if (id === 2) answer(s, t, f, v, length, p.pan);
+
+    return;
+  }
+
+  if (type === "grain" && v > 0 && $("dots").checked) {
+    if (t - s.lastGrain < .25) return;
+    s.lastGrain = t;
+
+    const f = frequency([50, 57, 62][id]);
+    partial(s, t, f * 2, "sine", .012 * v,
+      .004, .17, p.pan, .09, 2300);
+    return;
+  }
+
+  if (type === "knock") {
+    const f = frequency(id === 1 ? 45 : 38);
+    partial(s, t, f * 2, "triangle", .025 * v,
+      .004, .16, p.pan, .055, 510);
+    partial(s, t, f * 4, "sine", .009 * v,
+      .003, .075, p.pan, .04, 1220);
+  }
+}
+
+/* Original by-hand and one-orb synthesis */
+
+function sound(s, e) {
+  const [seconds, type, x, y, id = 0, value] = e;
+  const t = Math.max(ac.currentTime + .002, s.start + seconds);
+
+  if (s.index >= 2) {
+    songSound(s, e, t);
+    return;
+  }
+
+  const pan = (x - .5) * .70;
+  const bias = s.index === 2 ? [1, 0, -1][id] || 0 : 0;
+  const n = (lo, hi) => note(y, lo, hi, bias);
+  const busy = s.index === 2 && seconds >= 5.5;
+  const trim = busy ? -2.5 : 0;
+
+  switch (type) {
+    case "pad":
+      stone(s, t, n(5, 8), -16 + trim, pan);
+      break;
+
+    case "dot":
+      if (!$("dots").checked) break;
+      if (value != null && value !== 1 && value % 4 !== 0) break;
+      if (t - s.lastDot < (busy ? .24 : .115)) break;
+      s.lastDot = t;
+      glass(s, t, n(10, 15), -34 + trim, pan, .09, .08);
+      break;
+
+    case "split":
+      glass(s, t, n(12, 17), -24 + trim, pan - .12, .35, .26);
+      glass(s, t, n(14, 19), -28 + trim, pan + .12, .28, .28);
+      if (value === 3)
+        glass(s, t, n(15, 20), -32 + trim, pan, .22);
+      break;
+
+    case "dead":
+      glass(s, t, n(10, 13), -31 + trim, pan, .38, .35);
+      break;
+
+    case "spin":
+      spinner(s, t, id, pan);
+      stone(s, t, pitch(5), -23 + trim, pan, .27);
+      break;
+
+    case "speed": {
+      const v = s.spins.get(id);
+      if (!v) break;
+      const level = clamp(value || 1, 1, 4);
+      v.filter.frequency.setTargetAtTime(220 + level * 155, t, .10);
+      v.lfo.frequency.setTargetAtTime(level * 2, t, .10);
+      v.env.gain.setTargetAtTime(
+        (v.shared ? .034 : .07) + level * .012, t, .10
+      );
+      break;
+    }
+
+    case "spinEnd":
+      releaseVoice(s.spins, id, t, .65);
+      break;
+
+    case "brush":
+      brush(s, t, id, n(6, 12), pan);
+      stone(s, t, n(6, 9), -28 + trim, pan, .14);
+      break;
+
+    case "dust": {
+      const v = s.brushes.get(id);
+      if (!v) break;
+      const amount = clamp(value ?? .5, 0, 1);
+      v.env.gain.setTargetAtTime(
+        (.007 + amount * .18) * (busy ? .72 : 1), t, .065
+      );
+      v.filter.frequency.setTargetAtTime(
+        500 + amount * 1300, t, .075
+      );
+      break;
+    }
+
+    case "brushEnd":
+      releaseVoice(s.brushes, id, t, .25);
+      glass(s, t, n(13, 15), -29 + trim, pan, .36, .30);
+      break;
+
+    case "stroke":
+      air(s, t, n(6, 12), value ?? .75, pan, .58);
+      break;
+
+    case "nudge":
+      stone(s, t, n(5, 11), -21, pan, .22);
+      break;
+
+    case "swipe":
+      glass(s, t, n(10, 15), -23, pan, .28);
+      break;
+
+    case "top":
+      stone(s, t, n(5, 8), -15 + trim, pan, .34);
+      break;
+
+    case "ring":
+      gold(s, t, n(12, 18), -21 + trim, pan, .70);
+      break;
+
+    case "turn":
+      stone(s, t, n(6, 9), -26 + trim, pan, .38);
+      air(s, t, n(5, 8), .22, pan, .35);
+      break;
+
+    case "home":
+      stone(s, t, n(7, 11), -18 + trim, pan, .28);
+      gold(s, t, n(10, 15), -23 + trim, pan, .58);
+      break;
+
+    case "base":
+      stone(s, t, pitch(0), -15 + trim, pan, .55);
+      break;
+
+    case "icon":
+      if (t - s.lastIcon < (busy ? .24 : .115)) break;
+      s.lastIcon = t;
+      glass(s, t, n(10, 20), -30 + trim, pan, .19, .32);
+      break;
+
+    case "flick":
+      partial(s, t, n(11, 14), "sine", db(-25 + trim),
+              .035, .28, pan, .25);
+      glass(s, t + .0625, n(16, 19), -32 + trim, pan, .22);
+      break;
+
+    case "try":
+      if (t - s.lastTry < (busy ? .30 : .11)) break;
+      s.lastTry = t;
+      glass(s, t, n(12, 15), -34 + trim, pan, .075, .08);
+      break;
+
+    case "kept":
+      gold(s, t, n(13, 18), -22 + trim, pan, .48);
+      break;
+
+    case "undo":
+      glass(s, t, n(10, 12), -30 + trim, pan, .12, .12);
+      break;
+
+    case "flickEnd":
+      glass(s, t, n(10, 13), -28 + trim, pan, .45, .30);
+      break;
+
+    case "lit":
+      completion(s, t, pan);
+      break;
+
+    case "spool":
+      partial(s, t, n(8, 10), "triangle", db(-23 + trim),
+              .07, .39, pan, .18, 1200);
+      glass(s, t, n(13, 15), -29 + trim, pan, .33);
+      break;
+
+    case "wire":
+      gold(s, t, n(12, 18), -19 + trim, pan, 1.12);
+      break;
+
+    case "spoolEnd":
+      stone(s, t, pitch(5), -18 + trim, pan, .28);
+      gold(s, t, pitch(10), -24 + trim, pan, .48);
+      break;
+
+    case "out":
+      releaseVoice(s.spins, id, t, .20);
+      releaseVoice(s.brushes, id, t, .20);
+      partial(s, t, pitch(3), "triangle", db(-22 + trim),
+              .04, .65, pan, .15, 500);
+      break;
+
+    case "in":
+      stone(s, t, pitch(0), -16 + trim, pan, .56);
+      break;
+
+    case "settle":
+      stone(s, t, pitch(3), -24 + trim, pan, .30);
+      break;
+  }
+}
+
+/* Lookahead scheduler */
+
+function tick() {
+  const s = run;
+  if (!s) return;
+
+  const now = ac.currentTime - s.start;
+
+  while (s.next < s.events.length &&
+         s.events[s.next][0] <= now + .12) {
+    const e = s.events[s.next++];
+    if (e[0] >= now - .10) sound(s, e);
+  }
+
+  if (now >= s.demo.duration) stop(true);
+}
+
+function clearRings() {
+  for (const row of ringCells) {
+    for (const cell of row) cell.classList.remove("sounding");
+  }
+}
+
+function stop(finished = false) {
+  token++;
+  const s = run;
+  run = null;
+
+  if (s) {
+    const t = ac.currentTime;
+    s.output.gain.cancelScheduledValues(t);
+    s.output.gain.setTargetAtTime(.00001, t, .015);
+
+    for (const source of s.sources) {
+      try { source.stop(t + .08) } catch {}
+    }
+
+    setTimeout(() => {
+      s.output.disconnect();
+      s.reverb.disconnect();
+      s.bed.disconnect();
+    }, 160);
+  }
+
+  cards.forEach(card => card.classList.remove("active"));
+  buttons.forEach(b => b.textContent = "Play");
+  $("stop").disabled = true;
+
+  $("current").textContent = finished ?
+    (s && s.index === 5 ? "Instrument restored" : "Cycle complete") :
+    "Stopped";
+
+  $("section").textContent = finished && s && s.index === 5 ?
+    "Three voices · Seven rings each · One song" :
+    "Each ring remembers one note.";
+
+  $("clock").textContent = finished && s ?
+    s.demo.duration.toFixed(2) + " s" : "0.00 s";
+
+  $("progressFill").style.width = finished ? "100%" : "0%";
+
+  clearRings();
+  draw(null, 0);
+}
+
+function updateLegend(song) {
+  const entries = song ? [
+    ["#b4bacc", "I · Stone"],
+    ["#e8bb70", "II · Tongue"],
+    ["#87dfff", "III · Glass"],
+    ["#789d9e", "Wire pulse"]
+  ] : [
+    ["#b4bacc", "Stone"],
+    ["#e8bb70", "Gold"],
+    ["#87dfff", "Light"],
+    ["#789d9e", "Dust"],
+    ["#8c9be2", "Motion"]
+  ];
+
+  $("legend").replaceChildren();
+
+  for (const [color, name] of entries) {
+    const item = document.createElement("span");
+    const swatch = document.createElement("i");
+    swatch.style.background = color;
+    item.append(swatch, document.createTextNode(name));
+    $("legend").append(item);
+  }
+}
+
+async function play(index) {
+  stop();
+  const request = ++token;
+
+  try {
+    initAudio();
+    await ac.resume();
+    if (request !== token) return;
+
+    const demo = DEMOS[index];
+    const s = newSession(demo, index);
+    run = s;
+
+    s.events = demo.events.slice().sort((a, b) => a[0] - b[0]);
+
+    cards[index].classList.add("active");
+    buttons[index].textContent = "Restart";
+    $("stop").disabled = false;
+    $("current").textContent = demo.name;
+    $("section").textContent = demo.caption ||
+      (index === 0 ? "Free time" : "One complete machine cycle");
+    $("log").replaceChildren();
+    updateLegend(index >= 2);
+    tick();
+  } catch (error) {
+    if (request !== token) return;
+    stop();
+    $("current").textContent = "Audio unavailable";
+    $("log").textContent = error.message;
+  }
+}
+
+buttons.forEach(b => {
+  b.addEventListener("click", () => play(Number(b.dataset.demo)));
+});
+
+$("stop").addEventListener("click", () => stop());
+
+$("volume").addEventListener("input", () => {
+  if (master) master.gain.setTargetAtTime(volume(), ac.currentTime, .025);
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && run) stop();
+});
+
+setInterval(tick, 25);
+
+/* Timeline and live event monitor */
+
+function logEvent(s, event) {
+  const [time, type, x, y, orb, value] = event;
+
+  if (type === "section") {
+    $("section").textContent = FINAL_SCORE[value].title;
+    return;
+  }
+
+  if (["dot", "dust", "try", "grain", "pulse"].includes(type)) return;
+  if (type === "icon" && value != null && value % 21 !== 0) return;
+
+  const entry = document.createElement("div");
+  entry.className = "entry";
+
+  let label = names[type] || type;
+  let who = "Orb " + (orb + 1);
+
+  if (type === "speed") label += " " + value;
+  if (type === "split") label += " ×" + (value || 2);
+
+  if (type === "voice") {
+    const p = PARTS[orb];
+    label = p.name + " · Ring " + (value + 1) +
+      " · " + pitchName(p.notes[value]);
+
+    const previous = s.illuminated[orb];
+    if (previous >= 0) {
+      ringCells[orb][previous].classList.remove("sounding");
+    }
+
+    s.illuminated[orb] = value;
+    s.litUntil[orb] = time + .52 * event[7];
+    ringCells[orb][value].classList.add("sounding");
+  }
+
+  if (type === "locked") {
+    who = "Line";
+    label = value === 4 ?
+      "Restored · D minor" : "Three voices aligned";
+  }
+
+  for (const text of [time.toFixed(2), who, label]) {
+    const cell = document.createElement("span");
+    cell.textContent = text;
+    entry.append(cell);
+  }
+
+  entry.lastChild.style.color = eventColor(event);
+  $("log").prepend(entry);
+
+  while ($("log").children.length > 6) {
+    $("log").lastChild.remove();
+  }
+}
+
+function draw(s, now) {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+  if (canvas.width !== Math.round(w * dpr) ||
+      canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const song = s && s.index >= 2;
+  const left = song ? 67 : 53;
+  const right = w - 12;
+  const width = right - left;
+  const span = w < 500 ? 5 : 8;
+  const head = left + width * .30;
+  const px = width / span;
+  const from = now - span * .30;
+  const to = from + span;
+  const top = 31;
+  const bottom = h - 20;
+  const lanes = song ? 3 : 1;
+  const laneH = (bottom - top) / lanes;
+
+  ctx.font = "10px ui-monospace, monospace";
+  ctx.textAlign = "center";
+
+  for (let i = Math.floor(from * 8); i <= Math.ceil(to * 8); i++) {
+    const x = head + (i / 8 - now) * px;
+    if (x < left || x > right) continue;
+
+    ctx.strokeStyle = i % 16 === 0 ? "#354960" :
+                      i % 4 === 0 ? "#23364a" : "#142235";
+    ctx.lineWidth = i % 16 === 0 ? 1.2 : .65;
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom);
+    ctx.stroke();
+
+    if (i % 8 === 0 && i >= 0) {
+      ctx.fillStyle = "#8498af";
+      ctx.fillText((i / 8) + "s", x, 19);
+    }
+  }
+
+  for (let j = 0; j < lanes; j++) {
+    const y = top + j * laneH;
+    ctx.strokeStyle = "#29394d";
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(right, y);
+    ctx.stroke();
+
+    ctx.fillStyle = song ? PARTS[j].color : "#8297af";
+    ctx.textAlign = "left";
+    ctx.fillText("ORB " + (j + 1), 8, y + 17);
+
+    if (song) {
+      ctx.fillText(PARTS[j].name, 8, y + 33);
+      const k = s.illuminated[j];
+      if (k >= 0 && s.litUntil[j] > now) {
+        ctx.font = "15px ui-monospace, monospace";
+        ctx.fillText(pitchName(PARTS[j].notes[k]), 8, y + 57);
+        ctx.font = "10px ui-monospace, monospace";
+      }
+    }
+
+    for (let k = 1; k < 5; k++) {
+      const gy = y + laneH * k / 5;
+      ctx.strokeStyle = "#17263a";
+      ctx.beginPath();
+      ctx.moveTo(left, gy);
+      ctx.lineTo(right, gy);
+      ctx.stroke();
+    }
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, width, bottom - top);
+  ctx.clip();
+
+  if (s) {
+    const active = new Map();
+
+    for (const e of s.events) {
+      const [time, type, x, y, id] = e;
+      const lane = lanes === 1 ? 0 : id;
+
+      if (time > to) break;
+      if (time < from - 8) continue;
+
+      const key = id + (
+        type === "spin" || type === "spinEnd" ? "s" : "b"
+      );
+
+      if (type === "spin" || type === "brush") {
+        active.set(key, e);
+      }
+
+      if (type === "spinEnd" || type === "brushEnd") {
+        const start = active.get(key);
+        if (start) {
+          const sx = head + (start[0] - now) * px;
+          const ex = head + (time - now) * px;
+          const sy = top + lane * laneH +
+                     12 + start[3] * (laneH - 24);
+
+          ctx.fillStyle = colors[material(start[1])] + "45";
+          ctx.fillRect(sx, sy - 2, ex - sx, 4);
+          active.delete(key);
+        }
+      }
+    }
+
+    for (const e of active.values()) {
+      const [time, type, x, y, id] = e;
+      const sx = head + (time - now) * px;
+      const sy = top + (lanes === 1 ? 0 : id) * laneH +
+                 12 + y * (laneH - 24);
+      ctx.fillStyle = colors[material(type)] + "45";
+      ctx.fillRect(sx, sy - 2, right - sx, 4);
+    }
+
+    for (const e of s.events) {
+      const [time, type, x, y, id, value, strength, sustain] = e;
+      if (time < from - 2) continue;
+      if (time > to) break;
+      if (type === "section") continue;
+
+      const tx = head + (time - now) * px;
+      const lane = lanes === 1 ? 0 : id;
+      const ty = top + lane * laneH + 12 + y * (laneH - 24);
+      const color = type === "grain" ? colors.dust : eventColor(e);
+      const age = now - time;
+      const small = ["dot", "icon", "dust", "try", "grain"].includes(type);
+
+      if (type === "locked") {
+        ctx.fillStyle = "#e8bb701c";
+        ctx.fillRect(tx - 3, top, 6, bottom - top);
+        continue;
+      }
+
+      if (type === "pulse") {
+        ctx.fillStyle = PARTS[id].color + "27";
+        ctx.fillRect(tx - 1, top + lane * laneH, 2, laneH);
+        continue;
+      }
+
+      if (type === "voice") {
+        const tail = px * sustain * [1.1, .94, 1.08][id];
+        const g = ctx.createLinearGradient(tx, 0, tx + tail, 0);
+        g.addColorStop(0, color + "7a");
+        g.addColorStop(1, color + "00");
+
+        ctx.globalAlpha = clamp(.25 + strength * .75, .25, 1);
+        ctx.fillStyle = g;
+        ctx.fillRect(tx, ty - 2, tail, 4);
+        ctx.globalAlpha = 1;
+      }
+
+      if (time < from) continue;
+
+      const radius = type === "voice" ?
+        2.4 + 3.1 * strength :
+        type === "lit" ? 7 : small ? 1.7 : 3.6;
+
+      if (type === "lit") {
+        ctx.fillStyle = "#e8bb701e";
+        ctx.fillRect(tx - 2, top + lane * laneH, 4, laneH);
+      }
+
+      ctx.globalAlpha = time > now ? .48 : .94;
+
+      if (type === "grain" && !strength) ctx.globalAlpha *= .45;
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(tx, ty, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (type === "voice" && w > 540) {
+        ctx.textAlign = "center";
+        ctx.font = "10px ui-monospace, monospace";
+        ctx.fillText(
+          pitchName(PARTS[id].notes[value]),
+          tx, ty - radius - 5
+        );
+      }
+
+      if (age >= 0 && age < .35) {
+        ctx.globalAlpha = (1 - age / .35) * .8;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(tx, ty, radius + 3 + age * 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  const glow = ctx.createLinearGradient(head - 12, 0, head + 12, 0);
+  glow.addColorStop(0, "#89e6ff00");
+  glow.addColorStop(.5, "#89e6ff25");
+  glow.addColorStop(1, "#89e6ff00");
+  ctx.fillStyle = glow;
+  ctx.fillRect(head - 12, top, 24, bottom - top);
+
+  ctx.strokeStyle = "#a7edff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(head, top);
+  ctx.lineTo(head, bottom);
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (!s) {
+    ctx.fillStyle = "#8da3b9";
+    ctx.textAlign = "center";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Waiting for the first pulse", w / 2 + 12, h / 2);
+  }
+}
+
+function frame() {
+  const s = run;
+
+  if (s) {
+    const now = Math.max(0, ac.currentTime - s.start);
+
+    $("clock").textContent = now.toFixed(2) + " s";
+    $("progressFill").style.width =
+      Math.min(100, now / s.demo.duration * 100) + "%";
+
+    while (s.shown < s.events.length &&
+           s.events[s.shown][0] <= now) {
+      logEvent(s, s.events[s.shown++]);
+    }
+
+    for (let id = 0; id < 3; id++) {
+      const k = s.illuminated[id];
+      if (k >= 0 && s.litUntil[id] < now) {
+        ringCells[id][k].classList.remove("sounding");
+        s.illuminated[id] = -1;
+      }
+    }
+
+    draw(s, now);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener("resize", () => {
+  if (!run) draw(null, 0);
+});
+
+draw(null, 0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

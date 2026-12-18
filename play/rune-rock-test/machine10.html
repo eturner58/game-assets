@@ -1730,16 +1730,17 @@ function createSim() {
   return sim;
 }
 
-const SIM_MACHINE_VERSION=5;
+const SIM_MACHINE_VERSION=6;
 const MACHINE_PARTS=['spinner','brush','presser','turner','base','flicker'];
-const MACHINE_MAX={spinner:1,brush:7,presser:1,turner:3,base:1,flicker:3,spool:1};
+const MACHINE_MAX={spinner:1,brush:7,presser:1,turner:3,base:1,flicker:3,spool:1,loader:1};
 const MACHINE_BENCH={
   pad:[-5,7],starter:[-4,7],
   spinner:[[-5,3]],presser:[[0,-6]],base:[[0,6]],
   brush:[[-5,-3],[-5,-5],[-5,-1],[-5,-7],[-5,1],[-3,-7],[-3,-5]],
   turner:[[5,-3],[5,-5],[5,-1]],
   flicker:[[5,3],[5,5],[5,1]],
-  spool:[[2,7]]
+  spool:[[2,7]],
+  loader:[[-5,5]]
 };
 const MACHINE_PULSE_SPEED=8.5/60;
 const MACHINE_MAX_PULSES=48;
@@ -1763,9 +1764,9 @@ const MACHINE_REPEAT_GAP=30;
 const MACHINE_DELAY_TICKS=60;
 const MACHINE_BEAT=60;
 const MACHINE_COMBOS=['metronome','sorter'];
-const LINE_PARTS=['spinner','brush','presser','turner','base','flicker','spool'];
+const LINE_PARTS=['spinner','brush','presser','turner','base','flicker','spool','loader'];
 const MACHINE_SPOOL_STEP=1/30;
-const LINE_VERSION=1;
+const LINE_VERSION=2;
 const LINE_STANDS=3;
 const LINE_LAT=4;
 const LINE_INPUT_COL=[2,6,10];
@@ -1818,7 +1819,7 @@ function createMachine(sim,options) {
   const parts={};
   const copies={brush:1,turner:1,flicker:1};
   const spin={on:false,angle:0,omega:0,level:1,quiet:0};
-  const acted={starter:0,brush:0,presser:0,spinner:0,turner:0,base:0,flicker:0,spool:0};
+  const acted={starter:0,brush:0,presser:0,spinner:0,turner:0,base:0,flicker:0,spool:0,loader:0};
   const counts={hands:0,taps:0,pulseCount:0,reached:0,runs:0,rev:0,thinned:0,relics:0,earned:0};
   const spooled=new Uint8Array(ringList.length);
   const guests=[];
@@ -2293,7 +2294,7 @@ function createMachine(sim,options) {
   }
 
   function liftAction(lp,source) {
-    if (!sim.done) {
+    if (opts.spool?!isSpent():!sim.done) {
       emit('liftWaits',{c:lp.c,r:lp.r,source});
       return false;
     }
@@ -2319,6 +2320,7 @@ function createMachine(sim,options) {
     if (!part) return true;
     const kind=part.kind;
     if (kind==='spool') return !sim.done;
+    if (kind==='loader') return !isSpent();
     if (sim.phase==='clean') return !(kind==='spinner'||kind==='brush');
     if (sim.phase==='rings') return !(kind==='spinner'||kind==='turner'||kind==='presser');
     if (kind==='flicker') return !sim.basePressed;
@@ -2504,6 +2506,7 @@ function createMachine(sim,options) {
     else if (kind==='brush') brushPulse(name);
     else if (kind==='turner') turnerPulse(name);
     else if (kind==='spool') spoolPulse(name);
+    else if (kind==='loader') loaderPulse(name);
     else flickerPulse(name);
   }
 
@@ -2846,8 +2849,39 @@ function createMachine(sim,options) {
 
   function finishUnspool() {
     emit('unspoolDone',{});
+  }
+
+  function isSpent() {
+    return sim.done&&nextUnspooled()<0;
+  }
+
+  function loadWhy() {
+    if (!sim.done) return 'the relic is not fully lit';
+    if (nextUnspooled()>=0) return 'the relic is not fully unspooled';
+    return null;
+  }
+
+  function loaderPulse(name) {
+    const why=loadWhy();
+    if (why) {
+      emit('loadRefused',{reason:why,source:'pulse'});
+      return;
+    }
+    emit('loaded',{name,source:'pulse'});
     advanceRelic();
-    if (opts.spool) feed();
+  }
+
+  function handLoad() {
+    const why=loadWhy();
+    if (why) {
+      emit('loadRefused',{reason:why,source:'hand'});
+      return why;
+    }
+    record({tick:sim.ticks,kind:'handLoad'});
+    counts.hands++;
+    emit('loaded',{name:'hand',source:'hand'});
+    advanceRelic();
+    return null;
   }
 
   function spoolPulse(name) {
@@ -3176,6 +3210,7 @@ function createMachine(sim,options) {
       case 'cycle': return cycle(a.c,a.r);
       case 'copies': return setCopies(a.tool,a.n);
       case 'handUnspool': return handUnspool(a.row);
+      case 'handLoad': return handLoad();
       case 'tapPart': return tapPart(a.c,a.r);
       case 'tapStarter': return tapStarter();
       case 'spawn': return spawnPulse(a.fc,a.fr,a.tc,a.tr);
@@ -3294,7 +3329,7 @@ function createMachine(sim,options) {
     configure,config,setSegments,lay,unlay,clear,allowed,
     tapStarter,spawnPulse,tapTool,place,remove,cycle,setPlaced,placedList,tapPart,trayLeft,gateOpen,placed,bondList,combos,metros,
     setLimit(n) { partLimit=n; },
-    setCopies,namesOf,feed,snapshot,restore,lendBrush,pulseGuest,dropGuest,dustLeft,needsBrush,handUnspool,spooled,guests,ringWire,
+    setCopies,namesOf,feed,snapshot,restore,lendBrush,pulseGuest,dropGuest,dustLeft,needsBrush,handUnspool,handLoad,isSpent,spooled,guests,ringWire,
     wipe,strokeStart,strokeEnd,handStroke,handTurn,handSwap,handPress,
     apply,step,newRock,hash,exportReplay,runReplay,dim,rowLat,
     drainEvents() {
@@ -4971,6 +5006,7 @@ function syncSim() {
 }
 
 function syncVisual() {
+  if (swapHold(boundK)) return;
   for (let i=0;i<tiles.length;i++) {
     const tile=tiles[i];
     const view=views[sim.pieceAt[i]];
@@ -6310,7 +6346,7 @@ function makeArm(anchor,rest,withBrush) {
   const arm={
     anchor:new THREE.Vector3(anchor[0],anchor[1],anchor[2]),
     rest:new THREE.Vector3(rest[0],rest[1],rest[2]),
-    h:0,d:0,post:0,shown:false,
+    h:0,d:0,post:0,shown:false,on:true,clear:0,
     rod:standPart(new THREE.CylinderGeometry(.045,.045,1,10),standSteel,0,0,0),
     joint:standPart(new THREE.SphereGeometry(.1,14,10),standDeep,anchor[0],anchor[1],anchor[2]),
     pad:withBrush?
@@ -6485,13 +6521,19 @@ stands3[0]={
   mach:standMach()
 };
 for (const k of [1,2]) stands3[k]={relic:cloneRelic(),stand:cloneStand(),mach:standMach()};
-for (let i=0;i<2;i++) {
+for (let i=0;i<3;i++) {
   const spare=cloneRelic();
   spare.rock.visible=false;
   spareRelics.push(spare);
 }
 
+const tipClear=new THREE.Vector3();
+
 function placeArm(arm,tip) {
+  if (arm.clear>0) {
+    tipClear.lerpVectors(tip,arm.anchor,arm.clear);
+    tip=tipClear;
+  }
   placeRod(arm.rod,arm.anchor,tip);
   arm.pad.quaternion.copy(arm.rod.quaternion);
   if (arm.bristle) {
@@ -6833,6 +6875,7 @@ function updateShine(now) {
 }
 
 function updateTiles(now,dt,pulseY,breathClock) {
+  if (swapHold(boundK)) return;
   for (let i=0;i<tiles.length;i++) {
     const tile=tiles[i];
     const waiting=now<tile.waveAt;
@@ -7472,6 +7515,13 @@ function handleMachineEvents(now) {
     } else if (e.type==='unspooled') {
       ovPop('+'+e.gain+' wire',cx,cy-screenRadius*.25);
       blip(700,.04,.1,'sine',1000);
+    } else if (e.type==='unspoolDone') {
+      toolHint('Spent. Flick the relic out, or tap the loader.');
+    } else if (e.type==='loadRefused') {
+      blip(330,.04,.05,'triangle',200);
+      toolHint('The loader waits: '+e.reason+'.');
+    } else if (e.type==='loaded') {
+      blip(520,.05,.1,'sine',760);
     } else if (e.type==='spoolRefused') {
       blip(330,.04,.05,'triangle',200);
       toolHint(e.reason);
@@ -8577,6 +8627,17 @@ function drawGlyph(c,name,x,y) {
     c.arc(x,y,2,0,TAU);
     c.moveTo(x+5.5,y);
     c.lineTo(x+9,y+5);
+  } else if (name==='loader') {
+    c.moveTo(x-6,y-3);
+    c.lineTo(x+6,y-3);
+    c.moveTo(x+3,y-6);
+    c.lineTo(x+6,y-3);
+    c.lineTo(x+3,y);
+    c.moveTo(x+6,y+4);
+    c.lineTo(x-6,y+4);
+    c.moveTo(x-3,y+1);
+    c.lineTo(x-6,y+4);
+    c.lineTo(x-3,y+7);
   } else if (name==='flicker') {
     c.moveTo(x-6,y+5);
     c.lineTo(x+6,y-5);
@@ -8763,10 +8824,12 @@ const machineApi={
   set scale(value) { mach.scale=Math.max(.02,Number(value)||1); }
 };
 function setArm(arm,on) {
-  arm.rod.visible=on;
-  arm.joint.visible=on;
-  arm.pad.visible=on;
-  if (arm.bristle) arm.bristle.visible=on;
+  arm.on=on;
+  const v=on&&arm.clear<.99;
+  arm.rod.visible=v;
+  arm.joint.visible=v;
+  arm.pad.visible=v;
+  if (arm.bristle) arm.bristle.visible=v;
 }
 
 let armsOwned='';
@@ -8961,12 +9024,41 @@ function resetRelicVisual(rel) {
   for (const cap of rel.caps) cap.position.y=0;
 }
 
+const SW_RETRACT=220;
+const SW_OUT=900;
+const SW_IN=900;
+const SW_EXTEND=220;
+const SW_TOTAL=SW_RETRACT+SW_OUT+SW_IN+SW_EXTEND;
+const SW_LIFT=.12;
+
+function swapHold(k) {
+  const s=stands3[k].swap;
+  return !!s&&s.hold;
+}
+
+function ovFinishSwap(k) {
+  const st=stands3[k];
+  if (!st.swap) return;
+  for (let i=departing.length-1;i>=0;i--) {
+    if (departing[i].k!==k) continue;
+    departing[i].relic.rock.visible=false;
+    spareRelics.push(departing[i].relic);
+    departing.splice(i,1);
+  }
+  st.swap=null;
+  for (const arm of st.stand.allArms) {
+    arm.clear=0;
+    setArm(arm,arm.on);
+  }
+  dirty=true;
+}
+
 function ovSwapRelic(k,now) {
   const st=stands3[k];
+  ovFinishSwap(k);
   const seen=k===focus||ov.zt<.999;
   if (!seen||!spareRelics.length) {
     resetRelicVisual(st.relic);
-    ov.slide[k]=-1e5;
     bindVis(boundK);
     return;
   }
@@ -8974,9 +9066,34 @@ function ovSwapRelic(k,now) {
   departing.push({relic:st.relic,k,t0:now});
   st.relic=next;
   resetRelicVisual(next);
-  next.rock.visible=true;
-  ov.slide[k]=now;
-  bindVis(boundK);
+  next.rock.visible=false;
+  const keep=boundK;
+  bindVis(k);
+  syncVisual();
+  bindVis(keep);
+  st.swap={t0:now,hold:true};
+}
+
+function ovSwapTick(now) {
+  for (let k=0;k<3;k++) {
+    const st=stands3[k];
+    const sw=st.swap;
+    if (!sw) continue;
+    const t=now-sw.t0;
+    if (t>=SW_TOTAL) {
+      ovFinishSwap(k);
+      continue;
+    }
+    sw.hold=t<SW_RETRACT+SW_OUT+SW_IN;
+    let clear=1;
+    if (t<SW_RETRACT) clear=smooth(t/SW_RETRACT);
+    else if (t>=SW_TOTAL-SW_EXTEND) clear=1-smooth((t-(SW_TOTAL-SW_EXTEND))/SW_EXTEND);
+    for (const arm of st.stand.allArms) {
+      arm.clear=clear;
+      setArm(arm,arm.on);
+    }
+    dirty=true;
+  }
 }
 
 function setArmsFor(m,a) {
@@ -9053,32 +9170,49 @@ function ovMini(now,dt,pulseY,breathClock) {
   dirty=true;
 }
 
+function ovRailAt(k,now,f,X,Y) {
+  const dist=(ov.portrait?X+f*screenRadius+10:Y+f*screenRadius+10)/screenRadius;
+  const sw=stands3[k].swap;
+  const t=sw?now-sw.t0:-1;
+  let newOff=0,newLift=0,newShown=true;
+  if (sw) {
+    if (t<SW_RETRACT+SW_OUT) {
+      newShown=false;
+    } else if (t<SW_RETRACT+SW_OUT+SW_IN) {
+      const p=(t-SW_RETRACT-SW_OUT)/SW_IN;
+      newOff=1-smooth(p);
+      newLift=SW_LIFT*f*(1-smooth(clamp((p-.75)/.25,0,1)));
+    }
+  }
+  return {dist,newOff,newLift,newShown};
+}
+
 function ovPlace(now) {
   const cam=ovCam();
   const f=cam.s*ov.pp/MP*(1+(3.5*MP/screenRadius-1)*(1-smooth(ov.zt)));
   const zin=ov.zt>=.9995;
+  const dx=ov.portrait?-1:0,dy=ov.portrait?0:1;
   for (let k=0;k<3;k++) {
     const st=stands3[k];
     const show=k===focus||(!zin&&state!=='start');
     const [X,Y]=ovPt(cam,...ovStandPos(k));
     const wx=(X-cx)/screenRadius,wy=-(Y-cy)/screenRadius;
-    const age=clamp((now-ov.slide[k])/650,0,1);
-    const slide=(1-smooth(age))*3.8*f;
+    const rail=ovRailAt(k,now,f,X,Y);
     const rk=st.relic.rock;
-    rk.visible=show;
-    rk.position.set(wx+slide,wy,0);
+    rk.visible=show&&rail.newShown;
+    rk.position.set(wx+dx*rail.newOff*rail.dist,wy+dy*rail.newOff*rail.dist+rail.newLift,0);
     rk.scale.set(f,f,f);
     const sg=st.stand.group;
     sg.visible=show;
     sg.position.set(wx,wy,0);
     sg.scale.set(f,f,f);
-    if (slide>.001) dirty=true;
+    if (st.swap) dirty=true;
   }
   for (let i=departing.length-1;i>=0;i--) {
     const d=departing[i];
-    const age=clamp((now-d.t0)/650,0,1);
+    const t=now-d.t0;
     const rk=d.relic.rock;
-    if (age>=1) {
+    if (t>=SW_RETRACT+SW_OUT) {
       rk.visible=false;
       spareRelics.push(d.relic);
       departing.splice(i,1);
@@ -9087,8 +9221,15 @@ function ovPlace(now) {
     }
     const [X,Y]=ovPt(cam,...ovStandPos(d.k));
     const wx=(X-cx)/screenRadius,wy=-(Y-cy)/screenRadius;
+    const rail=ovRailAt(d.k,now,f,X,Y);
+    let off=0,lift=0;
+    if (t>=SW_RETRACT) {
+      const p=(t-SW_RETRACT)/SW_OUT;
+      off=smooth(p);
+      lift=SW_LIFT*f*smooth(clamp(p/.25,0,1));
+    }
     rk.visible=d.k===focus||!zin;
-    rk.position.set(wx-smooth(age)*3.8*f,wy,0);
+    rk.position.set(wx+dx*off*rail.dist,wy+dy*off*rail.dist+lift,0);
     rk.scale.set(f,f,f);
     dirty=true;
   }
@@ -9225,6 +9366,7 @@ function ovFrame(now,dt) {
   }
   zoomBtn.hidden=state==='start';
   if (ov.zt<1) dirty=true;
+  ovSwapTick(now);
   for (let i=ov.pops.length-1;i>=0;i--) if (now-ov.pops[i].t0>1200) ov.pops.splice(i,1);
   for (let x=0;x<2;x++) {
     const sw=bench.swings[x];
@@ -9661,7 +9803,20 @@ function ovStandAt(x,y,grow) {
   return -1;
 }
 
+function ovLoaderPos(k) {
+  const cam=ovCam();
+  const f=cam.s*ov.pp/MP;
+  const port=bench.stands[k].machine.ports.loader;
+  const [X,Y]=ovPt(cam,...ovStandPos(k));
+  return [X+(mX(port[0])-cx)*f,Y+(mY(port[1])-cy)*f];
+}
+
 function ovHit(x,y) {
+  const lr=Math.max(ov.pp*1.2,18);
+  for (let k=0;k<LINE_STANDS;k++) {
+    const p=ovLoaderPos(k);
+    if (Math.hypot(x-p[0],y-p[1])<lr) return {kind:'loader',k};
+  }
   const tol=Math.max(ov.pp*1.8,16);
   const node=ovNodeAt(x,y,tol);
   if (node) {
@@ -9676,12 +9831,47 @@ function ovHit(x,y) {
   return {kind:'none'};
 }
 
+const flick={id:-1,x0:0,y0:0};
+
+function flickDown(event) {
+  if (ov.zt<1||event.target!==canvas||ov.hand||flick.id!==-1) return;
+  if (state!=='playing'&&state!=='shine') return;
+  if (!machine.isSpent()||stands3[focus].swap) return;
+  if (Math.hypot(event.clientX-cx,event.clientY-cy)>screenRadius*1.08) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  flick.id=event.pointerId;
+  flick.x0=event.clientX;
+  flick.y0=event.clientY;
+}
+
+function flickMove(event) {
+  if (event.pointerId!==flick.id) return;
+  const dx=event.clientX-flick.x0,dy=event.clientY-flick.y0;
+  const along=ov.portrait?-dx:-dy;
+  const across=Math.abs(ov.portrait?dy:dx);
+  if (along<Math.max(34,screenRadius*.4)||across>=along) return;
+  flick.id=-1;
+  const why=machine.handLoad();
+  if (why) {
+    toolHint(why);
+    return;
+  }
+  vibrate(14);
+  mach.last.did='flicked the relic out';
+}
+
+function flickUp(event) {
+  if (event.pointerId===flick.id) flick.id=-1;
+}
+
 function ovDown(event) {
   if (state!=='playing'&&state!=='shine') return;
   if (event.target.closest&&event.target.closest('button')) return;
   if (event.pointerType==='mouse'&&event.button!==0) return;
   if (ov.zt>.02||ov.goal>0) {
     handDown(event);
+    flickDown(event);
     return;
   }
   if (ov.touch) return;
@@ -9791,6 +9981,14 @@ function ovUp(event,cancelled) {
   const hit=t.hit;
   if (hit.kind==='stand') {
     ovZoomTo(hit.k);
+  } else if (hit.kind==='loader') {
+    const m=bench.stands[hit.k].machine;
+    if (m.dim('loader')) {
+      ovMsg('The loader waits until every ring line is off the relic.');
+      blip(330,.04,.05,'triangle',200);
+    } else {
+      m.tapTool('loader');
+    }
   } else if (hit.kind==='pad') {
     ovFirePad();
   } else if (hit.kind==='swing') {
@@ -9901,14 +10099,17 @@ document.addEventListener('pointerdown',ovDown,true);
 document.addEventListener('pointermove',event=>{
   ovMove(event);
   handMove(event);
+  flickMove(event);
 });
 document.addEventListener('pointerup',event=>{
   ovUp(event,false);
   handUp(event);
+  flickUp(event);
 });
 document.addEventListener('pointercancel',event=>{
   ovUp(event,true);
   handUp(event);
+  flickUp(event);
 });
 
 const lineApi={
@@ -9951,6 +10152,21 @@ const lineApi={
     });
   },
   get departing() { return departing.length; },
+  get spent() { return bench.stands.map(st=>st.machine.isSpent()); },
+  loaderPos(k) { const p=ovLoaderPos(k); return {x:p[0],y:p[1]}; },
+  get bodies() {
+    const out=[];
+    stands3.forEach((st,k)=>{
+      const r=st.relic.rock;
+      if (r.visible) out.push({k,x:cx+r.position.x*screenRadius,y:cy-r.position.y*screenRadius,r:r.scale.x*screenRadius,old:false});
+    });
+    for (const d of departing) {
+      const r=d.relic.rock;
+      if (r.visible) out.push({k:d.k,x:cx+r.position.x*screenRadius,y:cy-r.position.y*screenRadius,r:r.scale.x*screenRadius,old:true});
+    }
+    return out;
+  },
+  get swapping() { return stands3.map(st=>!!st.swap); },
   get done() { return bench.stands.map(st=>st.sim.done); },
   get spooled() { return bench.stands.map(st=>Array.from(st.machine.spooled)); },
   get rocks() { return bench.stands.map(st=>st.machine.rock); },

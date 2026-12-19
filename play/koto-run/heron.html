@@ -1195,7 +1195,7 @@ globalThis.KH = KH;
       for (var k = Math.round(wv.from * 4); k < Math.round(wv.to * 4); k++) s += inRange(song.stills, k / 4) ? 0.6 : 1;
       if (s > maxW) maxW = s;
     });
-    pt = Math.min(15, (ch - TRAYH - 6 - 28 - 40) / maxW);
+    pt = Math.min(20, (ch - TRAYH - 6 - 28 - 40) / maxW);
     wyT = new Float64Array(TICKS + 1);
     var k2;
     for (k2 = 0; k2 <= DROP_TICK; k2++) wyT[k2] = k2 / 4 * rowC;
@@ -1513,20 +1513,10 @@ globalThis.KH = KH;
 
   /* ---------- drawing ---------- */
 
-  var PAL = 32;
-  var BG = [];
-  var STRC = [];
-  (function () {
-    for (var i = 0; i <= PAL; i++) {
-      var q = i / PAL;
-      BG.push('rgb(' + Math.round(20 + 52 * q) + ',' + Math.round(16 + 20 * q) + ',13)');
-      STRC.push('rgb(' + Math.round(225 + 30 * q) + ',' + Math.round(212 + 8 * q) + ',' + Math.round(186 - 20 * q) + ')');
-    }
-  })();
+  var BG = 'rgb(20,16,13)';
+  var STRING_COL = 'rgb(225,212,186)';
   var NOTE_COL = ['#ff7a59', '#ffb347', '#e8e06a', '#6fd6a0', '#6cb8ff', '#b79bff', '#ff8fc0'];
   var RUN_COL = ['#fff0c8', '#ff7a59', '#3fd0c8'];
-  var BAR_COL = '#c9964a';
-  var BOUNCE_COL = '#ff7a59';
   var IVORY = '#f4ead2';
   var GOLD = '#ffcf57';
   var TR = 18;
@@ -1668,7 +1658,6 @@ globalThis.KH = KH;
     heatV += (heatT - heatV) * (1 - Math.exp(-dt * (heatT > heatV ? 9 : 5)));
     var drainT = (dr && dr.fail && vt > dr.tColl && stage === 'drop') ? 0.85 : 0;
     drain += (drainT - drain) * (1 - Math.exp(-dt * (drainT > drain ? 3 : 2)));
-    var hi = Math.round(heatV * PAL);
 
     while (lightI < lights.length && lights[lightI].t <= vt) {
       var n = lights[lightI++];
@@ -1680,7 +1669,7 @@ globalThis.KH = KH;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
-    c.fillStyle = BG[hi];
+    c.fillStyle = BG;
     c.fillRect(0, 0, cw, ch);
     if (shake > 0.05) c.translate(shake * Math.sin(vt * 173), shake * Math.cos(vt * 131));
 
@@ -1734,7 +1723,7 @@ globalThis.KH = KH;
       var amp = age < 0.7 ? (lastSpr[s] ? 5 : 3.5) * Math.min(1, lastGain[s] + 0.3) * Math.exp(-age * (lastSpr[s] ? 9 : 5)) : 0;
       var blur = lastSpr[s] && age < 0.4 ? 1 : 0;
       for (var pass2 = blur ? -1 : 0; pass2 <= (blur ? 1 : 0); pass2 += 1) {
-        c.strokeStyle = STRC[hi];
+        c.strokeStyle = STRING_COL;
         c.globalAlpha = blur ? (pass2 === 0 ? 0.6 : 0.28) : 0.6;
         c.lineWidth = 3 - s * 0.25;
         c.beginPath();
@@ -1808,8 +1797,7 @@ globalThis.KH = KH;
       }
     }
 
-    var barW = q.G * 0.84;
-    var barH = Math.max(6, pt * 0.86);
+    var ringD = Math.min(ring, pt * 0.42);
     var lo2 = Math.max(kLo, DROP_TICK);
     var hit = dr ? dr.hit : null;
     for (k = lo2; k <= kHi && k < TICKS; k++) {
@@ -1820,30 +1808,17 @@ globalThis.KH = KH;
       var played = dr && vt >= tk && !(dr.fail && k / 4 >= dr.bColl);
       for (var rj = 0; rj < row2.length; rj++) {
         var s2 = row2[rj];
-        var bx = sx(s2) - barW / 2;
-        var by = cy2 - barH / 2;
-        var ht = hit ? hit[k * 8 + s2] : undefined;
-        var twice = (k > 0 && TARGET[k - 1].indexOf(s2) >= 0) || (k + 1 < TICKS && TARGET[k + 1].indexOf(s2) >= 0);
-        var barCol = twice ? BOUNCE_COL : BAR_COL;
-        if (played && ht === undefined) {
-          c.strokeStyle = barCol;
-          c.globalAlpha = 0.55;
-          c.lineWidth = 2;
-          c.strokeRect(bx + 1, by + 1, barW - 2, barH - 2);
-          c.globalAlpha = 1;
-        } else if (played) {
-          var ag = vt - ht;
-          c.fillStyle = '#fff4d8';
-          c.fillRect(bx, by, barW, barH);
-          if (ag < 0.4) {
-            c.globalAlpha = (1 - ag / 0.4) * 0.5;
-            c.fillStyle = barCol;
-            c.fillRect(bx - 3, by - 3, barW + 6, barH + 6);
-            c.globalAlpha = 1;
-          }
+        c.beginPath();
+        c.arc(sx(s2), cy2, ringD, 0, 6.2832);
+        if (played && hit && hit[k * 8 + s2] !== undefined) {
+          c.fillStyle = NOTE_COL[s2];
+          c.fill();
         } else {
-          c.fillStyle = barCol;
-          c.fillRect(bx, by, barW, barH);
+          c.globalAlpha = played ? 0.45 : 1;
+          c.lineWidth = 2;
+          c.strokeStyle = NOTE_COL[s2];
+          c.stroke();
+          c.globalAlpha = 1;
         }
       }
     }
@@ -1989,7 +1964,7 @@ globalThis.KH = KH;
       c.globalCompositeOperation = 'source-over';
     }
 
-    c.fillStyle = BG[0];
+    c.fillStyle = BG;
     c.fillRect(0, 0, cw, q.bt - 2);
     c.fillStyle = 'rgba(240, 225, 195, 0.55)';
     c.font = '600 10px system-ui, sans-serif';

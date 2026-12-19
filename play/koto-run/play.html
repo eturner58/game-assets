@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Koto Run</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14100d; }
+  body {
+    color: #f0e4cc; font: 16px/1.3 system-ui, sans-serif;
+    background: linear-gradient(#0e0a08, #241810) fixed;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #app {
+    height: 100vh; height: 100dvh; max-width: 430px; margin: 0 auto; padding: 6px 10px 8px;
+    box-sizing: border-box; display: flex; flex-direction: column;
+  }
+  header { flex: none; height: 40px; display: flex; align-items: center; gap: 6px; }
+  header h1 {
+    flex: 1; margin: 0; text-align: center; font-size: 17px; color: #f0d9a8; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  header h1 small { font-size: 13px; font-weight: 500; color: #b8a888; margin-left: 8px; }
+  .nav {
+    flex: none; width: 48px; height: 40px; border-radius: 20px; border: 2px solid #f0d9a8;
+    background: transparent; color: #f0d9a8; font: 600 20px system-ui, sans-serif; padding: 0;
+    cursor: pointer; touch-action: manipulation;
+  }
+  #instr { flex: none; min-height: 34px; margin: 2px 0 4px; font-size: 13px; line-height: 1.3; color: #dccfb4; text-align: center; }
+  #stage { position: relative; flex: 1; min-height: 0; touch-action: none; }
+  #board { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none; border-radius: 8px; }
+  #dev {
+    position: absolute; right: 2px; top: 2px; max-width: 70%; font: 10px/1.3 monospace; color: #9fe8c8;
+    background: rgba(0, 0, 0, 0.6); padding: 2px 4px; border-radius: 4px; pointer-events: none;
+  }
+  #result { flex: none; height: 22px; line-height: 22px; margin: 4px 0; text-align: center; font-size: 15px; color: #f0d9a8; }
+  #bar { flex: none; display: flex; gap: 10px; }
+  #bar button {
+    flex: 1; min-height: 52px; border-radius: 26px; border: 2px solid #f0d9a8; cursor: pointer;
+    font: 600 18px system-ui, sans-serif; touch-action: manipulation;
+  }
+  #play { background: #f0d9a8; color: #1a120c; }
+  #nextlevel { background: transparent; color: #f0d9a8; display: none; }
+  #bar button:active, .nav:active { filter: brightness(1.15); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button type="button" class="nav" id="prev" aria-label="Previous level">&lsaquo;</button>
+    <h1><span id="title"></span><small id="count"></small></h1>
+    <button type="button" class="nav" id="next" aria-label="Next level">&rsaquo;</button>
+  </header>
+  <div id="instr"></div>
+  <div id="stage">
+    <canvas id="board"></canvas>
+    <div id="dev" hidden></div>
+  </div>
+  <div id="result"></div>
+  <div id="bar">
+    <button type="button" id="play">Play</button>
+    <button type="button" id="nextlevel">Next level</button>
+  </div>
+</div>
+<script id="rules">
+'use strict';
+function simulate(level, pieces) {
+  const N = level.strings, beats = level.beats;
+  const wall = (g, t) => pieces.some(p => p.kind === 'wall' && p.gap === g && t >= p.from && t <= p.to);
+  const bridge = (s, t) => pieces.some(p => p.kind === 'bridge' && p.string === s && p.beat === t);
+  const rs = level.runners.map(r => ({ gap: r.gap, dir: r.dir }));
+  const out = [];
+  for (let t = 0; t < beats; t++) {
+    const sounded = new Set();
+    for (const r of rs) {
+      const s = r.dir > 0 ? r.gap : r.gap - 1;
+      r.gap += r.dir;
+      if (!bridge(s, t)) sounded.add(s);
+      if (r.gap === 0 || r.gap === N || wall(r.gap, t)) r.dir = -r.dir;
+    }
+    out.push([...sounded].sort((a, b) => a - b));
+  }
+  return out;
+}
+
+function trace(level, pieces) {
+  const N = level.strings, beats = level.beats;
+  const wall = (g, t) => pieces.some(p => p.kind === 'wall' && p.gap === g && t >= p.from && t <= p.to);
+  const bridge = (s, t) => pieces.some(p => p.kind === 'bridge' && p.string === s && p.beat === t);
+  const rs = level.runners.map(r => ({ gap: r.gap, dir: r.dir }));
+  const out = rs.map(() => []);
+  for (let t = 0; t < beats; t++) {
+    rs.forEach((r, i) => {
+      const s = r.dir > 0 ? r.gap : r.gap - 1;
+      const fromGap = r.gap;
+      r.gap += r.dir;
+      const sounded = !bridge(s, t);
+      const turnedAfter = r.gap === 0 || r.gap === N || wall(r.gap, t);
+      if (turnedAfter) r.dir = -r.dir;
+      out[i].push({ beat: t, string: s, fromGap: fromGap, toGap: r.gap, sounded: sounded, turnedAfter: turnedAfter });
+    });
+  }
+  return out;
+}
+
+function parse(text) {
+  return text.split(' ').map(function (tok) {
+    return tok === '-' ? [] : tok.split('+').map(Number).sort(function (a, b) { return a - b; });
+  });
+}
+
+const LEVELS = [
+  {
+    id: 1, title: 'Listen', strings: 5, beats: 8,
+    tray: { runners: 1, walls: [], bridges: 0 },
+    solutionRunners: [{ gap: 2, dir: 1 }],
+    solution: [], target: parse('2 3 4 4 3 2 1 0')
+  },
+  {
+    id: 2, title: 'One wall', strings: 5, beats: 8,
+    tray: { runners: 1, walls: [1], bridges: 0 },
+    solutionRunners: [{ gap: 2, dir: 1 }],
+    solution: [{ kind: 'wall', gap: 4, from: 1, to: 1 }], target: parse('2 3 3 2 1 0 0 1')
+  },
+  {
+    id: 3, title: 'One bridge', strings: 5, beats: 8,
+    tray: { runners: 1, walls: [], bridges: 1 },
+    solutionRunners: [{ gap: 2, dir: 1 }],
+    solution: [{ kind: 'bridge', string: 4, beat: 3 }], target: parse('2 3 4 - 3 2 1 0')
+  },
+  {
+    id: 4, title: 'The opening phrase', strings: 5, beats: 8,
+    tray: { runners: 1, walls: [], bridges: 2 },
+    solutionRunners: [{ gap: 2, dir: 1 }],
+    solution: [{ kind: 'bridge', string: 4, beat: 3 }, { kind: 'bridge', string: 1, beat: 6 }],
+    target: parse('2 3 4 - 3 2 - 0')
+  },
+  {
+    id: 5, title: 'Two runners, five pieces', strings: 7, beats: 16,
+    tray: { runners: 2, walls: [5, 6, 2], bridges: 2 },
+    solutionRunners: [{ gap: 1, dir: 1 }, { gap: 4, dir: 1 }],
+    solution: [
+      { kind: 'wall', gap: 6, from: 0, to: 4 },
+      { kind: 'wall', gap: 5, from: 1, to: 6 },
+      { kind: 'wall', gap: 1, from: 12, to: 13 },
+      { kind: 'bridge', string: 3, beat: 2 },
+      { kind: 'bridge', string: 6, beat: 15 }
+    ],
+    target: parse('1+4 2+5 5 4+5 4+5 3+5 2+6 1+6 0+5 0+4 1+3 2 1+3 1+4 2+5 3')
+  }
+];
+
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+function newState(levelIndex) {
+  const L = LEVELS[levelIndex];
+  const pieces = [];
+  L.tray.walls.forEach(function (len, i) { pieces.push({ id: 'w' + i, kind: 'wall', len: len, at: null }); });
+  for (let i = 0; i < L.tray.bridges; i++) pieces.push({ id: 'b' + i, kind: 'bridge', len: 1, at: null });
+  const runners = [];
+  for (let i = 0; i < L.tray.runners; i++) runners.push(null);
+  return { levelIndex: levelIndex, runners: runners, pieces: pieces, result: null };
+}
+
+function toSim(state) {
+  const L = LEVELS[state.levelIndex];
+  const level = {
+    strings: L.strings, beats: L.beats,
+    runners: state.runners.filter(function (r) { return r; }).map(function (r) { return { gap: r.gap, dir: r.dir }; })
+  };
+  const pieces = [];
+  state.pieces.forEach(function (p) {
+    if (!p.at) return;
+    if (p.kind === 'wall') pieces.push({ kind: 'wall', gap: p.at.gap, from: p.at.from, to: p.at.from + p.len - 1 });
+    else pieces.push({ kind: 'bridge', string: p.at.string, beat: p.at.beat });
+  });
+  return { level: level, pieces: pieces };
+}
+
+function evaluate(state) {
+  const L = LEVELS[state.levelIndex];
+  const sim = toSim(state);
+  const sounded = simulate(sim.level, sim.pieces);
+  let right = 0, wrong = 0, missed = 0, total = 0;
+  L.target.forEach(function (row, t) {
+    total += row.length;
+    row.forEach(function (s) { if (sounded[t].indexOf(s) >= 0) right++; else missed++; });
+    sounded[t].forEach(function (s) { if (row.indexOf(s) < 0) wrong++; });
+  });
+  return {
+    sounded: sounded, right: right, wrong: wrong, missed: missed, total: total,
+    won: JSON.stringify(sounded) === JSON.stringify(L.target)
+  };
+}
+
+function apply(state, action) {
+  const s = clone(state);
+  const refuse = function (reason) { return { state: s, ok: false, reason: reason }; };
+  const L = LEVELS[s.levelIndex];
+  const N = L.strings, B = L.beats;
+  const a = action || {};
+  const okState = function () { s.result = null; return { state: s, ok: true, reason: null }; };
+  switch (a.type) {
+    case 'placeRunner': {
+      if (!Number.isInteger(a.slot) || a.slot < 0 || a.slot >= s.runners.length) return refuse('unknown');
+      if (!Number.isInteger(a.gap) || a.gap < 0 || a.gap > N) return refuse('out of range');
+      s.runners[a.slot] = { gap: a.gap, dir: a.gap === N ? -1 : 1 };
+      return okState();
+    }
+    case 'flipRunner': {
+      if (!Number.isInteger(a.slot) || a.slot < 0 || a.slot >= s.runners.length || !s.runners[a.slot]) return refuse('unknown');
+      const r = s.runners[a.slot];
+      if (r.gap === 0 || r.gap === N) return refuse('edge');
+      r.dir = -r.dir;
+      return okState();
+    }
+    case 'removeRunner': {
+      if (!Number.isInteger(a.slot) || a.slot < 0 || a.slot >= s.runners.length) return refuse('unknown');
+      s.runners[a.slot] = null;
+      return okState();
+    }
+    case 'placePiece': {
+      const p = s.pieces.find(function (q) { return q.id === a.id; });
+      if (!p || !a.at || typeof a.at !== 'object') return refuse('unknown');
+      if (p.kind === 'wall') {
+        const gap = a.at.gap, from = a.at.from;
+        if (!Number.isInteger(gap) || !Number.isInteger(from)) return refuse('out of range');
+        if (gap < 1 || gap > N - 1 || from < 0 || from + p.len > B) return refuse('out of range');
+        const clash = s.pieces.some(function (o) {
+          return o !== p && o.kind === 'wall' && o.at && o.at.gap === gap && from < o.at.from + o.len && o.at.from < from + p.len;
+        });
+        if (clash) return refuse('overlap');
+        p.at = { gap: gap, from: from };
+      } else {
+        const string = a.at.string, beat = a.at.beat;
+        if (!Number.isInteger(string) || !Number.isInteger(beat)) return refuse('out of range');
+        if (string < 0 || string >= N || beat < 0 || beat >= B) return refuse('out of range');
+        const taken = s.pieces.some(function (o) {
+          return o !== p && o.kind === 'bridge' && o.at && o.at.string === string && o.at.beat === beat;
+        });
+        if (taken) return refuse('occupied');
+        p.at = { string: string, beat: beat };
+      }
+      return okState();
+    }
+    case 'removePiece': {
+      const p = s.pieces.find(function (q) { return q.id === a.id; });
+      if (!p) return refuse('unknown');
+      p.at = null;
+      return okState();
+    }
+    case 'play': {
+      if (s.runners.some(function (r) { return !r; })) return refuse('runner not placed');
+      s.result = evaluate(s);
+      return { state: s, ok: true, reason: null };
+    }
+    case 'level': {
+      if (!Number.isInteger(a.index) || a.index < 0 || a.index >= LEVELS.length) return refuse('out of range');
+      return { state: newState(a.index), ok: true, reason: null };
+    }
+    default:
+      return refuse('unknown');
+  }
+}
+
+function replay(log) {
+  let s = newState(log.level);
+  log.actions.forEach(function (act) { s = apply(s, act).state; });
+  return s;
+}
+
+globalThis.KoRules = {
+  simulate: simulate, trace: trace, LEVELS: LEVELS, newState: newState, apply: apply,
+  replay: replay, toSim: toSim, evaluate: evaluate
+};
+</script>
+<script>
+(function () {
+  'use strict';
+  var R = window.KoRules;
+
+  var FREQS = [293.66, 311.13, 392.00, 440.00, 466.16, 587.33, 622.25];
+  var NAMES = ['D4', 'Eb4', 'G4', 'A4', 'Bb4', 'D5', 'Eb5'];
+  var COLORS = ['#ff7a59', '#ffb347', '#e8e06a', '#6fd6a0', '#6cb8ff', '#b79bff', '#ff8fc0'];
+  var RUNNER_COLORS = ['#fff0c8', '#ff6a3d', '#3fd0c8'];
+  var DRONE_FREQ = 146.83;
+  var BPM = 100;
+  var BEAT = 60 / BPM;
+  var INSTR = [
+    'Drag the runner to a gap under the strings. Tap it to turn it round. Press Play.',
+    'A wall turns the runner early.',
+    'A bridge lets the runner cross a string in silence.',
+    'Two bridges. This is the start of the tune.',
+    'Two runners share the same walls.'
+  ];
+
+  var muted = false;
+  var dev = false;
+  try {
+    muted = /(^|[?&])mute=1(&|$)/.test(location.search);
+    dev = /(^|[?&])dev=1(&|$)/.test(location.search);
+  } catch (e) { muted = false; }
+
+  var boardEl = document.getElementById('board');
+  var ctx = boardEl.getContext('2d');
+  var titleEl = document.getElementById('title');
+  var countEl = document.getElementById('count');
+  var instrEl = document.getElementById('instr');
+  var resultEl = document.getElementById('result');
+  var devEl = document.getElementById('dev');
+  var prevB = document.getElementById('prev');
+  var nextB = document.getElementById('next');
+  var playB = document.getElementById('play');
+  var nextLevelB = document.getElementById('nextlevel');
+  if (dev) devEl.hidden = false;
+
+  var S = R.newState(0);
+  var log = { level: 0, actions: [] };
+  var view = { playing: false, done: false };
+  var sel = null;
+  var play = null;
+  var resultText = '';
+  var drag = null;
+  var ptr = null;
+  var cw = 0;
+  var ch = 0;
+  var dpr = 1;
+
+  var audio = null;
+  var buffers = null;
+  var noiseBuf = null;
+  var master = null;
+  var sources = [];
+  var startTime = 0;
+  var silentStart = 0;
+
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function makePluck(ac, freq) {
+    var sr = ac.sampleRate;
+    var len = Math.round(sr * 2.5);
+    var n = Math.max(2, Math.round(sr / freq));
+    var buf = ac.createBuffer(1, len, sr);
+    var d = buf.getChannelData(0);
+    var seed = 12345;
+    var lp = 0;
+    for (var i = 0; i < n; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      var noise = (seed / 4294967296) * 2 - 1;
+      lp += 0.45 * (noise - lp);
+      d[i] = lp;
+    }
+    var decay = 0.996;
+    for (var j = n; j < len; j++) {
+      d[j] = decay * 0.5 * (d[j - n] + d[j - n + 1 < j ? j - n + 1 : j - n]);
+    }
+    var peak = 0;
+    for (var q = 0; q < len; q++) { var a = Math.abs(d[q]); if (a > peak) peak = a; }
+    var g = peak > 0 ? 0.9 / peak : 1;
+    for (var r = 0; r < len; r++) d[r] *= g;
+    return buf;
+  }
+
+  function makeNoise(ac) {
+    var sr = ac.sampleRate;
+    var buf = ac.createBuffer(1, sr, sr);
+    var d = buf.getChannelData(0);
+    var seed = 777;
+    for (var i = 0; i < d.length; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      d[i] = (seed / 4294967296) * 2 - 1;
+    }
+    return buf;
+  }
+
+  function addSource(node, at, until) {
+    node.start(at);
+    if (until) node.stop(until);
+    sources.push(node);
+  }
+
+  function fluteVoice(at, dur, f) {
+    var env = audio.createGain();
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(0.07, at + 0.3);
+    env.gain.setValueAtTime(0.07, at + dur - 0.1);
+    env.gain.linearRampToValueAtTime(0, at + dur + 0.12);
+    env.connect(master);
+    var osc = audio.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    var lfo = audio.createOscillator();
+    lfo.frequency.value = 5.3;
+    var depth = audio.createGain();
+    depth.gain.value = f * 0.006;
+    lfo.connect(depth);
+    depth.connect(osc.frequency);
+    osc.connect(env);
+    var nz = audio.createBufferSource();
+    nz.buffer = noiseBuf;
+    nz.loop = true;
+    var bp = audio.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = f;
+    bp.Q.value = 4;
+    var ng = audio.createGain();
+    ng.gain.value = 0.35;
+    nz.connect(bp);
+    bp.connect(ng);
+    ng.connect(env);
+    addSource(osc, at, at + dur + 0.2);
+    addSource(lfo, at, at + dur + 0.2);
+    addSource(nz, at, at + dur + 0.2);
+  }
+
+  function drumHit(at) {
+    var osc = audio.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(130, at);
+    osc.frequency.exponentialRampToValueAtTime(45, at + 0.14);
+    var g = audio.createGain();
+    g.gain.setValueAtTime(0.3, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 0.24);
+    osc.connect(g);
+    g.connect(master);
+    addSource(osc, at, at + 0.3);
+    var nz = audio.createBufferSource();
+    nz.buffer = noiseBuf;
+    var lp = audio.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 700;
+    var ng = audio.createGain();
+    ng.gain.setValueAtTime(0.08, at);
+    ng.gain.exponentialRampToValueAtTime(0.001, at + 0.08);
+    nz.connect(lp);
+    lp.connect(ng);
+    ng.connect(master);
+    addSource(nz, at, at + 0.12);
+  }
+
+  function accompany(L) {
+    var end = startTime + (L.beats + 1) * BEAT + 1.2;
+    var drone = audio.createOscillator();
+    drone.type = 'triangle';
+    drone.frequency.value = DRONE_FREQ;
+    var dg = audio.createGain();
+    dg.gain.setValueAtTime(0, startTime);
+    dg.gain.linearRampToValueAtTime(0.07, startTime + 1.5);
+    dg.gain.setValueAtTime(0.07, end - 1.2);
+    dg.gain.linearRampToValueAtTime(0, end);
+    drone.connect(dg);
+    dg.connect(master);
+    addSource(drone, startTime, end + 0.1);
+    for (var t = 2; t < L.beats; t += 2) {
+      var top = -1;
+      [t, t + 1].forEach(function (k) {
+        (L.target[k] || []).forEach(function (s) { if (s > top) top = s; });
+      });
+      if (top >= 0) fluteVoice(startTime + (t + 1) * BEAT, 2 * BEAT, FREQS[top] * 2);
+    }
+    for (var d = 0; d < L.beats; d += 2) drumHit(startTime + (d + 1) * BEAT);
+  }
+
+  function stopAudio() {
+    sources.forEach(function (s) { try { s.stop(); } catch (e) { s = null; } });
+    sources = [];
+    if (master) { try { master.disconnect(); } catch (e) { master = null; } }
+    master = null;
+  }
+
+  function geo() {
+    var L = R.LEVELS[S.levelIndex];
+    var g = { N: L.strings, B: L.beats, L: L, left: 8 };
+    g.G = (cw - 16) / g.N;
+    g.trayH = 76;
+    g.trayTop = ch - g.trayH;
+    g.stripH = 38;
+    g.stripTop = g.trayTop - g.stripH - 6;
+    g.yStart = g.stripTop;
+    g.rowH = Math.max(8, Math.min(32, (g.yStart - 16) / (g.B + 0.6)));
+    g.boardTop = g.yStart - (g.B + 0.6) * g.rowH;
+    return g;
+  }
+  function sx(g, s) { return g.left + g.G / 2 + s * g.G; }
+  function gx(g, k) {
+    if (k <= 0) return g.left;
+    if (k >= g.N) return g.left + g.N * g.G;
+    return g.left + k * g.G;
+  }
+  function ty(g, t) { return g.yStart - (t + 1) * g.rowH; }
+  function cellX(g, k) {
+    if (k === 0) return g.left + g.G / 4;
+    if (k === g.N) return g.left + g.N * g.G - g.G / 4;
+    return g.left + k * g.G;
+  }
+  function stripY(g) { return g.stripTop + g.stripH / 2; }
+  function gapAt(g, x) { return clamp(Math.round((x - g.left) / g.G), 0, g.N); }
+
+  function items() {
+    var out = [];
+    S.runners.forEach(function (r, i) { out.push({ id: 'r' + i, kind: 'runner', slot: i, len: 0, placed: !!r }); });
+    S.pieces.forEach(function (p) { out.push({ id: p.id, kind: p.kind, len: p.len, placed: !!p.at }); });
+    return out;
+  }
+  function itemById(id) {
+    return items().filter(function (it) { return it.id === id; })[0] || null;
+  }
+  function pitchOf(n) { return Math.min(56, (cw - 16) / n); }
+  function trayX(idx, n) { return 8 + pitchOf(n) * (idx + 0.5); }
+  function trayY(g) { return g.trayTop + g.trayH / 2; }
+  function runnerColor(slot) { return S.runners.length > 1 ? RUNNER_COLORS[slot + 1] : RUNNER_COLORS[0]; }
+
+  function act(action) {
+    return commit(action);
+  }
+
+  function clearRun() {
+    play = null;
+    view.done = false;
+    view.playing = false;
+    resultText = '';
+  }
+
+  function commit(action) {
+    if (view.playing && action.type !== 'level') return { state: S, ok: false, reason: 'locked' };
+    if (action.type === 'level') {
+      stopAudio();
+      var lr = R.apply(S, action);
+      if (lr.ok) {
+        S = lr.state;
+        log = { level: action.index, actions: [] };
+        clearRun();
+        sel = null;
+        drag = null;
+        ptr = null;
+      }
+      return lr;
+    }
+    var res = R.apply(S, action);
+    log.actions.push(clone(action));
+    if (res.ok) {
+      S = res.state;
+      if (action.type !== 'play') clearRun();
+    }
+    return res;
+  }
+
+  function doReplay(l) {
+    stopAudio();
+    S = R.replay(l);
+    log = clone(l);
+    clearRun();
+    sel = null;
+    drag = null;
+    ptr = null;
+    return S;
+  }
+
+  function setDev(hit, read, result) {
+    if (dev) devEl.textContent = 'hit: ' + hit + ' | read: ' + read + ' | result: ' + result;
+  }
+
+  function target(g, item, p, lift) {
+    if (item.kind === 'runner') {
+      var gap = gapAt(g, p.x);
+      return { action: { type: 'placeRunner', slot: item.slot, gap: gap }, cell: 'start ' + gap };
+    }
+    var y = p.y - lift;
+    var row = Math.round((g.yStart - y) / g.rowH) - 1;
+    if (item.kind === 'wall') {
+      var wg = clamp(Math.round((p.x - g.left) / g.G), 1, g.N - 1);
+      var from = clamp(row, 0, g.B - item.len);
+      return { action: { type: 'placePiece', id: item.id, at: { gap: wg, from: from } }, cell: 'wall ' + wg + ',' + from };
+    }
+    var st = clamp(Math.round((p.x - g.left - g.G / 2) / g.G), 0, g.N - 1);
+    var bt = clamp(row, 0, g.B - 1);
+    return { action: { type: 'placePiece', id: item.id, at: { string: st, beat: bt } }, cell: 'bridge ' + st + ',' + bt };
+  }
+
+  function hitTest(g, p) {
+    var its = items();
+    var n = its.length;
+    var i;
+    if (p.y >= g.trayTop) {
+      for (i = 0; i < n; i++) {
+        if (!its[i].placed && Math.abs(p.x - trayX(i, n)) <= pitchOf(n) / 2) {
+          return { kind: 'tray', id: its[i].id, name: 'tray ' + its[i].id };
+        }
+      }
+      return { kind: 'none', name: 'none' };
+    }
+    if (p.y >= g.stripTop - 4) {
+      for (i = S.runners.length - 1; i >= 0; i--) {
+        if (S.runners[i] && S.runners[i].gap === gapAt(g, p.x)) {
+          return { kind: 'placed', id: 'r' + i, name: 'start ' + S.runners[i].gap };
+        }
+      }
+      return { kind: 'none', name: 'none' };
+    }
+    var best = null;
+    var bestD = 1e9;
+    S.pieces.forEach(function (pc) {
+      if (!pc.at) return;
+      if (pc.kind === 'wall') {
+        var dx = Math.abs(p.x - gx(g, pc.at.gap));
+        var y1 = ty(g, pc.at.from + pc.len) - g.rowH / 2;
+        var y2 = ty(g, pc.at.from) + g.rowH / 2;
+        if (dx <= 18 && p.y >= y1 && p.y <= y2 && dx < bestD) {
+          bestD = dx;
+          best = { kind: 'placed', id: pc.id, name: 'wall ' + pc.at.gap + ',' + pc.at.from };
+        }
+      } else {
+        var bx = Math.abs(p.x - sx(g, pc.at.string));
+        var by = Math.abs(p.y - ty(g, pc.at.beat));
+        if (bx <= Math.min(20, g.G / 2) && by <= g.rowH / 2 + 2 && bx < bestD) {
+          bestD = bx;
+          best = { kind: 'placed', id: pc.id, name: 'bridge ' + pc.at.string + ',' + pc.at.beat };
+        }
+      }
+    });
+    return best || { kind: 'none', name: 'none' };
+  }
+
+  function removeActionFor(item) {
+    return item.kind === 'runner' ? { type: 'removeRunner', slot: item.slot } : { type: 'removePiece', id: item.id };
+  }
+  function resText(res) { return res.ok ? 'ok' : res.reason; }
+
+  function local(e) {
+    var r = boardEl.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  boardEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    var g = geo();
+    var p = local(e);
+    var hit = hitTest(g, p);
+    if (view.playing) {
+      setDev(hit.name, 'tap', 'locked');
+      return;
+    }
+    try { boardEl.setPointerCapture(e.pointerId); } catch (err) { ptr = null; }
+    ptr = { id: e.pointerId, sx: p.x, sy: p.y, p: p, hit: hit, drag: false, lift: e.pointerType === 'touch' ? 44 : 0 };
+  });
+
+  boardEl.addEventListener('pointermove', function (e) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    e.preventDefault();
+    var g = geo();
+    var p = local(e);
+    ptr.p = p;
+    if (!ptr.drag && ptr.hit.kind !== 'none' && Math.hypot(p.x - ptr.sx, p.y - ptr.sy) > 8) {
+      ptr.drag = true;
+      drag = { id: ptr.hit.id, item: itemById(ptr.hit.id), origin: ptr.hit.kind, tgt: null, over: 'board' };
+    }
+    if (ptr.drag && drag) {
+      if (p.y >= g.trayTop) {
+        drag.over = 'tray';
+        drag.tgt = null;
+      } else {
+        drag.over = 'board';
+        var t = target(g, drag.item, p, ptr.lift);
+        t.ok = R.apply(S, t.action).ok;
+        drag.tgt = t;
+      }
+    }
+  });
+
+  function endPointer(e, cancelled) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    var g = geo();
+    var p = local(e);
+    var info = ptr;
+    ptr = null;
+    var d = drag;
+    drag = null;
+    if (cancelled) return;
+    var res;
+    if (info.drag && d && d.item) {
+      if (p.y >= g.trayTop) {
+        if (d.origin === 'placed') {
+          res = commit(removeActionFor(d.item));
+          setDev(info.hit.name, 'drag', resText(res));
+        } else {
+          setDev(info.hit.name, 'drag', 'ok');
+        }
+        return;
+      }
+      var t = target(g, d.item, p, info.lift);
+      res = commit(t.action);
+      if (res.ok && sel === d.item.id) sel = null;
+      setDev(info.hit.name + ' -> ' + t.cell, 'drag', resText(res));
+      return;
+    }
+    var hit = info.hit;
+    if (hit.kind === 'tray') {
+      sel = sel === hit.id ? null : hit.id;
+      setDev(hit.name, 'select', 'ok');
+      return;
+    }
+    var selItem = sel ? itemById(sel) : null;
+    if (selItem) {
+      if (p.y >= g.trayTop) {
+        sel = null;
+        setDev('none', 'select', 'ok');
+        return;
+      }
+      var st = target(g, selItem, p, 0);
+      res = commit(st.action);
+      if (res.ok) sel = null;
+      setDev(hit.kind === 'none' ? st.cell : hit.name + ' -> ' + st.cell, 'tap', resText(res));
+      return;
+    }
+    if (hit.kind === 'placed') {
+      var item = itemById(hit.id);
+      res = commit(item.kind === 'runner' ? { type: 'flipRunner', slot: item.slot } : removeActionFor(item));
+      setDev(hit.name, 'tap', resText(res));
+      return;
+    }
+    setDev('none', 'tap', 'ok');
+  }
+  boardEl.addEventListener('pointerup', function (e) { endPointer(e, false); });
+  boardEl.addEventListener('pointercancel', function (e) { endPointer(e, true); });
+
+  function stopPlayback() {
+    stopAudio();
+    clearRun();
+  }
+
+  function startPlayback() {
+    var res = commit({ type: 'play' });
+    if (!res.ok) {
+      resultText = 'Place the runner first.';
+      return;
+    }
+    var L = R.LEVELS[S.levelIndex];
+    var sim = R.toSim(S);
+    var tr = R.trace(sim.level, sim.pieces);
+    var AC = window.AudioContext || window.webkitAudioContext;
+    stopAudio();
+    if (AC) {
+      if (!audio) {
+        audio = new AC();
+        buffers = FREQS.map(function (f) { return makePluck(audio, f); });
+        noiseBuf = makeNoise(audio);
+      }
+      if (audio.resume) audio.resume();
+      master = audio.createGain();
+      master.gain.value = muted ? 0 : 0.5;
+      master.connect(audio.destination);
+      startTime = audio.currentTime + 0.15;
+      S.result.sounded.forEach(function (row, t) {
+        row.forEach(function (s) {
+          var src = audio.createBufferSource();
+          src.buffer = buffers[s];
+          var g = audio.createGain();
+          g.gain.value = 0.8;
+          src.connect(g);
+          g.connect(master);
+          addSource(src, startTime + (t + 1) * BEAT, 0);
+        });
+      });
+      if (S.result.won) accompany(L);
+    }
+    silentStart = (!AC || muted) ? performance.now() : 0;
+
+    var crossings = [];
+    tr.forEach(function (list, i) {
+      list.forEach(function (c) { crossings.push({ beat: c.beat, string: c.string, sounded: c.sounded, runner: i }); });
+    });
+    var paths = tr.map(function (crossList, i) {
+      var pts = [{ t: -1, g: sim.level.runners[i].gap, s: -1 }];
+      crossList.forEach(function (c) {
+        pts.push({ t: c.beat, g: -1, s: c.string });
+        pts.push({ t: c.beat + 0.5, g: c.toGap, s: -1 });
+      });
+      return pts;
+    });
+    play = { crossings: crossings, paths: paths, bt: -1, beats: L.beats, slots: S.runners.map(function (r, i) { return i; }) };
+    view.playing = true;
+    view.done = false;
+    resultText = '';
+    sel = null;
+  }
+
+  function finishPlayback() {
+    play.bt = play.beats;
+    view.playing = false;
+    view.done = true;
+    var r = S.result;
+    resultText = r.won ? 'Phrase complete' : r.right + ' of ' + r.total + ' notes right, ' + r.wrong + ' wrong';
+  }
+
+  playB.addEventListener('click', function () {
+    if (view.playing) {
+      stopPlayback();
+      setDev('button play', 'tap', 'ok');
+      return;
+    }
+    var before = log.actions.length;
+    startPlayback();
+    setDev('button play', 'tap', log.actions.length > before ? (S.result ? 'ok' : 'runner not placed') : 'ok');
+  });
+  prevB.addEventListener('click', function () {
+    commit({ type: 'level', index: S.levelIndex - 1 });
+    setDev('button prev', 'tap', 'ok');
+  });
+  nextB.addEventListener('click', function () {
+    commit({ type: 'level', index: S.levelIndex + 1 });
+    setDev('button next', 'tap', 'ok');
+  });
+  nextLevelB.addEventListener('click', function () {
+    var last = S.levelIndex === R.LEVELS.length - 1;
+    commit({ type: 'level', index: last ? 0 : S.levelIndex + 1 });
+    setDev('button nextlevel', 'tap', 'ok');
+  });
+
+  function fit() {
+    dpr = window.devicePixelRatio || 1;
+    var w = boardEl.clientWidth;
+    var h = boardEl.clientHeight;
+    if (!w || !h) return;
+    cw = w;
+    ch = h;
+    var pw = Math.round(w * dpr);
+    var ph = Math.round(h * dpr);
+    if (boardEl.width !== pw) boardEl.width = pw;
+    if (boardEl.height !== ph) boardEl.height = ph;
+  }
+
+  function posAt(g, pts, bt) {
+    var ptX = function (p) { return p.s >= 0 ? sx(g, p.s) : gx(g, p.g); };
+    var last = pts[pts.length - 1];
+    if (bt >= last.t) return { x: ptX(last), t: last.t };
+    for (var i = 0; i < pts.length - 1; i++) {
+      if (bt >= pts[i].t && bt < pts[i + 1].t) {
+        var q = (bt - pts[i].t) / (pts[i + 1].t - pts[i].t);
+        var x0 = ptX(pts[i]);
+        var x1 = ptX(pts[i + 1]);
+        return { x: x0 + (x1 - x0) * q, t: bt };
+      }
+    }
+    return { x: ptX(pts[0]), t: pts[0].t };
+  }
+
+  function drawRunnerDisc(c, x, y, r, col, dir, alpha) {
+    c.globalAlpha = alpha;
+    var glow = c.createRadialGradient(x, y, 0, x, y, r * 1.7);
+    glow.addColorStop(0, col);
+    glow.addColorStop(1, 'rgba(255, 220, 150, 0)');
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(x, y, r * 1.7, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+    if (dir) {
+      c.fillStyle = '#1a120c';
+      var k = r * 0.5;
+      c.beginPath();
+      c.moveTo(x - dir * k * 0.9, y - k);
+      c.lineTo(x + dir * k * 1.1, y);
+      c.lineTo(x - dir * k * 0.9, y + k);
+      c.closePath();
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawWallShape(c, g, gap, from, len, col, alpha) {
+    var x = gx(g, gap);
+    var y1 = ty(g, from + len);
+    var y2 = ty(g, from);
+    c.globalAlpha = alpha;
+    c.fillStyle = col;
+    c.fillRect(x - 3, y1, 6, y2 - y1);
+    c.globalAlpha = 1;
+  }
+
+  function drawBridgeShape(c, g, string, beat, col, alpha) {
+    var bx = sx(g, string);
+    var by = ty(g, beat) + 3;
+    c.globalAlpha = alpha;
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(bx, by - 9);
+    c.lineTo(bx - 9, by + 6);
+    c.lineTo(bx + 9, by + 6);
+    c.closePath();
+    c.fill();
+    c.globalAlpha = 1;
+  }
+
+  function draw() {
+    var c = ctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!cw || !ch) return;
+    var g = geo();
+    var L = g.L;
+    var N = g.N;
+    var bt = play ? play.bt : -2;
+    var left = g.left;
+    var right = left + N * g.G;
+    var bottom = g.yStart;
+    var top = g.boardTop;
+
+    c.clearRect(0, 0, cw, ch);
+    c.fillStyle = '#1a130e';
+    c.fillRect(0, 0, cw, ch);
+
+    c.strokeStyle = 'rgba(240, 210, 160, 0.08)';
+    c.lineWidth = 1;
+    for (var t = 0; t <= L.beats; t++) {
+      var ly = Math.round(ty(g, t - 0.5)) + 0.5;
+      c.beginPath();
+      c.moveTo(left, ly);
+      c.lineTo(right, ly);
+      c.stroke();
+    }
+
+    var lastSound = {};
+    if (play) {
+      play.crossings.forEach(function (x) {
+        if (x.sounded && x.beat <= bt) {
+          if (lastSound[x.string] === undefined || x.beat > lastSound[x.string]) lastSound[x.string] = x.beat;
+        }
+      });
+    }
+    for (var s = 0; s < N; s++) {
+      var x = sx(g, s);
+      var age = lastSound[s] !== undefined ? (bt - lastSound[s]) * BEAT : 99;
+      var amp = age < 0.8 ? Math.exp(-age * 5) * 5 : 0;
+      c.strokeStyle = 'rgba(235, 220, 190, 0.55)';
+      c.lineWidth = 3.0 - s * 0.25;
+      c.beginPath();
+      for (var y = top; y <= bottom; y += 6) {
+        var frac = (y - top) / (bottom - top);
+        var off = amp * Math.sin(age * 70 - frac * 9) * Math.sin(Math.PI * frac);
+        if (y === top) c.moveTo(x + off, y); else c.lineTo(x + off, y);
+      }
+      c.stroke();
+      c.fillStyle = 'rgba(240, 225, 195, 0.55)';
+      c.font = '600 10px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText(NAMES[s], x, 11);
+    }
+
+    c.strokeStyle = '#f0d9a8';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(left, top - 2);
+    c.lineTo(left, bottom + 2);
+    c.moveTo(right, top - 2);
+    c.lineTo(right, bottom + 2);
+    c.stroke();
+
+    var hidden = drag && drag.origin === 'placed' && drag.over !== undefined && ptr && ptr.drag ? drag.id : null;
+    S.pieces.forEach(function (p) {
+      if (!p.at || p.id === hidden) return;
+      if (p.kind === 'wall') drawWallShape(c, g, p.at.gap, p.at.from, p.len, '#f4ead2', 1);
+      else drawBridgeShape(c, g, p.at.string, p.at.beat, '#f4ead2', 1);
+    });
+
+    var revealed = {};
+    if (play) {
+      play.crossings.forEach(function (x) {
+        if (x.sounded && x.beat <= bt) revealed[x.beat + ':' + x.string] = true;
+      });
+    }
+    var rr = Math.min(8, g.rowH * 0.36);
+    L.target.forEach(function (row, tt) {
+      row.forEach(function (st) {
+        c.beginPath();
+        c.arc(sx(g, st), ty(g, tt), rr, 0, Math.PI * 2);
+        if (revealed[tt + ':' + st]) {
+          c.fillStyle = COLORS[st];
+          c.fill();
+        } else {
+          c.lineWidth = 2.5;
+          c.strokeStyle = COLORS[st];
+          c.stroke();
+        }
+      });
+    });
+
+    if (play) {
+      play.crossings.forEach(function (x) {
+        if (x.beat > bt) return;
+        var cx = sx(g, x.string);
+        var cy = ty(g, x.beat);
+        if (!x.sounded) {
+          c.fillStyle = 'rgba(240, 225, 195, 0.7)';
+          c.beginPath();
+          c.arc(cx, cy, 2, 0, Math.PI * 2);
+          c.fill();
+        } else if (L.target[x.beat].indexOf(x.string) < 0) {
+          var k = rr * 0.65;
+          c.strokeStyle = '#a0a0a0';
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.moveTo(cx - k, cy - k);
+          c.lineTo(cx + k, cy + k);
+          c.moveTo(cx + k, cy - k);
+          c.lineTo(cx - k, cy + k);
+          c.stroke();
+        }
+      });
+      play.paths.forEach(function (pts, i) {
+        var col = runnerColor(i);
+        var cur = posAt(g, pts, bt);
+        c.strokeStyle = col;
+        c.globalAlpha = 0.55;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        var pX = function (p) { return p.s >= 0 ? sx(g, p.s) : gx(g, p.g); };
+        c.moveTo(pX(pts[0]), ty(g, pts[0].t));
+        for (var k2 = 1; k2 < pts.length && pts[k2].t <= bt; k2++) c.lineTo(pX(pts[k2]), ty(g, pts[k2].t));
+        c.lineTo(cur.x, ty(g, cur.t));
+        c.stroke();
+        c.globalAlpha = 1;
+        var ry = ty(g, cur.t);
+        c.globalAlpha = 0.5;
+        var glow = c.createRadialGradient(cur.x, ry, 0, cur.x, ry, 18);
+        glow.addColorStop(0, col);
+        glow.addColorStop(1, 'rgba(255, 220, 150, 0)');
+        c.fillStyle = glow;
+        c.beginPath();
+        c.arc(cur.x, ry, 18, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(cur.x, ry, 6, 0, Math.PI * 2);
+        c.fill();
+      });
+    }
+
+    c.fillStyle = 'rgba(255, 235, 200, 0.07)';
+    c.fillRect(left, g.stripTop, right - left, g.stripH);
+    c.strokeStyle = 'rgba(240, 210, 160, 0.22)';
+    c.lineWidth = 1;
+    c.strokeRect(left + 0.5, g.stripTop + 0.5, right - left - 1, g.stripH - 1);
+    for (var k3 = 0; k3 < N; k3++) {
+      var dxl = Math.round(left + k3 * g.G + g.G / 2) + 0.5;
+      c.beginPath();
+      c.moveTo(dxl, g.stripTop + 4);
+      c.lineTo(dxl, g.stripTop + g.stripH - 4);
+      c.stroke();
+    }
+    S.runners.forEach(function (r, i) {
+      if (!r) return;
+      if (drag && drag.id === 'r' + i && ptr && ptr.drag) return;
+      drawRunnerDisc(c, cellX(g, r.gap), stripY(g), 11, runnerColor(i), r.dir, 1);
+    });
+
+    if (drag && ptr && ptr.drag && drag.item) {
+      var it = drag.item;
+      if (drag.tgt) {
+        var ok = drag.tgt.ok;
+        var a = drag.tgt.action;
+        if (it.kind === 'runner') {
+          drawRunnerDisc(c, cellX(g, a.gap), stripY(g), 11, ok ? runnerColor(it.slot) : '#ff4a4a', a.gap === N ? -1 : 1, 0.7);
+        } else if (it.kind === 'wall') {
+          drawWallShape(c, g, a.at.gap, a.at.from, it.len, ok ? '#fff6dc' : '#ff4a4a', 0.7);
+        } else {
+          drawBridgeShape(c, g, a.at.string, a.at.beat, ok ? '#fff6dc' : '#ff4a4a', 0.7);
+        }
+      }
+      if (it.kind === 'runner') {
+        drawRunnerDisc(c, ptr.p.x, ptr.p.y - ptr.lift, 13, runnerColor(it.slot), 0, 0.8);
+      }
+    }
+
+    var its = items();
+    var n = its.length;
+    var maxLen = 1;
+    its.forEach(function (q) { if (q.len > maxLen) maxLen = q.len; });
+    var wscale = Math.min(g.rowH, (g.trayH - 30) / maxLen);
+    var pitch = pitchOf(n);
+    var ty0 = trayY(g);
+    c.fillStyle = 'rgba(255, 235, 200, 0.04)';
+    c.fillRect(0, g.trayTop, cw, g.trayH);
+    its.forEach(function (q, i) {
+      var ix = trayX(i, n);
+      var bw = pitch - 6;
+      var bh = g.trayH - 10;
+      var faded = drag && ptr && ptr.drag && drag.id === q.id && drag.origin === 'tray';
+      c.lineWidth = 1.5;
+      if (q.placed) {
+        c.setLineDash([3, 4]);
+        c.strokeStyle = 'rgba(240, 210, 160, 0.18)';
+        c.strokeRect(ix - bw / 2 + 0.5, g.trayTop + 5.5, bw - 1, bh - 1);
+        c.setLineDash([]);
+        return;
+      }
+      var selected = sel === q.id;
+      c.fillStyle = selected ? 'rgba(240, 217, 168, 0.22)' : 'rgba(255, 235, 200, 0.07)';
+      c.strokeStyle = selected ? '#f0d9a8' : 'rgba(240, 210, 160, 0.3)';
+      c.lineWidth = selected ? 2.5 : 1.5;
+      c.beginPath();
+      c.rect(ix - bw / 2, g.trayTop + 5, bw, bh);
+      c.fill();
+      c.stroke();
+      c.globalAlpha = faded ? 0.3 : 1;
+      if (q.kind === 'runner') {
+        drawRunnerDisc(c, ix, ty0, 13, runnerColor(q.slot), 0, faded ? 0.3 : 1);
+      } else if (q.kind === 'wall') {
+        var wl = q.len * wscale;
+        c.fillStyle = '#f4ead2';
+        c.fillRect(ix - 4, ty0 - wl / 2, 8, wl);
+        c.fillStyle = '#f0d9a8';
+        c.font = '700 12px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(String(q.len), ix + 13, ty0 + 4);
+      } else {
+        c.fillStyle = '#f4ead2';
+        c.beginPath();
+        c.moveTo(ix, ty0 - 11);
+        c.lineTo(ix - 11, ty0 + 8);
+        c.lineTo(ix + 11, ty0 + 8);
+        c.closePath();
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    });
+  }
+
+  var lastSig = '';
+  function syncUI() {
+    var won = !!(view.done && S.result && S.result.won);
+    var last = S.levelIndex === R.LEVELS.length - 1;
+    var sig = [S.levelIndex, view.playing, view.done, resultText, won].join('|');
+    if (sig === lastSig) return;
+    lastSig = sig;
+    titleEl.textContent = R.LEVELS[S.levelIndex].title;
+    countEl.textContent = (S.levelIndex + 1) + ' of ' + R.LEVELS.length;
+    instrEl.textContent = INSTR[S.levelIndex];
+    playB.textContent = view.playing ? 'Stop' : 'Play';
+    nextLevelB.style.display = won ? 'block' : 'none';
+    nextLevelB.textContent = last ? 'Play again' : 'Next level';
+    prevB.style.visibility = S.levelIndex > 0 ? 'visible' : 'hidden';
+    nextB.style.visibility = last ? 'hidden' : 'visible';
+    resultEl.textContent = resultText;
+  }
+
+  function frame() {
+    fit();
+    if (play && view.playing) {
+      var clock = silentStart ? (performance.now() - silentStart) / 1000 : audio.currentTime - startTime;
+      var bt = clock / BEAT - 1;
+      if (bt < -1) bt = -1;
+      play.bt = bt;
+      if (bt > play.beats) finishPlayback();
+    }
+    draw();
+    syncUI();
+    requestAnimationFrame(frame);
+  }
+
+  function centre(el) {
+    var r = el.getBoundingClientRect();
+    var cs = getComputedStyle(el);
+    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') return null;
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function layout() {
+    fit();
+    var g = geo();
+    var r = boardEl.getBoundingClientRect();
+    var out = { tray: [], start: [], wall: [], bridge: [], buttons: {} };
+    var its = items();
+    its.forEach(function (q, i) {
+      if (q.placed) return;
+      out.tray.push({ id: q.id, kind: q.kind, len: q.len, x: r.left + trayX(i, its.length), y: r.top + trayY(g) });
+    });
+    for (var k = 0; k <= g.N; k++) out.start.push({ gap: k, x: r.left + cellX(g, k), y: r.top + stripY(g) });
+    for (var gp = 1; gp <= g.N - 1; gp++) {
+      for (var b = 0; b < g.B; b++) out.wall.push({ gap: gp, beat: b, x: r.left + gx(g, gp), y: r.top + ty(g, b) });
+    }
+    for (var s = 0; s < g.N; s++) {
+      for (var bb = 0; bb < g.B; bb++) out.bridge.push({ string: s, beat: bb, x: r.left + sx(g, s), y: r.top + ty(g, bb) });
+    }
+    out.buttons = { prev: centre(prevB), next: centre(nextB), play: centre(playB), nextLevel: centre(nextLevelB) };
+    return out;
+  }
+
+  window.KR = {
+    get state() { return clone(S); },
+    act: act,
+    getLog: function () { return clone(log); },
+    replay: function (l) { return clone(doReplay(l)); },
+    layout: layout,
+    view: view
+  };
+
+  window.addEventListener('resize', fit);
+  fit();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

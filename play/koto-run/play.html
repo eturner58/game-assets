@@ -17,10 +17,17 @@
   }
   header { flex: none; height: 40px; display: flex; align-items: center; gap: 6px; }
   header h1 {
-    flex: 1; margin: 0; text-align: center; font-size: 17px; color: #f0d9a8; white-space: nowrap;
-    overflow: hidden; text-overflow: ellipsis;
+    flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 16px; line-height: 1.15; color: #f0d9a8; white-space: nowrap;
   }
-  header h1 small { font-size: 13px; font-weight: 500; color: #b8a888; margin-left: 8px; }
+  header h1 #sub { display: block; height: 14px; line-height: 14px; }
+  header h1 small { font-size: 12px; font-weight: 500; color: #b8a888; }
+  .seg {
+    display: inline-block; width: 14px; height: 6px; border-radius: 3px; border: 1px solid #f0d9a8;
+    margin-left: 4px; vertical-align: middle; box-sizing: border-box;
+  }
+  .seg.done { background: #f0d9a8; }
+  .seg.cur { box-shadow: 0 0 0 2px rgba(240, 217, 168, 0.4); }
   .nav {
     flex: none; width: 48px; height: 40px; border-radius: 20px; border: 2px solid #f0d9a8;
     background: transparent; color: #f0d9a8; font: 600 20px system-ui, sans-serif; padding: 0;
@@ -31,9 +38,12 @@
   #board { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none; border-radius: 8px; }
   #dev {
     position: absolute; right: 2px; top: 2px; max-width: 70%; font: 10px/1.3 monospace; color: #9fe8c8;
-    background: rgba(0, 0, 0, 0.6); padding: 2px 4px; border-radius: 4px; pointer-events: none;
+    white-space: pre-line; background: rgba(0, 0, 0, 0.6); padding: 2px 4px; border-radius: 4px; pointer-events: none;
   }
-  #result { flex: none; height: 22px; line-height: 22px; margin: 4px 0; text-align: center; font-size: 15px; color: #f0d9a8; }
+  #result { flex: none; min-height: 22px; margin: 4px 0; text-align: center; color: #f0d9a8; }
+  #result.warn { color: #ffa070; font-weight: 700; }
+  #resultmain { display: block; line-height: 22px; font-size: 15px; }
+  #resultnote { display: block; line-height: 16px; font-size: 12px; font-weight: 500; color: #ff9a7a; }
   #bar { flex: none; display: flex; gap: 10px; }
   #bar button {
     flex: 1; min-height: 52px; border-radius: 26px; border: 2px solid #f0d9a8; cursor: pointer;
@@ -48,7 +58,7 @@
 <div id="app">
   <header>
     <button type="button" class="nav" id="prev" aria-label="Previous level">&lsaquo;</button>
-    <h1><span id="title"></span><small id="count"></small></h1>
+    <h1><span id="title"></span><span id="sub"><small id="count"></small><span id="segs"></span></span></h1>
     <button type="button" class="nav" id="next" aria-label="Next level">&rsaquo;</button>
   </header>
   <div id="instr"></div>
@@ -56,7 +66,7 @@
     <canvas id="board"></canvas>
     <div id="dev" hidden></div>
   </div>
-  <div id="result"></div>
+  <div id="result"><span id="resultmain"></span><span id="resultnote"></span></div>
   <div id="bar">
     <button type="button" id="play">Play</button>
     <button type="button" id="nextlevel">Next level</button>
@@ -109,63 +119,41 @@ function parse(text) {
   });
 }
 
-const LEVELS = [
-  {
-    id: 1, title: 'Listen', strings: 5, beats: 8,
-    tray: { runners: 1, walls: [], bridges: 0 },
-    solutionRunners: [{ gap: 2, dir: 1 }],
-    solution: [], target: parse('2 3 4 4 3 2 1 0')
-  },
-  {
-    id: 2, title: 'One wall', strings: 5, beats: 8,
-    tray: { runners: 1, walls: [1], bridges: 0 },
-    solutionRunners: [{ gap: 2, dir: 1 }],
-    solution: [{ kind: 'wall', gap: 4, from: 1, to: 1 }], target: parse('2 3 3 2 1 0 0 1')
-  },
-  {
-    id: 3, title: 'One bridge', strings: 5, beats: 8,
-    tray: { runners: 1, walls: [], bridges: 1 },
-    solutionRunners: [{ gap: 2, dir: 1 }],
-    solution: [{ kind: 'bridge', string: 4, beat: 3 }], target: parse('2 3 4 - 3 2 1 0')
-  },
-  {
-    id: 4, title: 'The opening phrase', strings: 5, beats: 8,
-    tray: { runners: 1, walls: [], bridges: 2 },
-    solutionRunners: [{ gap: 2, dir: 1 }],
-    solution: [{ kind: 'bridge', string: 4, beat: 3 }, { kind: 'bridge', string: 1, beat: 6 }],
-    target: parse('2 3 4 - 3 2 - 0')
-  },
-  {
-    id: 5, title: 'Two runners, five pieces', strings: 7, beats: 16,
-    tray: { runners: 2, walls: [5, 6, 2], bridges: 2 },
-    solutionRunners: [{ gap: 1, dir: 1 }, { gap: 4, dir: 1 }],
-    solution: [
-      { kind: 'wall', gap: 6, from: 0, to: 4 },
-      { kind: 'wall', gap: 5, from: 1, to: 6 },
-      { kind: 'wall', gap: 1, from: 12, to: 13 },
-      { kind: 'bridge', string: 3, beat: 2 },
-      { kind: 'bridge', string: 6, beat: 15 }
-    ],
-    target: parse('1+4 2+5 5 4+5 4+5 3+5 2+6 1+6 0+5 0+4 1+3 2 1+3 1+4 2+5 3')
-  }
-];
+const SONGS =
+/* SONGS-BEGIN */
+[
+{"title":"Reed Lantern","strings":5,"bpm":68,"notes":["C4","D4","G4","A4","Bb4"],"beats":32,"target":[[2],[1],[0],[0],[1],[2],[3],[4],[4],[3],[2],[1],[1],[2],[3],[4],[4],[3],[2],[],[0],[0],[1],[2],[3],[3],[2],[1],[],[0],[1],[2]],"sections":[{"from":0,"to":8,"runners":1,"tray":[],"solution":[],"solutionRunners":[{"gap":3,"dir":-1}],"text":"Drag the runner under the strings. Tap it to turn around."},{"from":8,"to":16,"runners":0,"tray":[{"kind":"wall","len":1}],"solution":[{"kind":"wall","gap":1,"from":11,"to":11}],"solutionRunners":[],"text":"Place a wall to turn the runner back when it arrives."},{"from":16,"to":24,"runners":0,"tray":[{"kind":"bridge"}],"solution":[{"kind":"bridge","string":1,"beat":19}],"solutionRunners":[],"text":"Use a bridge to silence one crossing."},{"from":24,"to":32,"runners":0,"tray":[{"kind":"wall","len":1},{"kind":"bridge"}],"solution":[{"kind":"wall","gap":4,"from":24,"to":24},{"kind":"bridge","string":0,"beat":28}],"solutionRunners":[],"text":"Turn back early and leave a breath before home."}],"accomp":{"flute":[[6.5,0.45,"E5"],[7,1.6,"D5"],[12.5,0.45,"A4"],[13,1,"D5"],[17,0.75,"F5"],[18,1.8,"D5"],[21,0.8,"G4"],[24,2,"E5"],[26,1.7,"D5"],[28,0.85,"Bb4"],[29,1,"G4"],[30,0.75,"A4"],[31,2,"G4"]],"bass":[[0,2,"G3"],[2,2,"C3"],[7,2,"G3"],[10,3,"G3"],[14,1,"D3"],[15,2,"G3"],[18,2,"G3"],[20,2,"C3"],[22,2,"G3"],[24,2,"A2"],[26,2,"G3"],[28,1,"G3"],[29,1,"C3"],[30,1,"D3"],[31,2,"G2"]],"drum":[[0,"low"],[8,"low"],[11.5,"high"],[16,"low"],[19,"high"],[22,"low"],[24,"low"],[25.5,"high"],[27,"low"],[28.5,"high"],[31,"low"]]}},
+{"title":"Copper Sparrow","strings":5,"bpm":116,"notes":["E4","F#4","G#4","B4","C#5"],"beats":32,"target":[[0],[1],[2],[2],[1],[0],[0],[1],[2],[2],[],[0],[0],[1],[2],[3],[4],[4],[],[2],[1],[1],[2],[3],[4],[],[3],[2],[],[0],[0],[]],"sections":[{"from":0,"to":8,"runners":1,"tray":[{"kind":"wall","len":1}],"solution":[{"kind":"wall","gap":3,"from":2,"to":2}],"solutionRunners":[{"gap":0,"dir":1}],"text":"Make the third note ring twice."},{"from":8,"to":16,"runners":0,"tray":[{"kind":"wall","len":1},{"kind":"bridge"}],"solution":[{"kind":"wall","gap":3,"from":8,"to":8},{"kind":"bridge","string":1,"beat":10}],"solutionRunners":[],"text":"Echo the turn and skip a step on the way down."},{"from":16,"to":24,"runners":0,"tray":[{"kind":"wall","len":1},{"kind":"bridge"}],"solution":[{"kind":"wall","gap":1,"from":20,"to":20},{"kind":"bridge","string":3,"beat":18}],"solutionRunners":[],"text":"Let the high pair ring before the leap."},{"from":24,"to":32,"runners":0,"tray":[{"kind":"bridge"},{"kind":"bridge"},{"kind":"bridge"}],"solution":[{"kind":"bridge","string":4,"beat":25},{"kind":"bridge","string":1,"beat":28},{"kind":"bridge","string":1,"beat":31}],"solutionRunners":[],"text":"Leave three spaces for the flute."}],"accomp":{"flute":[[6,0.7,"B4"],[7,0.7,"C#5"],[9.5,0.5,"E5"],[10,0.8,"C#5"],[11,1,"B4"],[17,1.4,"E5"],[18.5,0.5,"F#5"],[19,0.8,"E5"],[21,0.7,"C#5"],[24,1,"E5"],[25,0.8,"G#5"],[26,1,"F#5"],[27,1.5,"E5"],[28.5,0.5,"C#5"],[29,1,"B4"],[30,2.5,"E5"]],"bass":[[0,2,"B2"],[2,2,"E3"],[5,2,"E3"],[8,2,"E3"],[11,2,"E3"],[13,1,"B2"],[14,2,"E3"],[16,2,"C#3"],[19,1,"E3"],[20,2,"F#3"],[22,2,"E3"],[24,2,"C#3"],[26,1,"B2"],[27,1.5,"E3"],[28.5,0.5,"F#3"],[29,3,"E3"]],"drum":[[0,"low"],[3,"high"],[5,"low"],[8,"low"],[9.5,"high"],[11,"low"],[14,"high"],[16,"low"],[17.5,"high"],[19,"low"],[20,"low"],[22.5,"high"],[24,"low"],[25,"high"],[25.5,"high"],[26,"low"],[27.5,"high"],[29,"low"],[30.5,"high"]]}},
+{"title":"Two Moons","strings":5,"bpm":88,"notes":["D4","F4","G4","A4","D5"],"beats":32,"target":[[0,4],[1,3],[2],[1,3],[0,4],[0,4],[1,3],[2],[1,3],[0,3],[0,2],[1],[0,2],[0,3],[1,4],[2,4],[3],[2],[1,4],[0,4],[0,4],[1,3],[2],[1,3],[0,4],[0,4],[1,4],[2],[2,4],[1,4],[0,4],[0,4]],"sections":[{"from":0,"to":8,"runners":2,"tray":[],"solution":[],"solutionRunners":[{"gap":0,"dir":1},{"gap":5,"dir":-1}],"text":"Bring both runners together on the middle string."},{"from":8,"to":16,"runners":0,"tray":[{"kind":"wall","len":1}],"solution":[{"kind":"wall","gap":4,"from":8,"to":8}],"solutionRunners":[],"text":"Turn one runner as the pair moves apart."},{"from":16,"to":24,"runners":0,"tray":[{"kind":"wall","len":1},{"kind":"bridge"}],"solution":[{"kind":"wall","gap":4,"from":18,"to":18},{"kind":"bridge","string":4,"beat":17}],"solutionRunners":[],"text":"Soften the high reply and restore the opening."},{"from":24,"to":32,"runners":0,"tray":[{"kind":"wall","len":8},{"kind":"wall","len":8},{"kind":"bridge"}],"solution":[{"kind":"wall","gap":3,"from":24,"to":31},{"kind":"wall","gap":4,"from":24,"to":31},{"kind":"bridge","string":4,"beat":27}],"solutionRunners":[],"text":"Keep the top string ringing, then give it a rest."}],"accomp":{"flute":[[5,1,"A5"],[6,0.8,"F5"],[9,1,"F5"],[10,0.8,"D5"],[11,1,"A4"],[15,1,"G5"],[16,1,"E5"],[17,1,"D5"],[18,1,"A5"],[19,2,"F5"],[22,1,"D5"],[24,2,"A5"],[26,1,"F5"],[27,2,"D5"],[29,1,"A4"],[30,2.5,"D5"]],"bass":[[0,2,"D3"],[4,2,"D3"],[8,2,"D3"],[10,1,"G3"],[11,1,"F3"],[13,2,"D3"],[15,1,"G3"],[16,1,"A2"],[17,1,"G3"],[18,4,"D3"],[22,1,"G3"],[23,1,"D3"],[24,2,"D3"],[26,1,"F3"],[27,2,"G3"],[29,1,"F3"],[30,3,"D3"]],"drum":[[0,"low"],[5,"low"],[8,"low"],[11,"high"],[13,"low"],[16,"low"],[17.5,"high"],[19,"low"],[21,"high"],[22,"low"],[24,"low"],[25.5,"high"],[26,"low"],[27,"low"],[28.5,"high"],[29,"low"],[30,"low"]]}},
+{"title":"Storm Gate","strings":7,"bpm":138,"notes":["A3","C4","D4","E4","G4","A4","C5"],"beats":16,"target":[[1,5],[2,4],[3],[2,4],[1,5],[5],[2,4],[3],[2,4],[1,5],[0,6],[0,6],[0,5],[4],[1,3],[2]],"sections":[{"from":0,"to":8,"runners":2,"tray":[{"kind":"wall","len":8},{"kind":"wall","len":8},{"kind":"bridge"}],"solution":[{"kind":"wall","gap":1,"from":0,"to":7},{"kind":"wall","gap":6,"from":0,"to":7},{"kind":"bridge","string":1,"beat":5}],"solutionRunners":[{"gap":1,"dir":1},{"gap":6,"dir":-1}],"text":"Turn both runners inward and let the upper note fly."},{"from":8,"to":16,"runners":0,"tray":[{"kind":"wall","len":1},{"kind":"bridge"}],"solution":[{"kind":"wall","gap":1,"from":11,"to":11},{"kind":"bridge","string":0,"beat":13}],"solutionRunners":[],"text":"Reach the outer strings, then meet on D."}],"accomp":{"flute":[[2,1,"B4"],[4,1.8,"E5"],[6,1,"D5"],[8,1,"G5"],[9,1,"E5"],[10,2,"A5"],[12,1,"E5"],[13,1,"D5"],[14,1,"C5"],[15,2,"D5"]],"bass":[[0,1,"A2"],[1,1,"G3"],[4,2,"A2"],[6,1,"G3"],[7,1,"E3"],[8,1,"G3"],[9,1,"A2"],[10,2,"A2"],[12,1,"A3"],[13,1,"G3"],[14,1,"C3"],[15,2,"D3"]],"drum":[[0,"low"],[1.5,"high"],[3,"low"],[4,"low"],[5.5,"high"],[7,"low"],[8,"low"],[8.5,"high"],[9,"low"],[10,"low"],[11,"high"],[11.5,"high"],[12,"low"],[13,"high"],[14,"low"],[14.5,"high"],[15,"low"]]}}
+]
+/* SONGS-END */
+;
 
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
-function newState(levelIndex) {
-  const L = LEVELS[levelIndex];
+function newState(songIndex) {
+  const song = SONGS[songIndex];
   const pieces = [];
-  L.tray.walls.forEach(function (len, i) { pieces.push({ id: 'w' + i, kind: 'wall', len: len, at: null }); });
-  for (let i = 0; i < L.tray.bridges; i++) pieces.push({ id: 'b' + i, kind: 'bridge', len: 1, at: null });
+  let w = 0, b = 0;
+  song.sections.forEach(function (sec, si) {
+    sec.tray.forEach(function (t) {
+      if (t.kind === 'wall') pieces.push({ id: 'w' + (w++), kind: 'wall', len: t.len, section: si, at: null });
+      else pieces.push({ id: 'b' + (b++), kind: 'bridge', len: 1, section: si, at: null });
+    });
+  });
   const runners = [];
-  for (let i = 0; i < L.tray.runners; i++) runners.push(null);
-  return { levelIndex: levelIndex, runners: runners, pieces: pieces, result: null };
+  for (let i = 0; i < song.sections[0].runners; i++) runners.push(null);
+  return {
+    songIndex: songIndex, section: 0, solved: song.sections.map(function () { return false; }),
+    runners: runners, pieces: pieces, result: null
+  };
 }
 
 function toSim(state) {
-  const L = LEVELS[state.levelIndex];
+  const song = SONGS[state.songIndex];
   const level = {
-    strings: L.strings, beats: L.beats,
+    strings: song.strings, beats: song.beats,
     runners: state.runners.filter(function (r) { return r; }).map(function (r) { return { gap: r.gap, dir: r.dir }; })
   };
   const pieces = [];
@@ -177,38 +165,57 @@ function toSim(state) {
   return { level: level, pieces: pieces };
 }
 
-function evaluate(state) {
-  const L = LEVELS[state.levelIndex];
+function carry(state) {
+  const sec = SONGS[state.songIndex].sections[state.section];
+  const sim = toSim(state);
+  if (sec.from === 0) return sim.level.runners.map(function (r) { return { gap: r.gap, dir: r.dir }; });
+  return trace(sim.level, sim.pieces).map(function (list) {
+    const c = list[sec.from - 1];
+    const d = Math.sign(c.toGap - c.fromGap);
+    return { gap: c.toGap, dir: c.turnedAfter ? -d : d };
+  });
+}
+
+function evaluate(state, scope) {
+  const song = SONGS[state.songIndex];
+  const sec = song.sections[state.section];
+  const lo = scope === 'all' ? 0 : sec.from;
+  const hi = scope === 'all' ? song.beats : sec.to;
   const sim = toSim(state);
   const sounded = simulate(sim.level, sim.pieces);
   let right = 0, wrong = 0, missed = 0, total = 0;
-  L.target.forEach(function (row, t) {
+  for (let t = lo; t < hi; t++) {
+    const row = song.target[t];
     total += row.length;
     row.forEach(function (s) { if (sounded[t].indexOf(s) >= 0) right++; else missed++; });
     sounded[t].forEach(function (s) { if (row.indexOf(s) < 0) wrong++; });
-  });
+  }
   return {
     sounded: sounded, right: right, wrong: wrong, missed: missed, total: total,
-    won: JSON.stringify(sounded) === JSON.stringify(L.target)
+    won: JSON.stringify(sounded.slice(lo, hi)) === JSON.stringify(song.target.slice(lo, hi)),
+    section: state.section, from: lo, to: hi, scope: lo === 0 && hi === song.beats ? 'song' : 'section'
   };
 }
 
 function apply(state, action) {
   const s = clone(state);
   const refuse = function (reason) { return { state: s, ok: false, reason: reason }; };
-  const L = LEVELS[s.levelIndex];
-  const N = L.strings, B = L.beats;
+  const song = SONGS[s.songIndex];
+  const N = song.strings;
+  const sec = song.sections[s.section];
   const a = action || {};
-  const okState = function () { s.result = null; return { state: s, ok: true, reason: null }; };
+  const okState = function () { s.result = null; s.solved[s.section] = false; return { state: s, ok: true, reason: null }; };
   switch (a.type) {
     case 'placeRunner': {
       if (!Number.isInteger(a.slot) || a.slot < 0 || a.slot >= s.runners.length) return refuse('unknown');
+      if (s.section > 0) return refuse('locked');
       if (!Number.isInteger(a.gap) || a.gap < 0 || a.gap > N) return refuse('out of range');
       s.runners[a.slot] = { gap: a.gap, dir: a.gap === N ? -1 : 1 };
       return okState();
     }
     case 'flipRunner': {
       if (!Number.isInteger(a.slot) || a.slot < 0 || a.slot >= s.runners.length || !s.runners[a.slot]) return refuse('unknown');
+      if (s.section > 0) return refuse('locked');
       const r = s.runners[a.slot];
       if (r.gap === 0 || r.gap === N) return refuse('edge');
       r.dir = -r.dir;
@@ -216,16 +223,18 @@ function apply(state, action) {
     }
     case 'removeRunner': {
       if (!Number.isInteger(a.slot) || a.slot < 0 || a.slot >= s.runners.length) return refuse('unknown');
+      if (s.section > 0) return refuse('locked');
       s.runners[a.slot] = null;
       return okState();
     }
     case 'placePiece': {
       const p = s.pieces.find(function (q) { return q.id === a.id; });
       if (!p || !a.at || typeof a.at !== 'object') return refuse('unknown');
+      if (p.section !== s.section) return refuse('locked');
       if (p.kind === 'wall') {
         const gap = a.at.gap, from = a.at.from;
         if (!Number.isInteger(gap) || !Number.isInteger(from)) return refuse('out of range');
-        if (gap < 1 || gap > N - 1 || from < 0 || from + p.len > B) return refuse('out of range');
+        if (gap < 1 || gap > N - 1 || from < sec.from || from + p.len > sec.to) return refuse('out of range');
         const clash = s.pieces.some(function (o) {
           return o !== p && o.kind === 'wall' && o.at && o.at.gap === gap && from < o.at.from + o.len && o.at.from < from + p.len;
         });
@@ -234,7 +243,7 @@ function apply(state, action) {
       } else {
         const string = a.at.string, beat = a.at.beat;
         if (!Number.isInteger(string) || !Number.isInteger(beat)) return refuse('out of range');
-        if (string < 0 || string >= N || beat < 0 || beat >= B) return refuse('out of range');
+        if (string < 0 || string >= N || beat < sec.from || beat >= sec.to) return refuse('out of range');
         const taken = s.pieces.some(function (o) {
           return o !== p && o.kind === 'bridge' && o.at && o.at.string === string && o.at.beat === beat;
         });
@@ -246,16 +255,30 @@ function apply(state, action) {
     case 'removePiece': {
       const p = s.pieces.find(function (q) { return q.id === a.id; });
       if (!p) return refuse('unknown');
+      if (p.section !== s.section) return refuse('locked');
       p.at = null;
       return okState();
     }
     case 'play': {
       if (s.runners.some(function (r) { return !r; })) return refuse('runner not placed');
-      s.result = evaluate(s);
+      s.result = evaluate(s, 'section');
+      s.solved[s.section] = s.result.won;
       return { state: s, ok: true, reason: null };
     }
-    case 'level': {
-      if (!Number.isInteger(a.index) || a.index < 0 || a.index >= LEVELS.length) return refuse('out of range');
+    case 'nextSection': {
+      if (!s.solved[s.section]) return refuse('section not solved');
+      if (s.section >= song.sections.length - 1) return refuse('out of range');
+      s.section += 1;
+      s.result = null;
+      return { state: s, ok: true, reason: null };
+    }
+    case 'finale': {
+      if (!s.solved.every(function (v) { return v; })) return refuse('section not solved');
+      s.result = evaluate(s, 'all');
+      return { state: s, ok: true, reason: null };
+    }
+    case 'song': {
+      if (!Number.isInteger(a.index) || a.index < 0 || a.index >= SONGS.length) return refuse('out of range');
       return { state: newState(a.index), ok: true, reason: null };
     }
     default:
@@ -264,14 +287,14 @@ function apply(state, action) {
 }
 
 function replay(log) {
-  let s = newState(log.level);
+  let s = newState(log.song);
   log.actions.forEach(function (act) { s = apply(s, act).state; });
   return s;
 }
 
 globalThis.KoRules = {
-  simulate: simulate, trace: trace, LEVELS: LEVELS, newState: newState, apply: apply,
-  replay: replay, toSim: toSim, evaluate: evaluate
+  simulate: simulate, trace: trace, SONGS: SONGS, newState: newState, apply: apply,
+  replay: replay, toSim: toSim, evaluate: evaluate, carry: carry
 };
 </script>
 <script>
@@ -279,20 +302,11 @@ globalThis.KoRules = {
   'use strict';
   var R = window.KoRules;
 
-  var FREQS = [293.66, 311.13, 392.00, 440.00, 466.16, 587.33, 622.25];
-  var NAMES = ['D4', 'Eb4', 'G4', 'A4', 'Bb4', 'D5', 'Eb5'];
   var COLORS = ['#ff7a59', '#ffb347', '#e8e06a', '#6fd6a0', '#6cb8ff', '#b79bff', '#ff8fc0'];
   var RUNNER_COLORS = ['#fff0c8', '#ff6a3d', '#3fd0c8'];
   var DRONE_FREQ = 146.83;
-  var BPM = 100;
-  var BEAT = 60 / BPM;
-  var INSTR = [
-    'Drag the runner to a gap under the strings. Tap it to turn it round. Press Play.',
-    'A wall turns the runner early.',
-    'A bridge lets the runner cross a string in silence.',
-    'Two bridges. This is the start of the tune.',
-    'Two runners share the same walls.'
-  ];
+  var BEAT = 0.65;
+  var PREVIEW = 4;
 
   var muted = false;
   var dev = false;
@@ -300,13 +314,24 @@ globalThis.KoRules = {
     muted = /(^|[?&])mute=1(&|$)/.test(location.search);
     dev = /(^|[?&])dev=1(&|$)/.test(location.search);
   } catch (e) { muted = false; }
+  var fast = 1;
+  var vol = -1;
+  try {
+    var fm = /(^|[?&])fast=(\d+)/.exec(location.search);
+    if (fm && muted) fast = Math.max(1, Math.min(20, +fm[2]));
+    var vm = /(^|[?&])vol=([0-9.]+)/.exec(location.search);
+    if (vm) vol = +vm[1];
+  } catch (e) { fast = 1; }
 
   var boardEl = document.getElementById('board');
   var ctx = boardEl.getContext('2d');
   var titleEl = document.getElementById('title');
   var countEl = document.getElementById('count');
+  var segsEl = document.getElementById('segs');
   var instrEl = document.getElementById('instr');
   var resultEl = document.getElementById('result');
+  var resultMainEl = document.getElementById('resultmain');
+  var resultNoteEl = document.getElementById('resultnote');
   var devEl = document.getElementById('dev');
   var prevB = document.getElementById('prev');
   var nextB = document.getElementById('next');
@@ -315,16 +340,29 @@ globalThis.KoRules = {
   if (dev) devEl.hidden = false;
 
   var S = R.newState(0);
-  var log = { level: 0, actions: [] };
-  var view = { playing: false, done: false };
+  var log = { song: 0, actions: [] };
+  var view = { playing: false, done: false, pulsing: false, bt: -1, clock: '', run: null, drag: null };
+  Object.defineProperty(view, 'sliding', {
+    enumerable: true,
+    get: function () { return !view.playing && Math.abs(goalView() - viewPos) > 0.001; }
+  });
   var sel = null;
   var play = null;
   var resultText = '';
+  var resultWarn = false;
+  var soundNote = false;
+  var pulseUntil = 0;
+  var pendingFinale = 0;
+  var hiddenAt = 0;
+  var nlLabel = '';
+  var devAction = '';
   var drag = null;
   var ptr = null;
   var cw = 0;
   var ch = 0;
   var dpr = 1;
+  var viewPos = 0;
+  var lastFrame = 0;
 
   var audio = null;
   var buffers = null;
@@ -332,10 +370,23 @@ globalThis.KoRules = {
   var master = null;
   var sources = [];
   var startTime = 0;
-  var silentStart = 0;
+  var buffersSong = -1;
+  var lastSchedule = [];
 
+  function noop() { return undefined; }
+  function noteFreq(name) {
+    var m = /^([A-G])([b#]?)(-?\d+)$/.exec(name);
+    var base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]];
+    var semi = base + (m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0)) + 12 * (+m[3] - 4) - 9;
+    return 440 * Math.pow(2, semi / 12);
+  }
+  function curFreqs() { return curSong().notes.map(noteFreq); }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function curSong() { return R.SONGS[S.songIndex]; }
+  function curSection() { return curSong().sections[S.section]; }
+  function multi() { return curSong().sections.length > 1; }
+  function inFinale() { return !!(play && play.mode === 'finale'); }
 
   function makePluck(ac, freq) {
     var sr = ac.sampleRate;
@@ -439,27 +490,57 @@ globalThis.KoRules = {
     addSource(nz, at, at + 0.12);
   }
 
+  function bassVoice(at, dur, f) {
+    var osc = audio.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    var lp = audio.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 520;
+    var env = audio.createGain();
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(0.16, at + 0.02);
+    env.gain.exponentialRampToValueAtTime(0.09, at + Math.min(0.5, dur * 0.4));
+    env.gain.setValueAtTime(0.09, at + Math.max(0.05, dur - 0.1));
+    env.gain.linearRampToValueAtTime(0, at + dur + 0.15);
+    osc.connect(lp);
+    lp.connect(env);
+    env.connect(master);
+    addSource(osc, at, at + dur + 0.2);
+  }
+
+  function rimTap(at) {
+    var nz = audio.createBufferSource();
+    nz.buffer = noiseBuf;
+    var hp = audio.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 2500;
+    var ng = audio.createGain();
+    ng.gain.setValueAtTime(0.1, at);
+    ng.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+    nz.connect(hp);
+    hp.connect(ng);
+    ng.connect(master);
+    addSource(nz, at, at + 0.08);
+    var osc = audio.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 1800;
+    var og = audio.createGain();
+    og.gain.setValueAtTime(0.06, at);
+    og.gain.exponentialRampToValueAtTime(0.001, at + 0.04);
+    osc.connect(og);
+    og.connect(master);
+    addSource(osc, at, at + 0.06);
+  }
+
   function accompany(L) {
-    var end = startTime + (L.beats + 1) * BEAT + 1.2;
-    var drone = audio.createOscillator();
-    drone.type = 'triangle';
-    drone.frequency.value = DRONE_FREQ;
-    var dg = audio.createGain();
-    dg.gain.setValueAtTime(0, startTime);
-    dg.gain.linearRampToValueAtTime(0.07, startTime + 1.5);
-    dg.gain.setValueAtTime(0.07, end - 1.2);
-    dg.gain.linearRampToValueAtTime(0, end);
-    drone.connect(dg);
-    dg.connect(master);
-    addSource(drone, startTime, end + 0.1);
-    for (var t = 2; t < L.beats; t += 2) {
-      var top = -1;
-      [t, t + 1].forEach(function (k) {
-        (L.target[k] || []).forEach(function (s) { if (s > top) top = s; });
-      });
-      if (top >= 0) fluteVoice(startTime + (t + 1) * BEAT, 2 * BEAT, FREQS[top] * 2);
-    }
-    for (var d = 0; d < L.beats; d += 2) drumHit(startTime + (d + 1) * BEAT);
+    var ac = L.accomp || {};
+    (ac.flute || []).forEach(function (n) { fluteVoice(startTime + (n[0] + 1) * BEAT, n[1] * BEAT, noteFreq(n[2])); });
+    (ac.bass || []).forEach(function (n) { bassVoice(startTime + (n[0] + 1) * BEAT, n[1] * BEAT, noteFreq(n[2])); });
+    (ac.drum || []).forEach(function (n) {
+      if (n[1] === 'high') rimTap(startTime + (n[0] + 1) * BEAT);
+      else drumHit(startTime + (n[0] + 1) * BEAT);
+    });
   }
 
   function stopAudio() {
@@ -469,17 +550,97 @@ globalThis.KoRules = {
     master = null;
   }
 
+  function buildAudio(AC) {
+    audio = new AC();
+    buffers = curFreqs().map(function (f) { return makePluck(audio, f); });
+    buffersSong = S.songIndex;
+    noiseBuf = makeNoise(audio);
+  }
+
+  function dropAudio() {
+    stopAudio();
+    if (audio) {
+      try {
+        var p = audio.close();
+        if (p && p.catch) p.catch(noop);
+      } catch (e) { audio = null; }
+    }
+    audio = null;
+    buffers = null;
+    noiseBuf = null;
+  }
+
+  function resumeAudio() {
+    if (audio && audio.state !== 'running' && audio.resume) {
+      var p = audio.resume();
+      if (p && p.catch) p.catch(noop);
+    }
+  }
+
+  function audioCtor() { return window.AudioContext || window.webkitAudioContext; }
+
+  function cleanPluck(at, str) {
+    var src = audio.createBufferSource();
+    src.buffer = buffers[str];
+    var g = audio.createGain();
+    g.gain.value = 0.8;
+    src.connect(g);
+    g.connect(master);
+    addSource(src, at, 0);
+  }
+
+  function sourPluck(at, str) {
+    var env = audio.createGain();
+    env.gain.setValueAtTime(0.7, at);
+    env.gain.exponentialRampToValueAtTime(0.001, at + 0.55);
+    var lfo = audio.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = 38;
+    var lg = audio.createGain();
+    lg.gain.value = 0.3;
+    lfo.connect(lg);
+    lg.connect(env.gain);
+    [Math.pow(2, -0.5 / 12), Math.pow(2, 1 / 12)].forEach(function (rate) {
+      var src = audio.createBufferSource();
+      src.buffer = buffers[str];
+      src.playbackRate.value = rate;
+      var sg = audio.createGain();
+      sg.gain.value = 0.55;
+      src.connect(sg);
+      sg.connect(env);
+      addSource(src, at, at + 0.6);
+    });
+    env.connect(master);
+    addSource(lfo, at, at + 0.6);
+  }
+
+  function scheduleRun() {
+    var L = play.L;
+    master = audio.createGain();
+    master.gain.value = muted ? 0 : (vol >= 0 ? vol : 0.5);
+    master.connect(audio.destination);
+    startTime = audio.currentTime + 0.15;
+    play.schedule.forEach(function (n) {
+      var at = startTime + (n.beat - play.from + 1) * BEAT;
+      if (n.voice === 'sour') sourPluck(at, n.string); else cleanPluck(at, n.string);
+    });
+    if (play.accomp) accompany(L);
+  }
+
   function geo() {
-    var L = R.LEVELS[S.levelIndex];
-    var g = { N: L.strings, B: L.beats, L: L, left: 8 };
+    var L = curSong();
+    var g = { N: L.strings, B: L.beats, L: L, left: 8, view: viewPos };
+    var maxLen = 0;
+    L.sections.forEach(function (p) { maxLen = Math.max(maxLen, p.to - p.from); });
+    g.visRows = (L.sections.length > 1 ? maxLen + PREVIEW : L.beats) + 0.6;
     g.G = (cw - 16) / g.N;
     g.trayH = 76;
     g.trayTop = ch - g.trayH;
     g.stripH = 38;
     g.stripTop = g.trayTop - g.stripH - 6;
     g.yStart = g.stripTop;
-    g.rowH = Math.max(8, Math.min(32, (g.yStart - 16) / (g.B + 0.6)));
-    g.boardTop = g.yStart - (g.B + 0.6) * g.rowH;
+    g.rowH = Math.max(8, Math.min(32, (g.yStart - 16) / g.visRows));
+    g.boardTop = L.sections.length > 1 ? 14 : g.yStart - g.visRows * g.rowH;
     return g;
   }
   function sx(g, s) { return g.left + g.G / 2 + s * g.G; }
@@ -488,7 +649,8 @@ globalThis.KoRules = {
     if (k >= g.N) return g.left + g.N * g.G;
     return g.left + k * g.G;
   }
-  function ty(g, t) { return g.yStart - (t + 1) * g.rowH; }
+  function ty(g, t) { return g.yStart - (t + 1 - g.view) * g.rowH; }
+  function beatAt(g, y) { return Math.round((g.yStart - y) / g.rowH + g.view) - 1; }
   function cellX(g, k) {
     if (k === 0) return g.left + g.G / 4;
     if (k === g.N) return g.left + g.N * g.G - g.G / 4;
@@ -497,43 +659,71 @@ globalThis.KoRules = {
   function stripY(g) { return g.stripTop + g.stripH / 2; }
   function gapAt(g, x) { return clamp(Math.round((x - g.left) / g.G), 0, g.N); }
 
+  function goalView() {
+    var L = curSong();
+    if (L.sections.length === 1) return 0;
+    if (inFinale()) {
+      var vis = Math.floor(geoRows() - 0.6);
+      return clamp(play.bt - 2, 0, Math.max(0, L.beats - vis));
+    }
+    return curSection().from;
+  }
+  function geoRows() {
+    var L = curSong();
+    var maxLen = 0;
+    L.sections.forEach(function (p) { maxLen = Math.max(maxLen, p.to - p.from); });
+    return maxLen + PREVIEW + 0.6;
+  }
+
   function items() {
     var out = [];
-    S.runners.forEach(function (r, i) { out.push({ id: 'r' + i, kind: 'runner', slot: i, len: 0, placed: !!r }); });
-    S.pieces.forEach(function (p) { out.push({ id: p.id, kind: p.kind, len: p.len, placed: !!p.at }); });
+    if (S.section === 0) {
+      S.runners.forEach(function (r, i) { out.push({ id: 'r' + i, kind: 'runner', slot: i, len: 0, placed: !!r }); });
+    }
+    S.pieces.forEach(function (p) {
+      if (p.section === S.section) out.push({ id: p.id, kind: p.kind, len: p.len, placed: !!p.at });
+    });
     return out;
   }
   function itemById(id) {
     return items().filter(function (it) { return it.id === id; })[0] || null;
   }
-  function pitchOf(n) { return Math.min(56, (cw - 16) / n); }
-  function trayX(idx, n) { return 8 + pitchOf(n) * (idx + 0.5); }
+  function pitchOf(n) { return Math.min(56, (cw - 16) / Math.max(n, 1)); }
+  function trayX(idx, n) { return (cw - pitchOf(n) * n) / 2 + pitchOf(n) * (idx + 0.5); }
   function trayY(g) { return g.trayTop + g.trayH / 2; }
   function runnerColor(slot) { return S.runners.length > 1 ? RUNNER_COLORS[slot + 1] : RUNNER_COLORS[0]; }
 
-  function act(action) {
-    return commit(action);
+  function stripRunners() {
+    if (S.section > 0 && !inFinale()) {
+      return R.carry(S).map(function (c) { return { gap: c.gap, dir: c.dir, locked: true }; });
+    }
+    return S.runners.map(function (r) { return r ? { gap: r.gap, dir: r.dir, locked: false } : null; });
   }
 
   function clearRun() {
     play = null;
     view.done = false;
     view.playing = false;
+    view.run = null;
     resultText = '';
+    resultWarn = false;
+    soundNote = false;
+    pendingFinale = 0;
   }
 
   function commit(action) {
-    if (view.playing && action.type !== 'level') return { state: S, ok: false, reason: 'locked' };
-    if (action.type === 'level') {
+    if (view.playing && action.type !== 'song') return { state: S, ok: false, reason: 'locked' };
+    if (action.type === 'song') {
       stopAudio();
       var lr = R.apply(S, action);
       if (lr.ok) {
         S = lr.state;
-        log = { level: action.index, actions: [] };
+        log = { song: action.index, actions: [] };
         clearRun();
         sel = null;
         drag = null;
         ptr = null;
+        viewPos = goalView();
       }
       return lr;
     }
@@ -541,7 +731,8 @@ globalThis.KoRules = {
     log.actions.push(clone(action));
     if (res.ok) {
       S = res.state;
-      if (action.type !== 'play') clearRun();
+      if (action.type !== 'play' && action.type !== 'finale') clearRun();
+      if (action.type === 'nextSection') sel = null;
     }
     return res;
   }
@@ -554,27 +745,28 @@ globalThis.KoRules = {
     sel = null;
     drag = null;
     ptr = null;
+    viewPos = goalView();
     return S;
   }
 
   function setDev(hit, read, result) {
-    if (dev) devEl.textContent = 'hit: ' + hit + ' | read: ' + read + ' | result: ' + result;
+    devAction = 'hit: ' + hit + ' | read: ' + read + ' | result: ' + result;
   }
 
-  function target(g, item, p, lift) {
+  function target(g, item, p) {
+    var ph = curSection();
     if (item.kind === 'runner') {
       var gap = gapAt(g, p.x);
       return { action: { type: 'placeRunner', slot: item.slot, gap: gap }, cell: 'start ' + gap };
     }
-    var y = p.y - lift;
-    var row = Math.round((g.yStart - y) / g.rowH) - 1;
+    var row = beatAt(g, p.y);
     if (item.kind === 'wall') {
       var wg = clamp(Math.round((p.x - g.left) / g.G), 1, g.N - 1);
-      var from = clamp(row, 0, g.B - item.len);
+      var from = clamp(row, ph.from, ph.to - item.len);
       return { action: { type: 'placePiece', id: item.id, at: { gap: wg, from: from } }, cell: 'wall ' + wg + ',' + from };
     }
     var st = clamp(Math.round((p.x - g.left - g.G / 2) / g.G), 0, g.N - 1);
-    var bt = clamp(row, 0, g.B - 1);
+    var bt = clamp(row, ph.from, ph.to - 1);
     return { action: { type: 'placePiece', id: item.id, at: { string: st, beat: bt } }, cell: 'bridge ' + st + ',' + bt };
   }
 
@@ -591,6 +783,13 @@ globalThis.KoRules = {
       return { kind: 'none', name: 'none' };
     }
     if (p.y >= g.stripTop - 4) {
+      if (S.section > 0) {
+        var cs = R.carry(S);
+        for (i = cs.length - 1; i >= 0; i--) {
+          if (cs[i].gap === gapAt(g, p.x)) return { kind: 'locked', id: 'r' + i, name: 'start ' + cs[i].gap };
+        }
+        return { kind: 'none', name: 'none' };
+      }
       for (i = S.runners.length - 1; i >= 0; i--) {
         if (S.runners[i] && S.runners[i].gap === gapAt(g, p.x)) {
           return { kind: 'placed', id: 'r' + i, name: 'start ' + S.runners[i].gap };
@@ -601,7 +800,7 @@ globalThis.KoRules = {
     var best = null;
     var bestD = 1e9;
     S.pieces.forEach(function (pc) {
-      if (!pc.at) return;
+      if (!pc.at || pc.section !== S.section) return;
       if (pc.kind === 'wall') {
         var dx = Math.abs(p.x - gx(g, pc.at.gap));
         var y1 = ty(g, pc.at.from + pc.len) - g.rowH / 2;
@@ -627,6 +826,25 @@ globalThis.KoRules = {
   }
   function resText(res) { return res.ok ? 'ok' : res.reason; }
 
+  function liftNow(info) {
+    if (!info || !info.drag) return 0;
+    var k = Math.min(1, (performance.now() - info.dragAt) / 100);
+    return info.lift * k * k * (3 - 2 * k);
+  }
+  function lifted(info, p) { return { x: p.x, y: p.y - liftNow(info) }; }
+  function updateDragTarget(g) {
+    var lp = lifted(ptr, ptr.p);
+    if (lp.y >= g.trayTop) {
+      drag.over = 'tray';
+      drag.tgt = null;
+    } else {
+      drag.over = 'board';
+      var t = target(g, drag.item, lp);
+      t.ok = R.apply(S, t.action).ok;
+      drag.tgt = t;
+    }
+  }
+
   function local(e) {
     var r = boardEl.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -637,12 +855,12 @@ globalThis.KoRules = {
     var g = geo();
     var p = local(e);
     var hit = hitTest(g, p);
-    if (view.playing) {
+    if (view.playing || view.sliding) {
       setDev(hit.name, 'tap', 'locked');
       return;
     }
     try { boardEl.setPointerCapture(e.pointerId); } catch (err) { ptr = null; }
-    ptr = { id: e.pointerId, sx: p.x, sy: p.y, p: p, hit: hit, drag: false, lift: e.pointerType === 'touch' ? 44 : 0 };
+    ptr = { id: e.pointerId, sx: p.x, sy: p.y, p: p, hit: hit, drag: false, lift: e.pointerType === 'mouse' ? 0 : 56, dragAt: 0 };
   });
 
   boardEl.addEventListener('pointermove', function (e) {
@@ -651,21 +869,13 @@ globalThis.KoRules = {
     var g = geo();
     var p = local(e);
     ptr.p = p;
-    if (!ptr.drag && ptr.hit.kind !== 'none' && Math.hypot(p.x - ptr.sx, p.y - ptr.sy) > 8) {
+    var draggable = ptr.hit.kind === 'tray' || ptr.hit.kind === 'placed';
+    if (!ptr.drag && draggable && Math.hypot(p.x - ptr.sx, p.y - ptr.sy) > 8) {
       ptr.drag = true;
+      ptr.dragAt = performance.now();
       drag = { id: ptr.hit.id, item: itemById(ptr.hit.id), origin: ptr.hit.kind, tgt: null, over: 'board' };
     }
-    if (ptr.drag && drag) {
-      if (p.y >= g.trayTop) {
-        drag.over = 'tray';
-        drag.tgt = null;
-      } else {
-        drag.over = 'board';
-        var t = target(g, drag.item, p, ptr.lift);
-        t.ok = R.apply(S, t.action).ok;
-        drag.tgt = t;
-      }
-    }
+    if (ptr.drag && drag) updateDragTarget(g);
   });
 
   function endPointer(e, cancelled) {
@@ -679,7 +889,8 @@ globalThis.KoRules = {
     if (cancelled) return;
     var res;
     if (info.drag && d && d.item) {
-      if (p.y >= g.trayTop) {
+      var lp = lifted(info, p);
+      if (lp.y >= g.trayTop) {
         if (d.origin === 'placed') {
           res = commit(removeActionFor(d.item));
           setDev(info.hit.name, 'drag', resText(res));
@@ -688,13 +899,17 @@ globalThis.KoRules = {
         }
         return;
       }
-      var t = target(g, d.item, p, info.lift);
+      var t = target(g, d.item, lp);
       res = commit(t.action);
       if (res.ok && sel === d.item.id) sel = null;
       setDev(info.hit.name + ' -> ' + t.cell, 'drag', resText(res));
       return;
     }
     var hit = info.hit;
+    if (hit.kind === 'locked') {
+      setDev(hit.name, 'tap', 'locked');
+      return;
+    }
     if (hit.kind === 'tray') {
       sel = sel === hit.id ? null : hit.id;
       setDev(hit.name, 'select', 'ok');
@@ -707,7 +922,7 @@ globalThis.KoRules = {
         setDev('none', 'select', 'ok');
         return;
       }
-      var st = target(g, selItem, p, 0);
+      var st = target(g, selItem, p);
       res = commit(st.action);
       if (res.ok) sel = null;
       setDev(hit.kind === 'none' ? st.cell : hit.name + ' -> ' + st.cell, 'tap', resText(res));
@@ -729,69 +944,181 @@ globalThis.KoRules = {
     clearRun();
   }
 
-  function startPlayback() {
-    var res = commit({ type: 'play' });
-    if (!res.ok) {
-      resultText = 'Place the runner first.';
-      return;
-    }
-    var L = R.LEVELS[S.levelIndex];
+  function beginRun(from, to, mode, accomp) {
+    var L = curSong();
     var sim = R.toSim(S);
     var tr = R.trace(sim.level, sim.pieces);
-    var AC = window.AudioContext || window.webkitAudioContext;
+    var AC = audioCtor();
+    var now = performance.now();
+    BEAT = 60 / L.bpm;
     stopAudio();
+    soundNote = false;
+    pendingFinale = 0;
     if (AC) {
-      if (!audio) {
-        audio = new AC();
-        buffers = FREQS.map(function (f) { return makePluck(audio, f); });
-        noiseBuf = makeNoise(audio);
+      if (audio && audio.state === 'closed') dropAudio();
+      if (!audio) buildAudio(AC);
+      else if (buffersSong !== S.songIndex) {
+        buffers = curFreqs().map(function (f) { return makePluck(audio, f); });
+        buffersSong = S.songIndex;
       }
-      if (audio.resume) audio.resume();
-      master = audio.createGain();
-      master.gain.value = muted ? 0 : 0.5;
-      master.connect(audio.destination);
-      startTime = audio.currentTime + 0.15;
-      S.result.sounded.forEach(function (row, t) {
-        row.forEach(function (s) {
-          var src = audio.createBufferSource();
-          src.buffer = buffers[s];
-          var g = audio.createGain();
-          g.gain.value = 0.8;
-          src.connect(g);
-          g.connect(master);
-          addSource(src, startTime + (t + 1) * BEAT, 0);
-        });
-      });
-      if (S.result.won) accompany(L);
     }
-    silentStart = (!AC || muted) ? performance.now() : 0;
-
+    var sched = [];
+    for (var tt = from; tt < to; tt++) {
+      S.result.sounded[tt].forEach(function (st) {
+        sched.push({ beat: this.t, string: st, voice: L.target[this.t].indexOf(st) < 0 ? 'sour' : 'clean' });
+      }, { t: tt });
+    }
+    lastSchedule = sched;
     var crossings = [];
-    tr.forEach(function (list, i) {
-      list.forEach(function (c) { crossings.push({ beat: c.beat, string: c.string, sounded: c.sounded, runner: i }); });
-    });
-    var paths = tr.map(function (crossList, i) {
-      var pts = [{ t: -1, g: sim.level.runners[i].gap, s: -1 }];
-      crossList.forEach(function (c) {
+    var paths = tr.map(function (list, i) {
+      var inr = list.filter(function (c) { return c.beat >= from && c.beat < to; });
+      var pts = [{ t: from - 1, g: inr[0].fromGap, s: -1 }];
+      inr.forEach(function (c) {
+        crossings.push({ beat: c.beat, string: c.string, sounded: c.sounded, runner: i });
         pts.push({ t: c.beat, g: -1, s: c.string });
         pts.push({ t: c.beat + 0.5, g: c.toGap, s: -1 });
       });
       return pts;
     });
-    play = { crossings: crossings, paths: paths, bt: -1, beats: L.beats, slots: S.runners.map(function (r, i) { return i; }) };
+    play = {
+      schedule: sched, mode: mode, from: from, to: to, bt: from - 1, beats: L.beats, accomp: accomp, L: L,
+      crossings: crossings, paths: paths, clock: 'wait', probe: null, perfStart: 0, lastCt: 0, lastAdv: 0, suspended: false
+    };
+    view.run = { mode: mode, from: from, to: to, minBt: from - 1, maxBt: from - 1 };
+    if (!AC) {
+      play.clock = 'perf';
+      play.perfStart = now;
+    } else if (muted) {
+      scheduleRun();
+      play.clock = 'perf';
+      play.perfStart = now;
+    } else {
+      play.probe = { t: now, ct: audio.currentTime, wasRunning: audio.state === 'running', rebuilt: false };
+      resumeAudio();
+    }
     view.playing = true;
     view.done = false;
     resultText = '';
+    resultWarn = false;
     sel = null;
   }
 
+  function startPlayRun() {
+    pendingFinale = 0;
+    var res = commit({ type: 'play' });
+    if (!res.ok) {
+      if (res.reason === 'runner not placed') {
+        var n = S.runners.filter(function (r) { return !r; }).length;
+        var tot = S.runners.length;
+        resultText = tot === 1 ? 'Place the runner first' : (n === tot ? 'Place both runners first' : n + ' runner still to place');
+        resultWarn = true;
+        pulseUntil = performance.now() + 1500;
+      }
+      return res;
+    }
+    var ph = curSection();
+    beginRun(ph.from, ph.to, 'run', false);
+    return res;
+  }
+
+  function startFinale() {
+    var res = commit({ type: 'finale' });
+    if (!res.ok) return res;
+    beginRun(0, curSong().beats, 'finale', true);
+    return res;
+  }
+
   function finishPlayback() {
-    play.bt = play.beats;
+    play.bt = play.to;
     view.playing = false;
     view.done = true;
     var r = S.result;
-    resultText = r.won ? 'Phrase complete' : r.right + ' of ' + r.total + ' notes right, ' + r.wrong + ' wrong';
+    var n = curSong().sections.length;
+    var line = r.right + ' of ' + r.total + ' notes right, ' + r.wrong + ' wrong';
+    if (play.mode === 'finale') {
+      resultText = 'Song complete';
+    } else if (n > 1) {
+      if (r.won) {
+        resultText = 'Section ' + (S.section + 1) + ' of ' + n + ' complete';
+        if (S.section === n - 1) pendingFinale = performance.now() + 1000 / fast;
+      } else {
+        resultText = line;
+      }
+    } else {
+      resultText = r.won ? 'Phrase complete' : line;
+    }
   }
+
+  function updateRun(t) {
+    var p = play;
+    if (document.hidden) return;
+    if (p.clock === 'wait') {
+      var pr = p.probe;
+      if (audio && audio.state === 'running' && audio.currentTime > pr.ct + 0.03) {
+        scheduleRun();
+        p.clock = 'audio';
+        p.lastCt = audio.currentTime;
+        p.lastAdv = t;
+      } else {
+        var el = t - pr.t;
+        if (!pr.rebuilt && !pr.wasRunning && el > 300 && (!audio || audio.state !== 'running')) {
+          dropAudio();
+          buildAudio(audioCtor());
+          resumeAudio();
+          pr.rebuilt = true;
+          pr.ct = audio.currentTime;
+        }
+        if (el > 600) {
+          p.clock = 'perf';
+          p.perfStart = t;
+          soundNote = true;
+        }
+      }
+    }
+    if (p.clock === 'wait') return;
+    if (p.clock === 'audio') {
+      var ct = audio.currentTime;
+      if (ct !== p.lastCt) {
+        p.lastCt = ct;
+        p.lastAdv = t;
+      } else if (t - p.lastAdv > 500) {
+        p.perfStart = t - (Math.max(p.bt, p.from - 1) + 1 - p.from) * BEAT * 1000;
+        p.clock = 'perf';
+        soundNote = true;
+        stopAudio();
+      }
+    }
+    var secs = p.clock === 'audio' ? audio.currentTime - startTime : (t - p.perfStart) / 1000 * fast;
+    var bt = secs / BEAT - 1 + p.from;
+    if (bt < p.from - 1) bt = p.from - 1;
+    p.bt = bt;
+    if (bt > p.to) finishPlayback();
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    var now = performance.now();
+    if (document.hidden) {
+      hiddenAt = now;
+      if (view.playing && play && play.clock === 'audio' && audio && audio.suspend) {
+        var sp = audio.suspend();
+        if (sp && sp.catch) sp.catch(noop);
+        play.suspended = true;
+      }
+    } else if (hiddenAt) {
+      var d = now - hiddenAt;
+      hiddenAt = 0;
+      if (pendingFinale) pendingFinale += d;
+      if (view.playing && play) {
+        if (play.clock === 'perf') play.perfStart += d;
+        if (play.probe) play.probe.t += d;
+        play.lastAdv = now;
+        if (play.suspended) {
+          play.suspended = false;
+          resumeAudio();
+        }
+      }
+    }
+  });
 
   playB.addEventListener('click', function () {
     if (view.playing) {
@@ -799,22 +1126,32 @@ globalThis.KoRules = {
       setDev('button play', 'tap', 'ok');
       return;
     }
-    var before = log.actions.length;
-    startPlayback();
-    setDev('button play', 'tap', log.actions.length > before ? (S.result ? 'ok' : 'runner not placed') : 'ok');
+    if (view.done && inFinale()) {
+      var fr = startFinale();
+      setDev('button play', 'tap', resText(fr));
+      return;
+    }
+    var res = startPlayRun();
+    setDev('button play', 'tap', resText(res));
   });
   prevB.addEventListener('click', function () {
-    commit({ type: 'level', index: S.levelIndex - 1 });
+    commit({ type: 'song', index: S.songIndex - 1 });
     setDev('button prev', 'tap', 'ok');
   });
   nextB.addEventListener('click', function () {
-    commit({ type: 'level', index: S.levelIndex + 1 });
+    commit({ type: 'song', index: S.songIndex + 1 });
     setDev('button next', 'tap', 'ok');
   });
   nextLevelB.addEventListener('click', function () {
-    var last = S.levelIndex === R.LEVELS.length - 1;
-    commit({ type: 'level', index: last ? 0 : S.levelIndex + 1 });
-    setDev('button nextlevel', 'tap', 'ok');
+    var res;
+    if (nlLabel === 'Move up') {
+      res = commit({ type: 'nextSection' });
+    } else if (nlLabel === 'Play again') {
+      res = commit({ type: 'song', index: S.songIndex });
+    } else {
+      res = commit({ type: 'song', index: S.songIndex + 1 });
+    }
+    setDev('button nextlevel', 'tap', resText(res));
   });
 
   function fit() {
@@ -845,7 +1182,7 @@ globalThis.KoRules = {
     return { x: ptX(pts[0]), t: pts[0].t };
   }
 
-  function drawRunnerDisc(c, x, y, r, col, dir, alpha) {
+  function drawRunnerDisc(c, x, y, r, col, dir, alpha, locked) {
     c.globalAlpha = alpha;
     var glow = c.createRadialGradient(x, y, 0, x, y, r * 1.7);
     glow.addColorStop(0, col);
@@ -858,6 +1195,15 @@ globalThis.KoRules = {
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
     c.fill();
+    if (locked) {
+      c.strokeStyle = '#f4ead2';
+      c.lineWidth = 1.5;
+      c.setLineDash([3, 3]);
+      c.beginPath();
+      c.arc(x, y, r + 3, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+    }
     if (dir) {
       c.fillStyle = '#1a120c';
       var k = r * 0.5;
@@ -895,7 +1241,13 @@ globalThis.KoRules = {
     c.globalAlpha = 1;
   }
 
-  function draw() {
+  function dimmed(t) {
+    if (!multi() || inFinale()) return false;
+    var ph = curSection();
+    return t < ph.from || t >= ph.to;
+  }
+
+  function draw(now) {
     var c = ctx;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!cw || !ch) return;
@@ -912,14 +1264,32 @@ globalThis.KoRules = {
     c.fillStyle = '#1a130e';
     c.fillRect(0, 0, cw, ch);
 
+    c.save();
+    c.beginPath();
+    c.rect(0, top - 2, cw, bottom - top + 4);
+    c.clip();
+
     c.strokeStyle = 'rgba(240, 210, 160, 0.08)';
     c.lineWidth = 1;
-    for (var t = 0; t <= L.beats; t++) {
+    for (var t = Math.floor(g.view) - 1; t <= g.view + g.visRows + 1; t++) {
       var ly = Math.round(ty(g, t - 0.5)) + 0.5;
       c.beginPath();
       c.moveTo(left, ly);
       c.lineTo(right, ly);
       c.stroke();
+    }
+    if (multi() && !inFinale()) {
+      var ph0 = curSection();
+      [ph0.from, ph0.to].forEach(function (edge) {
+        if (edge <= 0 || edge >= L.beats) return;
+        var ey = Math.round(ty(g, edge - 0.5)) + 0.5;
+        c.strokeStyle = 'rgba(240, 217, 168, 0.35)';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(left, ey);
+        c.lineTo(right, ey);
+        c.stroke();
+      });
     }
 
     var lastSound = {};
@@ -943,10 +1313,6 @@ globalThis.KoRules = {
         if (y === top) c.moveTo(x + off, y); else c.lineTo(x + off, y);
       }
       c.stroke();
-      c.fillStyle = 'rgba(240, 225, 195, 0.55)';
-      c.font = '600 10px system-ui, sans-serif';
-      c.textAlign = 'center';
-      c.fillText(NAMES[s], x, 11);
     }
 
     c.strokeStyle = '#f0d9a8';
@@ -958,11 +1324,12 @@ globalThis.KoRules = {
     c.lineTo(right, bottom + 2);
     c.stroke();
 
-    var hidden = drag && drag.origin === 'placed' && drag.over !== undefined && ptr && ptr.drag ? drag.id : null;
+    var hidden = drag && drag.origin === 'placed' && ptr && ptr.drag ? drag.id : null;
     S.pieces.forEach(function (p) {
       if (!p.at || p.id === hidden) return;
-      if (p.kind === 'wall') drawWallShape(c, g, p.at.gap, p.at.from, p.len, '#f4ead2', 1);
-      else drawBridgeShape(c, g, p.at.string, p.at.beat, '#f4ead2', 1);
+      var a = (p.section === S.section || inFinale()) ? 1 : 0.5;
+      if (p.kind === 'wall') drawWallShape(c, g, p.at.gap, p.at.from, p.len, '#f4ead2', a);
+      else drawBridgeShape(c, g, p.at.string, p.at.beat, '#f4ead2', a);
     });
 
     var revealed = {};
@@ -973,7 +1340,9 @@ globalThis.KoRules = {
     }
     var rr = Math.min(8, g.rowH * 0.36);
     L.target.forEach(function (row, tt) {
+      if (multi() && !inFinale() && tt < curSection().from) return;
       row.forEach(function (st) {
+        c.globalAlpha = dimmed(tt) ? 0.3 : 1;
         c.beginPath();
         c.arc(sx(g, st), ty(g, tt), rr, 0, Math.PI * 2);
         if (revealed[tt + ':' + st]) {
@@ -984,6 +1353,7 @@ globalThis.KoRules = {
           c.strokeStyle = COLORS[st];
           c.stroke();
         }
+        c.globalAlpha = 1;
       });
     });
 
@@ -1012,11 +1382,11 @@ globalThis.KoRules = {
       play.paths.forEach(function (pts, i) {
         var col = runnerColor(i);
         var cur = posAt(g, pts, bt);
+        var pX = function (p) { return p.s >= 0 ? sx(g, p.s) : gx(g, p.g); };
         c.strokeStyle = col;
         c.globalAlpha = 0.55;
         c.lineWidth = 1.5;
         c.beginPath();
-        var pX = function (p) { return p.s >= 0 ? sx(g, p.s) : gx(g, p.g); };
         c.moveTo(pX(pts[0]), ty(g, pts[0].t));
         for (var k2 = 1; k2 < pts.length && pts[k2].t <= bt; k2++) c.lineTo(pX(pts[k2]), ty(g, pts[k2].t));
         c.lineTo(cur.x, ty(g, cur.t));
@@ -1038,6 +1408,12 @@ globalThis.KoRules = {
         c.fill();
       });
     }
+    c.restore();
+
+    c.fillStyle = 'rgba(240, 225, 195, 0.55)';
+    c.font = '600 10px system-ui, sans-serif';
+    c.textAlign = 'center';
+    for (var nm = 0; nm < N; nm++) c.fillText(L.notes[nm], sx(g, nm), 11);
 
     c.fillStyle = 'rgba(255, 235, 200, 0.07)';
     c.fillRect(left, g.stripTop, right - left, g.stripH);
@@ -1051,10 +1427,10 @@ globalThis.KoRules = {
       c.lineTo(dxl, g.stripTop + g.stripH - 4);
       c.stroke();
     }
-    S.runners.forEach(function (r, i) {
+    stripRunners().forEach(function (r, i) {
       if (!r) return;
       if (drag && drag.id === 'r' + i && ptr && ptr.drag) return;
-      drawRunnerDisc(c, cellX(g, r.gap), stripY(g), 11, runnerColor(i), r.dir, 1);
+      drawRunnerDisc(c, cellX(g, r.gap), stripY(g), 11, runnerColor(i), r.dir, r.locked ? 0.85 : 1, r.locked);
     });
 
     if (drag && ptr && ptr.drag && drag.item) {
@@ -1063,15 +1439,39 @@ globalThis.KoRules = {
         var ok = drag.tgt.ok;
         var a = drag.tgt.action;
         if (it.kind === 'runner') {
-          drawRunnerDisc(c, cellX(g, a.gap), stripY(g), 11, ok ? runnerColor(it.slot) : '#ff4a4a', a.gap === N ? -1 : 1, 0.7);
+          drawRunnerDisc(c, cellX(g, a.gap), stripY(g), 11, ok ? runnerColor(it.slot) : '#ff4a4a', a.gap === N ? -1 : 1, 0.7, false);
         } else if (it.kind === 'wall') {
           drawWallShape(c, g, a.at.gap, a.at.from, it.len, ok ? '#fff6dc' : '#ff4a4a', 0.7);
         } else {
           drawBridgeShape(c, g, a.at.string, a.at.beat, ok ? '#fff6dc' : '#ff4a4a', 0.7);
         }
       }
+      var lp = lifted(ptr, ptr.p);
+      if (ptr.lift) {
+        c.strokeStyle = 'rgba(240, 217, 168, 0.35)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(ptr.p.x, ptr.p.y);
+        c.lineTo(lp.x, lp.y);
+        c.stroke();
+      }
       if (it.kind === 'runner') {
-        drawRunnerDisc(c, ptr.p.x, ptr.p.y - ptr.lift, 13, runnerColor(it.slot), 0, 0.8);
+        drawRunnerDisc(c, lp.x, lp.y, 13, runnerColor(it.slot), 0, 0.95, false);
+      } else if (it.kind === 'wall') {
+        c.globalAlpha = 0.9;
+        c.fillStyle = '#fff6dc';
+        c.fillRect(lp.x - 3, lp.y - it.len * g.rowH, 6, it.len * g.rowH);
+        c.globalAlpha = 1;
+      } else {
+        c.globalAlpha = 0.9;
+        c.fillStyle = '#fff6dc';
+        c.beginPath();
+        c.moveTo(lp.x, lp.y - 9);
+        c.lineTo(lp.x - 9, lp.y + 6);
+        c.lineTo(lp.x + 9, lp.y + 6);
+        c.closePath();
+        c.fill();
+        c.globalAlpha = 1;
       }
     }
 
@@ -1082,6 +1482,7 @@ globalThis.KoRules = {
     var wscale = Math.min(g.rowH, (g.trayH - 30) / maxLen);
     var pitch = pitchOf(n);
     var ty0 = trayY(g);
+    var pulse = now < pulseUntil ? (1 + Math.sin(now / 110)) / 2 : 0;
     c.fillStyle = 'rgba(255, 235, 200, 0.04)';
     c.fillRect(0, g.trayTop, cw, g.trayH);
     its.forEach(function (q, i) {
@@ -1098,16 +1499,22 @@ globalThis.KoRules = {
         return;
       }
       var selected = sel === q.id;
+      var pulsing = pulse > 0 && q.kind === 'runner';
       c.fillStyle = selected ? 'rgba(240, 217, 168, 0.22)' : 'rgba(255, 235, 200, 0.07)';
       c.strokeStyle = selected ? '#f0d9a8' : 'rgba(240, 210, 160, 0.3)';
       c.lineWidth = selected ? 2.5 : 1.5;
+      if (pulsing) {
+        c.fillStyle = 'rgba(255, 160, 112, ' + (0.12 + 0.3 * pulse) + ')';
+        c.strokeStyle = 'rgba(255, 160, 112, ' + (0.5 + 0.5 * pulse) + ')';
+        c.lineWidth = 2 + 2 * pulse;
+      }
       c.beginPath();
       c.rect(ix - bw / 2, g.trayTop + 5, bw, bh);
       c.fill();
       c.stroke();
       c.globalAlpha = faded ? 0.3 : 1;
       if (q.kind === 'runner') {
-        drawRunnerDisc(c, ix, ty0, 13, runnerColor(q.slot), 0, faded ? 0.3 : 1);
+        drawRunnerDisc(c, ix, ty0, 13 + (pulsing ? 3 * pulse : 0), runnerColor(q.slot), 0, faded ? 0.3 : 1, false);
       } else if (q.kind === 'wall') {
         var wl = q.len * wscale;
         c.fillStyle = '#f4ead2';
@@ -1131,33 +1538,83 @@ globalThis.KoRules = {
 
   var lastSig = '';
   function syncUI() {
-    var won = !!(view.done && S.result && S.result.won);
-    var last = S.levelIndex === R.LEVELS.length - 1;
-    var sig = [S.levelIndex, view.playing, view.done, resultText, won].join('|');
+    var L = curSong();
+    var n = L.sections.length;
+    var last = S.section === n - 1;
+    var won = !!(S.result && S.result.won);
+    var runDone = view.done && play && play.mode === 'run';
+    var finDone = view.done && play && play.mode === 'finale';
+    var playLabel = view.playing ? 'Stop' : (finDone ? 'Hear it again' : 'Play');
+    var nl = '';
+    if (runDone && won) {
+      if (!last) nl = 'Move up';
+    }
+    if (finDone) nl = S.songIndex < R.SONGS.length - 1 ? 'Next song' : 'Play again';
+    nlLabel = nl;
+    var sig = [S.songIndex, S.section, S.solved.join(), view.playing, view.done, resultText, resultWarn, soundNote, playLabel, nl].join('|');
     if (sig === lastSig) return;
     lastSig = sig;
-    titleEl.textContent = R.LEVELS[S.levelIndex].title;
-    countEl.textContent = (S.levelIndex + 1) + ' of ' + R.LEVELS.length;
-    instrEl.textContent = INSTR[S.levelIndex];
-    playB.textContent = view.playing ? 'Stop' : 'Play';
-    nextLevelB.style.display = won ? 'block' : 'none';
-    nextLevelB.textContent = last ? 'Play again' : 'Next level';
-    prevB.style.visibility = S.levelIndex > 0 ? 'visible' : 'hidden';
-    nextB.style.visibility = last ? 'hidden' : 'visible';
-    resultEl.textContent = resultText;
+    titleEl.textContent = L.title;
+    countEl.textContent = (S.songIndex + 1) + ' of ' + R.SONGS.length;
+    segsEl.textContent = '';
+    if (n > 1) {
+      L.sections.forEach(function (ph, i) {
+        var sp = document.createElement('span');
+        sp.className = 'seg' + (S.solved[i] ? ' done' : '') + (i === S.section ? ' cur' : '');
+        segsEl.appendChild(sp);
+      });
+    }
+    instrEl.textContent = L.sections[S.section].text;
+    playB.textContent = playLabel;
+    nextLevelB.style.display = nl ? 'block' : 'none';
+    nextLevelB.textContent = nl;
+    prevB.style.visibility = S.songIndex > 0 ? 'visible' : 'hidden';
+    nextB.style.visibility = S.songIndex === R.SONGS.length - 1 ? 'hidden' : 'visible';
+    resultMainEl.textContent = resultText;
+    resultNoteEl.textContent = soundNote && !muted ? 'Sound is blocked on this device' : '';
+    resultEl.className = resultWarn ? 'warn' : '';
   }
 
   function frame() {
+    var now = performance.now();
+    var dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0.016;
+    lastFrame = now;
     fit();
-    if (play && view.playing) {
-      var clock = silentStart ? (performance.now() - silentStart) / 1000 : audio.currentTime - startTime;
-      var bt = clock / BEAT - 1;
-      if (bt < -1) bt = -1;
-      play.bt = bt;
-      if (bt > play.beats) finishPlayback();
+    BEAT = 60 / curSong().bpm;
+    if (play && view.playing) updateRun(now);
+    if (pendingFinale && !view.playing && now >= pendingFinale) {
+      pendingFinale = 0;
+      startFinale();
     }
-    draw();
+    var goal = goalView();
+    viewPos += (goal - viewPos) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(goal - viewPos) < 0.02) viewPos = goal;
+    view.pulsing = now < pulseUntil;
+    if (ptr && ptr.drag && drag && drag.item) {
+      var gg = geo();
+      updateDragTarget(gg);
+      var dl = lifted(ptr, ptr.p);
+      view.drag = {
+        touch: { x: ptr.p.x, y: ptr.p.y },
+        item: { x: dl.x, y: drag.item.kind === 'wall' ? dl.y - drag.item.len * gg.rowH / 2 : dl.y },
+        lift: liftNow(ptr)
+      };
+    } else {
+      view.drag = null;
+    }
+    if (play) {
+      view.bt = play.bt;
+      view.clock = play.clock;
+      if (view.run) {
+        if (play.bt < view.run.minBt) view.run.minBt = play.bt;
+        if (play.bt > view.run.maxBt) view.run.maxBt = play.bt;
+      }
+    }
+    draw(now);
     syncUI();
+    if (dev) {
+      devEl.textContent = devAction + '\nctx: ' + (audio ? audio.state : 'none') + ' | clock: ' + (play ? play.clock : 'none');
+    }
     requestAnimationFrame(frame);
   }
 
@@ -1171,6 +1628,7 @@ globalThis.KoRules = {
   function layout() {
     fit();
     var g = geo();
+    var ph = curSection();
     var r = boardEl.getBoundingClientRect();
     var out = { tray: [], start: [], wall: [], bridge: [], buttons: {} };
     var its = items();
@@ -1180,10 +1638,10 @@ globalThis.KoRules = {
     });
     for (var k = 0; k <= g.N; k++) out.start.push({ gap: k, x: r.left + cellX(g, k), y: r.top + stripY(g) });
     for (var gp = 1; gp <= g.N - 1; gp++) {
-      for (var b = 0; b < g.B; b++) out.wall.push({ gap: gp, beat: b, x: r.left + gx(g, gp), y: r.top + ty(g, b) });
+      for (var b = ph.from; b < ph.to; b++) out.wall.push({ gap: gp, beat: b, x: r.left + gx(g, gp), y: r.top + ty(g, b) });
     }
     for (var s = 0; s < g.N; s++) {
-      for (var bb = 0; bb < g.B; bb++) out.bridge.push({ string: s, beat: bb, x: r.left + sx(g, s), y: r.top + ty(g, bb) });
+      for (var bb = ph.from; bb < ph.to; bb++) out.bridge.push({ string: s, beat: bb, x: r.left + sx(g, s), y: r.top + ty(g, bb) });
     }
     out.buttons = { prev: centre(prevB), next: centre(nextB), play: centre(playB), nextLevel: centre(nextLevelB) };
     return out;
@@ -1191,9 +1649,10 @@ globalThis.KoRules = {
 
   window.KR = {
     get state() { return clone(S); },
-    act: act,
+    act: function (action) { return commit(action); },
     getLog: function () { return clone(log); },
     replay: function (l) { return clone(doReplay(l)); },
+    get lastSchedule() { return clone(lastSchedule); },
     layout: layout,
     view: view
   };

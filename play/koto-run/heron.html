@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Koto Run - The Heron Turns</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14100d; }
+  body {
+    color: #f0e4cc; font: 16px/1.3 system-ui, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #app {
+    height: 100vh; height: 100dvh; max-width: 430px; margin: 0 auto; padding: 6px 10px 8px;
+    box-sizing: border-box; display: flex; flex-direction: column;
+  }
+  header { flex: none; height: 44px; display: flex; align-items: center; gap: 6px; }
+  h1 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; color: #f0d9a8; text-align: center; white-space: nowrap; }
+  .nav {
+    flex: none; width: 48px; height: 40px; border-radius: 20px; border: 2px solid #f0d9a8; padding: 0;
+    background: transparent; color: #f0d9a8; font: 600 16px system-ui, sans-serif; cursor: pointer; touch-action: manipulation;
+  }
+  .nav:disabled { opacity: 0.3; }
+  #stage { position: relative; flex: 1; min-height: 0; touch-action: none; }
+  #board { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; border-radius: 8px; touch-action: none; }
+  #dev {
+    position: absolute; right: 2px; top: 2px; max-width: 70%; font: 10px/1.3 monospace; color: #9fe8c8;
+    white-space: pre-line; background: rgba(0, 0, 0, 0.6); padding: 2px 4px; border-radius: 4px; pointer-events: none;
+  }
+  #note { position: absolute; left: 0; right: 0; top: 24px; text-align: center; font-size: 12px; color: #ffb890; pointer-events: none; }
+  #endcard { position: absolute; left: 0; right: 0; top: 18%; text-align: center; pointer-events: none; }
+  #endtitle { font-size: 28px; font-weight: 700; color: #ffe2a8; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
+  #bar { flex: none; padding-top: 8px; }
+  #main {
+    display: block; width: 100%; min-height: 52px; border-radius: 26px; border: 2px solid #f0d9a8; cursor: pointer;
+    background: #f0d9a8; color: #1a120c; font: 600 18px system-ui, sans-serif; touch-action: manipulation;
+  }
+  #main:disabled { opacity: 0.35; }
+  #main:active:not(:disabled), .nav:active:not(:disabled) { filter: brightness(1.15); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button type="button" class="nav" id="down" aria-label="Earlier wave">&#9660;</button>
+    <h1 id="title"></h1>
+    <button type="button" class="nav" id="up" aria-label="Later wave">&#9650;</button>
+  </header>
+  <div id="stage">
+    <canvas id="board"></canvas>
+    <div id="note"></div>
+    <div id="endcard" hidden><div id="endtitle"></div></div>
+    <div id="dev" hidden></div>
+  </div>
+  <div id="bar"><button type="button" id="main">Begin</button></div>
+</div>
+<script id="rules">
+'use strict';
+function simulateDrop(song) {
+  const N = song.strings;
+  const inside = (list, beat) => list.some((x) => beat >= x.from && beat < x.to);
+  const rs = song.runners.map((r) => ({ gap: r.gap, dir: r.dir, start: r.startBeat || 0 }));
+  const events = [];
+  for (let t = 0; t < song.beats * 4; t++) {
+    const beat = t / 4;
+    if (inside(song.stills, beat)) continue;
+    if (!inside(song.sprints, beat) && t % 4 !== 0) continue;
+    rs.forEach((r, i) => {
+      if (beat < r.start) return;
+      const s = r.dir > 0 ? r.gap : r.gap - 1;
+      const fromGap = r.gap;
+      r.gap += r.dir;
+      const silent = song.bridges.some((b) => b.string === s && beat >= b.from && beat < b.to);
+      const turned = r.gap === 0 || r.gap === N
+        || song.walls.some((w) => w.gap === r.gap && beat >= w.from && beat < w.to);
+      if (turned) r.dir = -r.dir;
+      events.push({ beat, runner: i, string: s, fromGap, toGap: r.gap, sounded: !silent, turned });
+    });
+  }
+  return events;
+}
+
+function secondsAt(song, beat) {
+  let s = 0;
+  song.tempo.forEach(([from, bpm], i) => {
+    const to = i + 1 < song.tempo.length ? song.tempo[i + 1][0] : Infinity;
+    if (beat > from) s += (Math.min(beat, to) - from) * 60 / bpm;
+  });
+  return s;
+}
+
+const SONG =
+/* SONG-BEGIN */
+{"title":"The Heron Turns","strings":7,"notes":["D3","F3","G3","A3","C4","D4","A4"],"beats":63,"tempo":[[0,78],[21,144]],"parts":[{"name":"calm","from":0,"to":18},{"name":"breath","from":18,"to":21},{"name":"drop","from":21,"to":57},{"name":"strike","from":57,"to":63}],"runners":[{"gap":3,"dir":1},{"gap":7,"dir":-1,"startBeat":21},{"gap":3,"dir":1,"startBeat":53}],"sprints":[{"from":21,"to":57}],"stills":[{"from":18.25,"to":21},{"from":27.5,"to":29},{"from":32.5,"to":33},{"from":38,"to":39},{"from":40.75,"to":41},{"from":44.5,"to":45},{"from":52.5,"to":53},{"from":56.5,"to":57},{"from":57.25,"to":63}],"walls":[{"gap":6,"from":2,"to":3},{"gap":2,"from":6,"to":7},{"gap":3,"from":24.5,"to":26.5},{"gap":4,"from":22,"to":25},{"gap":5,"from":29.5,"to":30.5},{"gap":5,"from":35.5,"to":36.5},{"gap":3,"from":34.5,"to":36.5},{"gap":2,"from":40.5,"to":42},{"gap":5,"from":46.5,"to":48.5},{"gap":2,"from":48.5,"to":52.5}],"bridges":[{"string":5,"from":3,"to":4},{"string":2,"from":7,"to":8},{"string":6,"from":12,"to":13},{"string":3,"from":15,"to":16},{"string":1,"from":17,"to":18},{"string":1,"from":42,"to":44}],"dynamics":[[0,0.4],[1,0.32],[2,0.56],[4,0.35],[6,0.24],[8,0.46],[9,0.36],[11,0.68],[13,0.44],[16,0.26],[18,0.48],[20.75,0.25],[21,1],[23,0.74],[24,0.52],[27,0.94],[29,1],[31,0.66],[33,0.91],[36,0.54],[38,0.82],[39,1],[41,0.86],[44,0.58],[45,1],[48,0.51],[50,0.68],[52,0.96],[53,0.82],[56,1],[57,1],[63,0.1]],"accomp":{"flute":[[21,0.75,"A4"],[22,0.75,"C5"],[23,1.75,"D5"],[25,0.75,"C5"],[26,0.75,"A4"],[27,0.5,"G4"],[29,0.75,"A4"],[30,0.75,"C5"],[31,1,"D5"],[32,1.75,"A5"],[34,0.5,"G5"],[34.5,1.25,"F5"],[36,1.5,"C5"],[38,0.5,"G4"],[39,1.5,"D5"],[41,0.5,"F5"],[41.75,0.25,"G5"],[42,1.5,"A5"],[44,0.5,"F5"],[45,0.75,"A4"],[46,0.75,"C5"],[47,1.75,"D5"],[49,0.5,"C5"],[49.5,0.5,"A4"],[50,1,"G4"],[51,0.5,"A4"],[51.5,0.5,"C5"],[52,0.5,"D5"],[53,1.25,"A5"],[54.5,0.5,"G5"],[55,0.75,"F5"],[56,0.5,"A4"],[57,4,"D5"]],"bass":[[0,3,"D2"],[6,1.5,"G2"],[8,4,"D2"],[14,2,"C2"],[21,3,"D2"],[24,2,"C2"],[26,1.5,"G2"],[29,4,"D2"],[33,3,"F2"],[36,2.5,"C2"],[39,1.75,"D2"],[41,3.5,"F2"],[45,3,"D2"],[48,2,"C2"],[50,2.5,"G2"],[53,2,"D2"],[55,1.5,"F2"],[57,5.75,"D2"]],"drum":[[21,"low",1],[21.75,"high",0.48],[22.5,"low",0.78],[23,"low",0.93],[23.5,"high",0.46],[23.75,"high",0.65],[24,"low",0.82],[25.25,"high",0.5],[25.5,"high",0.64],[26,"low",0.88],[26.75,"high",0.67],[27,"low",1],[29,"low",1],[29.5,"low",0.65],[30.5,"high",0.58],[31,"low",0.89],[31.75,"high",0.56],[32,"low",0.77],[32.75,"high",0.44],[33,"low",0.98],[34.5,"low",0.75],[35,"high",0.61],[35.5,"high",0.43],[36,"low",0.83],[36.75,"high",0.54],[37.5,"low",0.76],[38,"low",0.9],[39,"low",1],[39.75,"high",0.55],[40.5,"high",0.71],[41,"low",0.96],[41.5,"high",0.49],[42,"low",0.87],[43,"high",0.58],[43.25,"high",0.39],[43.5,"low",0.79],[44,"low",0.91],[45,"low",1],[45.75,"high",0.57],[46.5,"low",0.82],[47,"low",0.94],[47.5,"high",0.54],[47.75,"high",0.7],[48,"low",0.72],[49,"high",0.46],[49.5,"high",0.56],[50,"low",0.8],[50.5,"high",0.61],[51,"low",0.84],[51.25,"high",0.58],[51.5,"high",0.71],[51.75,"high",0.83],[52,"low",1],[53,"low",1],[53.5,"high",0.62],[54,"low",0.84],[54.75,"low",0.91],[55.5,"low",0.97],[55.75,"high",0.65],[56,"high",0.79],[56.25,"high",0.92],[57,"low",1]]},"phrases":[{"from":0,"to":10},{"from":10,"to":18}],"waves":[{"from":21,"to":29},{"from":29,"to":33},{"from":33,"to":39},{"from":39,"to":45},{"from":45,"to":53},{"from":53,"to":63}]}
+/* SONG-END */
+;
+
+const KH = (function () {
+  const song = SONG;
+  const N = song.strings;
+  const TICKS = Math.round(song.beats * 4);
+  const inside = function (list, beat) { return list.some(function (x) { return beat >= x.from && beat < x.to; }); };
+  const clone = function (x) { return JSON.parse(JSON.stringify(x)); };
+
+  const UNITS = [];
+  song.phrases.forEach(function (p, i) {
+    const last = i === song.phrases.length - 1;
+    const still = last ? song.stills.filter(function (s) { return s.from >= p.to; }).sort(function (a, b) { return a.from - b.from; })[0] : null;
+    UNITS.push({ kind: 'phrase', index: i, from: p.from, to: p.to, evalTo: still ? still.from : p.to, snap: 1 });
+  });
+  song.waves.forEach(function (w, i) {
+    UNITS.push({ kind: 'wave', index: i, from: w.from, to: w.to, evalTo: w.to, snap: 0.5 });
+  });
+  const NPHRASE = song.phrases.length;
+
+  const unitOfBeat = function (b) {
+    for (let i = 0; i < UNITS.length; i++) if (b >= UNITS[i].from && b < UNITS[i].to) return i;
+    return -1;
+  };
+
+  const SOLUTION = [];
+  song.walls.forEach(function (w) { SOLUTION.push({ kind: 'wall', len: w.to - w.from, from: w.from, gap: w.gap }); });
+  song.bridges.forEach(function (b) { SOLUTION.push({ kind: 'bridge', len: b.to - b.from, from: b.from, string: b.string }); });
+  SOLUTION.sort(function (a, b) { return a.from - b.from || (a.kind < b.kind ? -1 : 1); });
+  SOLUTION.forEach(function (p) {
+    p.unit = unitOfBeat(p.from);
+    p.at = p.kind === 'wall' ? { gap: p.gap, from: p.from } : { string: p.string, from: p.from };
+    delete p.gap;
+    delete p.string;
+    delete p.from;
+  });
+
+  const TARGET = [];
+  for (let t = 0; t <= TICKS; t++) TARGET.push([]);
+  simulateDrop(song).forEach(function (e) {
+    if (!e.sounded) return;
+    const t = Math.round(e.beat * 4);
+    if (TARGET[t].indexOf(e.string) < 0) TARGET[t].push(e.string);
+  });
+  TARGET.forEach(function (a) { a.sort(function (x, y) { return x - y; }); });
+
+  function toPieces(list) {
+    return {
+      walls: list.filter(function (p) { return p.at && p.kind === 'wall'; }).map(function (p) { return { gap: p.at.gap, from: p.at.from, to: p.at.from + p.len }; }),
+      bridges: list.filter(function (p) { return p.at && p.kind === 'bridge'; }).map(function (p) { return { string: p.at.string, from: p.at.from, to: p.at.from + p.len }; })
+    };
+  }
+  function placed(state) { return toPieces(state.pieces); }
+
+  function runnersFor(first) {
+    return [{ gap: first.gap, dir: first.dir, start: song.runners[0].startBeat || 0 }].concat(
+      song.runners.slice(1).map(function (r) { return { gap: r.gap, dir: r.dir, start: r.startBeat || 0 }; }));
+  }
+
+  function stepTick(rs, pcs, t) {
+    const beat = t / 4;
+    const out = rs.map(function (r) { return { gap: r.gap, dir: r.dir, start: r.start }; });
+    const events = [];
+    if (inside(song.stills, beat)) return { rs: out, events: events };
+    if (!inside(song.sprints, beat) && t % 4 !== 0) return { rs: out, events: events };
+    out.forEach(function (r, i) {
+      if (beat < r.start) return;
+      const s = r.dir > 0 ? r.gap : r.gap - 1;
+      const fromGap = r.gap;
+      r.gap += r.dir;
+      const silent = pcs.bridges.some(function (b) { return b.string === s && beat >= b.from && beat < b.to; });
+      const turned = r.gap === 0 || r.gap === N
+        || pcs.walls.some(function (w) { return w.gap === r.gap && beat >= w.from && beat < w.to; });
+      if (turned) r.dir = -r.dir;
+      events.push({ beat: beat, runner: i, string: s, fromGap: fromGap, toGap: r.gap, sounded: !silent, turned: turned });
+    });
+    return { rs: out, events: events };
+  }
+
+  function nextTick(t) {
+    for (let k = t + 1; k < TICKS; k++) {
+      const b = k / 4;
+      if (inside(song.stills, b)) continue;
+      if (!inside(song.sprints, b) && k % 4 !== 0) continue;
+      return k;
+    }
+    return -1;
+  }
+
+  function runTo(state, endTick, pcsOverride) {
+    if (!state.runner) return null;
+    const pcs = pcsOverride || placed(state);
+    let rs = runnersFor(state.runner);
+    const events = [];
+    for (let t = 0; t < endTick; t++) {
+      const r = stepTick(rs, pcs, t);
+      rs = r.rs;
+      for (let i = 0; i < r.events.length; i++) events.push(r.events[i]);
+    }
+    return { rs: rs, events: events };
+  }
+
+  const SOLUTION_RUN = (function () {
+    const pcs = { walls: song.walls, bridges: song.bridges };
+    const first = { gap: song.runners[0].gap, dir: song.runners[0].dir };
+    return UNITS.map(function (u) { return runTo({ runner: first }, Math.round(u.evalTo * 4), pcs).rs[0]; });
+  })();
+
+  function compare(events, from, to, ui) {
+    const got = {};
+    events.forEach(function (e) {
+      if (!e.sounded) return;
+      const t = Math.round(e.beat * 4);
+      if (t < from || t >= to) return;
+      if (!got[t]) got[t] = [];
+      if (got[t].indexOf(e.string) < 0) got[t].push(e.string);
+    });
+    let right = 0;
+    let wrong = 0;
+    let missed = 0;
+    let firstBad = -1;
+    for (let t = from; t < to; t++) {
+      const want = TARGET[t];
+      const g = got[t] || [];
+      let bad = 0;
+      g.forEach(function (s) { if (want.indexOf(s) >= 0) right++; else { wrong++; bad++; } });
+      want.forEach(function (s) { if (g.indexOf(s) < 0) { missed++; bad++; } });
+      if (bad && firstBad < 0) firstBad = t;
+    }
+    return { right: right, wrong: wrong, missed: missed, firstBad: firstBad, notesOk: wrong === 0 && missed === 0 };
+  }
+
+  function judge(events, endRunner, ui, opts) {
+    const u = UNITS[ui];
+    const sol = (opts && opts.solEnd) ? opts.solEnd[ui] : SOLUTION_RUN[ui];
+    const c = compare(events, Math.round(u.from * 4), Math.round(u.evalTo * 4), ui);
+    const endOk = u.kind === 'phrase' ? !!endRunner && endRunner.gap === sol.gap && endRunner.dir === sol.dir : true;
+    c.endOk = endOk;
+    c.won = c.notesOk && endOk;
+    return c;
+  }
+
+  function evalUnit(state, ui, opts) {
+    const u = UNITS[ui];
+    const run = runTo(state, Math.round(u.evalTo * 4));
+    if (!run) return { won: false, notesOk: false, endOk: false, right: 0, wrong: 0, missed: 0, firstBad: -1, reason: 'runner not placed' };
+    return judge(run.events, run.rs[0], ui, opts);
+  }
+
+  function runDrop(state) {
+    const run = runTo(state, TICKS);
+    const waves = [];
+    let failWave = -1;
+    for (let w = 0; w < song.waves.length; w++) {
+      const c = judge(run.events, run.rs[0], NPHRASE + w);
+      waves.push({ won: c.won, firstBad: c.firstBad, right: c.right, wrong: c.wrong, missed: c.missed });
+      if (!c.won && failWave < 0) failWave = w;
+    }
+    return {
+      events: run.events, waves: waves, failWave: failWave,
+      failTick: failWave >= 0 ? waves[failWave].firstBad : -1,
+      endBeat: failWave >= 0 ? song.waves[failWave].to : song.beats
+    };
+  }
+
+  function newState() {
+    return {
+      stage: 'place', unit: 0, runner: null, locked: UNITS.map(function () { return false; }), result: null,
+      pieces: SOLUTION.map(function (p, i) { return { id: 'p' + i, kind: p.kind, len: p.len, unit: p.unit, at: null }; })
+    };
+  }
+
+  function apply(state, action) {
+    const s = clone(state);
+    const refuse = function (reason) { return { state: state, ok: false, reason: reason }; };
+    const a = action || {};
+    const ok = function () { return { state: s, ok: true, reason: null }; };
+    const editable = function (p) {
+      if (s.stage === 'place' || s.stage === 'loop') return p.unit === s.unit && !s.locked[p.unit];
+      if (s.stage === 'plan') return p.unit >= NPHRASE && !s.locked[p.unit];
+      return false;
+    };
+    switch (a.type) {
+      case 'placeRunner': {
+        if (s.stage !== 'place' && s.stage !== 'loop') return refuse('stage');
+        if (s.locked[0]) return refuse('locked');
+        if (!Number.isInteger(a.gap) || a.gap < 0 || a.gap > N) return refuse('out of range');
+        s.runner = { gap: a.gap, dir: a.gap === N ? -1 : 1 };
+        return ok();
+      }
+      case 'flipRunner': {
+        if (s.stage !== 'place' && s.stage !== 'loop') return refuse('stage');
+        if (s.locked[0]) return refuse('locked');
+        if (!s.runner) return refuse('unknown');
+        if (s.runner.gap === 0 || s.runner.gap === N) return refuse('edge');
+        s.runner.dir = -s.runner.dir;
+        return ok();
+      }
+      case 'removeRunner': {
+        if (s.stage !== 'place') return refuse(s.stage === 'loop' ? 'needed' : 'stage');
+        if (!s.runner) return refuse('unknown');
+        s.runner = null;
+        return ok();
+      }
+      case 'placePiece': {
+        const p = s.pieces.find(function (q) { return q.id === a.id; });
+        if (!p || !a.at || typeof a.at !== 'object') return refuse('unknown');
+        if (s.stage !== 'place' && s.stage !== 'loop' && s.stage !== 'plan') return refuse('stage');
+        if (s.locked[p.unit]) return refuse('locked');
+        if (!editable(p)) return refuse('outside');
+        const u = UNITS[p.unit];
+        const from = a.at.from;
+        if (!Number.isFinite(from) || Math.abs(from / u.snap - Math.round(from / u.snap)) > 1e-9) return refuse('out of range');
+        if (from < u.from || from + p.len > u.to) return refuse('out of range');
+        if (p.kind === 'wall') {
+          if (!Number.isInteger(a.at.gap) || a.at.gap < 1 || a.at.gap > N - 1) return refuse('out of range');
+          const clash = s.pieces.some(function (o) {
+            return o !== p && o.kind === 'wall' && o.at && o.at.gap === a.at.gap && from < o.at.from + o.len && o.at.from < from + p.len;
+          });
+          if (clash) return refuse('overlap');
+          p.at = { gap: a.at.gap, from: from };
+        } else {
+          if (!Number.isInteger(a.at.string) || a.at.string < 0 || a.at.string >= N) return refuse('out of range');
+          const clash = s.pieces.some(function (o) {
+            return o !== p && o.kind === 'bridge' && o.at && o.at.string === a.at.string && from < o.at.from + o.len && o.at.from < from + p.len;
+          });
+          if (clash) return refuse('overlap');
+          p.at = { string: a.at.string, from: from };
+        }
+        return ok();
+      }
+      case 'removePiece': {
+        const p = s.pieces.find(function (q) { return q.id === a.id; });
+        if (!p) return refuse('unknown');
+        if (s.stage !== 'place' && s.stage !== 'loop' && s.stage !== 'plan') return refuse('stage');
+        if (s.locked[p.unit]) return refuse('locked');
+        if (!editable(p)) return refuse('outside');
+        p.at = null;
+        return ok();
+      }
+      case 'begin': {
+        if (s.stage !== 'place') return refuse('stage');
+        if (!s.runner) return refuse('runner not placed');
+        s.stage = 'loop';
+        s.unit = 0;
+        return ok();
+      }
+      case 'lock': {
+        if (s.stage !== 'loop') return refuse('stage');
+        if (!evalUnit(s, s.unit).won) return refuse('not matched');
+        s.locked[s.unit] = true;
+        if (s.unit < NPHRASE - 1) s.unit += 1; else s.stage = 'plan';
+        return ok();
+      }
+      case 'release': {
+        if (s.stage !== 'plan') return refuse('stage');
+        s.result = runDrop(s);
+        s.stage = 'drop';
+        return ok();
+      }
+      case 'settle': {
+        if (s.stage !== 'drop' || !s.result) return refuse('stage');
+        if (s.result.failWave >= 0) {
+          for (let w = 0; w < s.result.failWave; w++) s.locked[NPHRASE + w] = true;
+          s.stage = 'plan';
+        } else {
+          for (let w = 0; w < song.waves.length; w++) s.locked[NPHRASE + w] = true;
+          s.stage = 'done';
+        }
+        s.result = null;
+        return ok();
+      }
+      case 'again': {
+        if (s.stage !== 'done') return refuse('stage');
+        return { state: newState(), ok: true, reason: null };
+      }
+      default:
+        return refuse('unknown');
+    }
+  }
+
+  function playPass(state, ui, edits) {
+    let s = clone(state);
+    const u = UNITS[ui];
+    const start = runTo(s, Math.round(u.from * 4));
+    let rs = start.rs;
+    const events = [];
+    const applied = [];
+    const pending = edits.slice().sort(function (x, y) { return x.at - y.at; });
+    let t = nextTick(Math.round(u.from * 4) - 1);
+    const end = Math.round(u.evalTo * 4);
+    while (t >= 0 && t < end) {
+      while (pending.length && pending[0].at <= t / 4) {
+        const e = pending.shift();
+        const r = apply(s, e.action);
+        s = r.state;
+        applied.push({ at: e.at, ok: r.ok, reason: r.reason });
+      }
+      const r2 = stepTick(rs, placed(s), t);
+      rs = r2.rs;
+      r2.events.forEach(function (ev) { events.push(ev); });
+      t = nextTick(t);
+    }
+    pending.forEach(function (e) {
+      const r = apply(s, e.action);
+      s = r.state;
+      applied.push({ at: e.at, ok: r.ok, reason: r.reason });
+    });
+    return { events: events, rs: rs, state: s, applied: applied };
+  }
+
+  function replay(log) {
+    let s = newState();
+    log.actions.forEach(function (entry) { s = apply(s, entry.action).state; });
+    return s;
+  }
+
+  return {
+    SONG: song, UNITS: UNITS, NPHRASE: NPHRASE, TARGET: TARGET, SOLUTION: SOLUTION, SOLUTION_RUN: SOLUTION_RUN, TICKS: TICKS,
+    simulateDrop: simulateDrop, secondsAt: secondsAt, stepTick: stepTick, nextTick: nextTick, placed: placed, toPieces: toPieces,
+    runTo: runTo, evalUnit: evalUnit, judge: judge, runDrop: runDrop, newState: newState, apply: apply, playPass: playPass, replay: replay
+  };
+})();
+globalThis.KH = KH;
+</script>
+<script>
+(function () {
+  'use strict';
+  var KH = window.KH;
+  var song = KH.SONG;
+  var UNITS = KH.UNITS;
+  var NPH = KH.NPHRASE;
+  var TARGET = KH.TARGET;
+  var secondsAt = KH.secondsAt;
+  var N = song.strings;
+  var TICKS = KH.TICKS;
+
+  var BEATC = 60 / song.tempo[0][1];
+  var LOOK = 0.1;
+  var REST = 2;
+  var TAIL = 3;
+  var FADE = 1.2;
+  var DROP_BEAT = song.parts[2].from;
+  var BREATH_BEAT = song.parts[1].from;
+  var DROP_START = Math.max(BREATH_BEAT, DROP_BEAT - 2);
+  var SEC0 = secondsAt(song, DROP_START);
+  var DROP_TICK = Math.round(DROP_BEAT * 4);
+
+  var muted = false;
+  var dev = false;
+  var fast = 1;
+  try {
+    muted = /(^|[?&])mute=1(&|$)/.test(location.search);
+    dev = /(^|[?&])dev=1(&|$)/.test(location.search);
+    var fm = /(^|[?&])fast=(\d+)/.exec(location.search);
+    if (fm && muted) fast = Math.max(1, Math.min(20, +fm[2]));
+  } catch (e) { muted = false; }
+  var reduced = false;
+  try { reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduced = false; }
+
+  var boardEl = document.getElementById('board');
+  var c = boardEl.getContext('2d');
+  var mainB = document.getElementById('main');
+  var upB = document.getElementById('up');
+  var downB = document.getElementById('down');
+  var noteEl = document.getElementById('note');
+  var endEl = document.getElementById('endcard');
+  var devEl = document.getElementById('dev');
+  document.getElementById('title').textContent = song.title;
+  document.getElementById('endtitle').textContent = song.title;
+  if (dev) devEl.hidden = false;
+
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function inRange(list, beat) {
+    for (var i = 0; i < list.length; i++) if (beat >= list[i].from && beat < list[i].to) return true;
+    return false;
+  }
+  function mulberry(a) {
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function freqOf(name) {
+    var m = /^([A-G])([#b]?)([1-6])$/.exec(name);
+    var semi = SEMI[m[1]] + (m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0)) + 12 * (+m[3] - 4) - 9;
+    return 440 * Math.pow(2, semi / 12);
+  }
+  var FREQS = song.notes.map(freqOf);
+  function dynAt(beat) {
+    var d = song.dynamics;
+    if (!d.length) return 1;
+    if (beat <= d[0][0]) return d[0][1];
+    for (var i = 1; i < d.length; i++) {
+      if (beat <= d[i][0]) {
+        var q = (beat - d[i - 1][0]) / (d[i][0] - d[i - 1][0]);
+        return d[i - 1][1] + (d[i][1] - d[i - 1][1]) * q;
+      }
+    }
+    return d[d.length - 1][1];
+  }
+  function beatAtSec(sec) {
+    if (sec <= 0) return 0;
+    var acc = 0;
+    var T = song.tempo;
+    for (var i = 0; i < T.length; i++) {
+      var from = T[i][0];
+      var to = i + 1 < T.length ? T[i + 1][0] : Infinity;
+      var spb = 60 / T[i][1];
+      var segSec = (to - from) * spb;
+      if (sec <= acc + segSec) return Math.min(song.beats, from + (sec - acc) / spb);
+      acc += segSec;
+    }
+    return song.beats;
+  }
+
+  /* ---------- audio ---------- */
+
+  var AU = { ctx: null, g: null, bufs: null, live: false };
+  var sched = { calm: [], drop: [] };
+  var accCount = 0;
+
+  function makePluck(ctx, f, sprint) {
+    var sr = ctx.sampleRate;
+    var len = Math.round(sr * (sprint ? 0.7 : 3.6));
+    var n = Math.max(2, Math.round(sr / f));
+    var buf = ctx.createBuffer(1, len, sr);
+    var d = buf.getChannelData(0);
+    var rng = mulberry(1000 + Math.round(f));
+    var lp = 0;
+    var k = sprint ? 0.92 : 0.45;
+    var i;
+    for (i = 0; i < n; i++) {
+      lp += k * ((rng() * 2 - 1) - lp);
+      d[i] = lp;
+    }
+    if (sprint) {
+      for (i = 0; i < 64 && i < n; i++) d[i] += (rng() * 2 - 1) * 0.6 * (1 - i / 64);
+    }
+    var decay = sprint ? 0.992 : 0.9988;
+    for (i = n; i < len; i++) d[i] = decay * 0.5 * (d[i - n] + d[i - n + 1]);
+    var peak = 0;
+    for (i = 0; i < len; i++) {
+      if (sprint) d[i] *= Math.exp(-i / sr / 0.17);
+      var a = Math.abs(d[i]);
+      if (a > peak) peak = a;
+    }
+    var gn = peak > 0 ? 0.9 / peak : 1;
+    var tailN = Math.round(len * 0.06);
+    for (i = 0; i < len; i++) {
+      d[i] *= gn;
+      if (i > len - tailN) d[i] *= (len - i) / tailN;
+    }
+    return buf;
+  }
+
+  function makeBuffers(ctx) {
+    var b = { walk: [], sprint: [], noise: null, impulse: null };
+    FREQS.forEach(function (f) { b.walk.push(makePluck(ctx, f, false)); b.sprint.push(makePluck(ctx, f, true)); });
+    var sr = ctx.sampleRate;
+    b.noise = ctx.createBuffer(1, sr, sr);
+    var nd = b.noise.getChannelData(0);
+    var rng = mulberry(777);
+    var i;
+    for (i = 0; i < nd.length; i++) nd[i] = rng() * 2 - 1;
+    var ilen = Math.round(sr * 1.1);
+    b.impulse = ctx.createBuffer(2, ilen, sr);
+    for (var ch = 0; ch < 2; ch++) {
+      var id = b.impulse.getChannelData(ch);
+      var r2 = mulberry(31 + ch);
+      for (i = 0; i < ilen; i++) id[i] = (r2() * 2 - 1) * Math.exp(-i / sr * 5.5) * (i < sr * 0.008 ? i / (sr * 0.008) : 1);
+    }
+    return b;
+  }
+
+  function buildGraph(ctx, bufs) {
+    var g = {};
+    g.bus = ctx.createGain();
+    g.acc = ctx.createGain();
+    g.drone = ctx.createGain();
+    g.drone.gain.value = 0;
+    g.comp = ctx.createDynamicsCompressor();
+    g.comp.threshold.value = -10;
+    g.comp.knee.value = 12;
+    g.comp.ratio.value = 5;
+    g.comp.attack.value = 0.002;
+    g.comp.release.value = 0.12;
+    g.shaper = ctx.createWaveShaper();
+    var curve = new Float32Array(2049);
+    for (var i = 0; i < curve.length; i++) {
+      var x = i / 1024 - 1;
+      curve[i] = Math.tanh(1.5 * x) / Math.tanh(1.5);
+    }
+    g.shaper.curve = curve;
+    g.out = ctx.createGain();
+    g.out.gain.value = 0.92;
+    g.conv = ctx.createConvolver();
+    g.conv.buffer = bufs.impulse;
+    g.wet = ctx.createGain();
+    g.wet.gain.value = 0.1;
+    g.acc.connect(g.bus);
+    g.drone.connect(g.bus);
+    g.bus.connect(g.comp);
+    g.bus.connect(g.conv);
+    g.conv.connect(g.wet);
+    g.wet.connect(g.comp);
+    g.comp.connect(g.shaper);
+    g.shaper.connect(g.out);
+    g.out.connect(ctx.destination);
+    return g;
+  }
+
+  function noiseHit(dest, when, dur, type, freq, q, peak) {
+    var ctx = AU.ctx;
+    var src = ctx.createBufferSource();
+    src.buffer = AU.bufs.noise;
+    var fl = ctx.createBiquadFilter();
+    fl.type = type;
+    fl.frequency.value = freq;
+    fl.Q.value = q;
+    var e = ctx.createGain();
+    e.gain.setValueAtTime(peak, when);
+    e.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    src.connect(fl);
+    fl.connect(e);
+    e.connect(dest);
+    src.start(when, 0, dur + 0.02);
+  }
+
+  function toneHit(dest, when, type, f0, f1, fdur, dur, peak) {
+    var ctx = AU.ctx;
+    var o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, when);
+    o.frequency.exponentialRampToValueAtTime(f1, when + fdur);
+    var e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, when);
+    e.gain.linearRampToValueAtTime(peak, when + 0.004);
+    e.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    o.connect(e);
+    e.connect(dest);
+    o.start(when);
+    o.stop(when + dur + 0.05);
+  }
+
+  function lowDrum(when, v) {
+    var d = AU.g.acc;
+    toneHit(d, when, 'sine', 110, 50, 0.5, 0.5, 1.0 * v);
+    toneHit(d, when, 'triangle', 320, 140, 0.12, 0.18, 0.6 * v);
+    noiseHit(d, when, 0.09, 'bandpass', 260, 0.9, 0.7 * v);
+    noiseHit(d, when, 0.025, 'highpass', 1800, 0.7, 0.25 * v);
+  }
+
+  function rimTap(when, v) {
+    var d = AU.g.acc;
+    noiseHit(d, when, 0.05, 'highpass', 2400, 0.7, 0.6 * v);
+    toneHit(d, when, 'sine', 1700, 1500, 0.03, 0.04, 0.35 * v);
+    toneHit(d, when, 'sine', 950, 900, 0.03, 0.03, 0.25 * v);
+  }
+
+  function thud(when) {
+    var ctx = AU.ctx;
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 220;
+    lp.connect(AU.g.bus);
+    toneHit(lp, when, 'sine', 90, 34, 0.6, 1.1, 1.1);
+    noiseHit(lp, when, 0.35, 'lowpass', 200, 0.7, 0.5);
+  }
+
+  function pluckSound(when, n) {
+    var ctx = AU.ctx;
+    var src = ctx.createBufferSource();
+    src.buffer = n.sprint ? AU.bufs.sprint[n.string] : AU.bufs.walk[n.string];
+    var gn = ctx.createGain();
+    gn.gain.value = n.gain;
+    src.connect(gn);
+    gn.connect(AU.g.bus);
+    src.start(when);
+  }
+
+  function sourSound(when, n) {
+    var ctx = AU.ctx;
+    var env = ctx.createGain();
+    env.gain.setValueAtTime(n.gain, when);
+    env.gain.exponentialRampToValueAtTime(0.001, when + 0.55);
+    var lfo = ctx.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = 38;
+    var lg = ctx.createGain();
+    lg.gain.value = n.gain * 0.3;
+    lfo.connect(lg);
+    lg.connect(env.gain);
+    [Math.pow(2, -0.5 / 12), Math.pow(2, 1 / 12)].forEach(function (rate) {
+      var src = ctx.createBufferSource();
+      src.buffer = n.sprint ? AU.bufs.sprint[n.string] : AU.bufs.walk[n.string];
+      src.playbackRate.value = rate;
+      var sg = ctx.createGain();
+      sg.gain.value = 0.55;
+      src.connect(sg);
+      sg.connect(env);
+      src.start(when);
+      src.stop(when + 0.6);
+    });
+    env.connect(AU.g.bus);
+    lfo.start(when);
+    lfo.stop(when + 0.6);
+  }
+
+  function fluteSound(when, dur, f, lv) {
+    var ctx = AU.ctx;
+    var env = ctx.createGain();
+    var hold = when + Math.max(0.31, dur - 0.1);
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(0.09 * lv, when + 0.3);
+    env.gain.setValueAtTime(0.09 * lv, hold);
+    env.gain.linearRampToValueAtTime(0, hold + 0.25);
+    env.connect(AU.g.acc);
+    var osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    var lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.3;
+    var depth = ctx.createGain();
+    depth.gain.value = f * 0.006;
+    lfo.connect(depth);
+    depth.connect(osc.frequency);
+    osc.connect(env);
+    var nz = ctx.createBufferSource();
+    nz.buffer = AU.bufs.noise;
+    nz.loop = true;
+    var bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = f;
+    bp.Q.value = 4;
+    var ng = ctx.createGain();
+    ng.gain.value = 0.35;
+    nz.connect(bp);
+    bp.connect(ng);
+    ng.connect(env);
+    var stop = hold + 0.3;
+    osc.start(when);
+    osc.stop(stop);
+    lfo.start(when);
+    lfo.stop(stop);
+    nz.start(when);
+    nz.stop(stop);
+  }
+
+  function bassSound(when, dur, f, lv) {
+    var ctx = AU.ctx;
+    var env = ctx.createGain();
+    var t1 = when + 0.03;
+    var t2 = when + Math.max(0.06, Math.min(0.5, dur * 0.4));
+    var t3 = Math.max(t2 + 0.01, when + dur - 0.1);
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(0.16 * lv, t1);
+    env.gain.linearRampToValueAtTime(0.1 * lv, t2);
+    env.gain.setValueAtTime(0.1 * lv, t3);
+    env.gain.linearRampToValueAtTime(0, t3 + 0.2);
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2200;
+    lp.connect(env);
+    env.connect(AU.g.acc);
+    [['triangle', 1, 1], ['sine', 2, 0.55], ['sine', 3, 0.35], ['sine', 4, 0.18]].forEach(function (p) {
+      var o = ctx.createOscillator();
+      o.type = p[0];
+      o.frequency.value = f * p[1];
+      var og = ctx.createGain();
+      og.gain.value = p[2];
+      o.connect(og);
+      og.connect(lp);
+      o.start(when);
+      o.stop(t3 + 0.25);
+    });
+  }
+
+  var drone = null;
+  function droneStart(when) {
+    if (!AU.live || drone) return;
+    var ctx = AU.ctx;
+    drone = [];
+    [['triangle', 73.42, 0.05], ['triangle', 110, 0.03], ['sine', 146.83, 0.02], ['sine', 220, 0.012]].forEach(function (p) {
+      var o = ctx.createOscillator();
+      o.type = p[0];
+      o.frequency.value = p[1];
+      var og = ctx.createGain();
+      og.gain.value = p[2];
+      o.connect(og);
+      og.connect(AU.g.drone);
+      o.start(when);
+      drone.push(o);
+    });
+    AU.g.drone.gain.cancelScheduledValues(0);
+    AU.g.drone.gain.setValueAtTime(0, when);
+    AU.g.drone.gain.linearRampToValueAtTime(1, when + 0.8);
+  }
+  function droneStop(when) {
+    if (!AU.live || !drone) return;
+    var g = AU.g.drone.gain;
+    g.cancelScheduledValues(0);
+    g.setValueAtTime(g.value, Math.max(when, AU.ctx.currentTime));
+    g.linearRampToValueAtTime(0, Math.max(when, AU.ctx.currentTime) + 1.5);
+    var stopAt = Math.max(when, AU.ctx.currentTime) + 1.6;
+    drone.forEach(function (o) { try { o.stop(stopAt); } catch (e) { o = null; } });
+    drone = null;
+  }
+
+  /* ---------- clock ---------- */
+
+  var clk = { mode: 'none', perfStart: 0, probeCt: 0, probeT: 0, lastCt: 0, lastAdv: 0, resumed: 0, then: null };
+  var note = '';
+  function setNote(t) { note = t; noteEl.textContent = t; }
+
+  function vnow() {
+    if (clk.mode === 'audio') return AU.ctx.currentTime;
+    if (clk.mode === 'perf') return (performance.now() - clk.perfStart) / 1000 * fast;
+    return 0;
+  }
+
+  function startClock(then) {
+    if (clk.mode === 'audio' || clk.mode === 'perf') { then(); return; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (muted || !AC) {
+      clk.mode = 'perf';
+      clk.perfStart = performance.now();
+      if (!muted) setNote('No sound on this device');
+      then();
+      return;
+    }
+    try {
+      var ctx = new AC();
+      AU.ctx = ctx;
+      AU.bufs = makeBuffers(ctx);
+      AU.g = buildGraph(ctx, AU.bufs);
+      var ub = ctx.createBuffer(1, 1, 22050);
+      var us = ctx.createBufferSource();
+      us.buffer = ub;
+      us.connect(ctx.destination);
+      us.start(0);
+      var rp = ctx.resume();
+      if (rp && rp.catch) rp.catch(function () { return undefined; });
+      clk.mode = 'wait';
+      clk.probeCt = ctx.currentTime;
+      clk.probeT = performance.now();
+      clk.resumed = 0;
+      clk.then = then;
+    } catch (e) {
+      AU.ctx = null;
+      clk.mode = 'perf';
+      clk.perfStart = performance.now();
+      setNote('No sound on this device');
+      then();
+    }
+  }
+
+  function toPerf(why, fromV) {
+    AU.live = false;
+    clk.mode = 'perf';
+    clk.perfStart = performance.now() - (fromV || 0) * 1000 / fast;
+    setNote(why);
+  }
+
+  function clockTick(now) {
+    if (clk.mode === 'wait') {
+      var ctx = AU.ctx;
+      if (ctx.state === 'running' && ctx.currentTime > clk.probeCt + 0.03) {
+        clk.mode = 'audio';
+        AU.live = true;
+        clk.lastCt = ctx.currentTime;
+        clk.lastAdv = now;
+        var th = clk.then;
+        clk.then = null;
+        if (th) th();
+      } else {
+        var el = now - clk.probeT;
+        if (ctx.state !== 'running' && el > 250 && !clk.resumed) {
+          clk.resumed = 1;
+          var rp = ctx.resume();
+          if (rp && rp.catch) rp.catch(function () { return undefined; });
+        }
+        if (el > 700) {
+          try { ctx.close(); } catch (e) { AU.ctx = null; }
+          toPerf('No sound: check the phone volume and silent switch', 0);
+          var th2 = clk.then;
+          clk.then = null;
+          if (th2) th2();
+        }
+      }
+    } else if (clk.mode === 'audio') {
+      var ct = AU.ctx.currentTime;
+      if (ct !== clk.lastCt) { clk.lastCt = ct; clk.lastAdv = now; } else if (now - clk.lastAdv > 500) {
+        toPerf('No sound: the audio clock stopped', ct);
+      }
+    }
+  }
+
+  /* ---------- game state ---------- */
+
+  var S = KH.newState();
+  var logArr = [];
+  var run = null;
+  var dr = null;
+  var lights = [];
+  var lightI = 0;
+  var view = { breathAt: 0, ghost: null, T0: 0, passCount: 0, failed: -1 };
+  var devAction = '';
+  var sel = null;
+  var drag = null;
+  var ptr = null;
+  var planGoal = 0;
+  var drain = 0;
+  var heatV = 0;
+
+  function setDev(hit, read, result) { devAction = 'hit: ' + hit + ' | read: ' + read + ' | result: ' + result; }
+
+  function effAt() {
+    if (run && run.pass && run.pass.nt >= 0) return run.pass.nt / 4;
+    return null;
+  }
+  function commit(action) {
+    var res = KH.apply(S, action);
+    logArr.push({ at: effAt(), action: clone(action) });
+    if (res.ok) S = res.state;
+    return res;
+  }
+
+  function emitNote(vt, beat, string, kind, gain, sprint, accent, bucket) {
+    var n = { t: vt, beat: beat, string: string, kind: kind, gain: gain, sprint: sprint, accent: accent };
+    bucket.push(n);
+    lights.push(n);
+    if (AU.live) {
+      if (kind === 'sour') sourSound(vt, n); else pluckSound(vt, n);
+    }
+  }
+
+  function accFlute(vt, dur, name, lv) { accCount++; if (AU.live) fluteSound(vt, dur, freqOf(name), lv); }
+  function accBass(vt, dur, name, lv) { accCount++; if (AU.live) bassSound(vt, dur, freqOf(name), lv); }
+  function accDrum(vt, kind, v) {
+    accCount++;
+    if (!AU.live) return;
+    if (kind === 'high') rimTap(vt, v); else lowDrum(vt, v);
+  }
+
+  /* ---------- calm loops ---------- */
+
+  function spanOf(u) { return Math.ceil(u.evalTo) - u.from; }
+
+  function newPass(ui, t0) {
+    var u = UNITS[ui];
+    var start = KH.runTo(S, Math.round(u.from * 4));
+    var p = {
+      ui: ui, u: u, t0: t0, rs: start.rs, startRs: start.rs[0], nt: KH.nextTick(Math.round(u.from * 4) - 1), events: [],
+      hit: {}, idx: view.passCount++, end: Math.round(u.evalTo * 4), span: spanOf(u)
+    };
+    if (p.nt >= p.end) p.nt = -1;
+    run.pass = p;
+    run.passes.push(p);
+    if (run.passes.length > 2) run.passes.shift();
+    var hiB = Math.ceil(u.evalTo);
+    song.accomp.flute.forEach(function (n) {
+      if (n[0] >= u.from && n[0] < hiB) accFlute(t0 + (n[0] - u.from) * BEATC, n[1] * BEATC, n[2], dynAt(n[0]));
+    });
+    song.accomp.bass.forEach(function (n) {
+      if (n[0] >= u.from && n[0] < hiB) accBass(t0 + (n[0] - u.from) * BEATC, n[1] * BEATC, n[2], dynAt(n[0]));
+    });
+    song.accomp.drum.forEach(function (n) {
+      if (n[0] >= u.from && n[0] < hiB) accDrum(t0 + (n[0] - u.from) * BEATC, n[1], n[2]);
+    });
+    return p;
+  }
+
+  function processTick(p, tt) {
+    var res = KH.stepTick(p.rs, KH.placed(S), p.nt);
+    p.rs = res.rs;
+    var done = {};
+    res.events.forEach(function (e) {
+      e.t = tt;
+      p.events.push(e);
+      if (!e.sounded || done[e.string]) return;
+      done[e.string] = true;
+      var good = TARGET[p.nt].indexOf(e.string) >= 0;
+      e.good = good;
+      var gain = (good ? 0.6 : 0.9) * dynAt(e.beat);
+      emitNote(tt, e.beat, e.string, good ? 'clean' : 'sour', gain, false, false, sched.calm);
+      if (good) p.hit[p.nt * 8 + e.string] = tt;
+    });
+  }
+
+  function finishPass(p) {
+    var j = KH.judge(p.events, p.rs[0], p.ui);
+    var stat = KH.evalUnit(S, p.ui);
+    p.won = j.won && stat.won;
+    var lastT = p.events.length ? p.events[p.events.length - 1].t : p.t0;
+    if (p.won) {
+      var res = commit({ type: 'lock' });
+      if (res.ok && S.stage === 'loop') {
+        newPass(S.unit, p.t0 + p.span * BEATC);
+      } else if (res.ok) {
+        view.breathAt = lastT;
+        view.ghost = p;
+        droneStop(lastT);
+        run = null;
+        planGoal = camFor(0);
+      } else {
+        newPass(p.ui, p.t0 + (p.span + REST) * BEATC);
+      }
+    } else {
+      newPass(p.ui, p.t0 + (p.span + REST) * BEATC);
+    }
+  }
+
+  function pump(now) {
+    var guard = 0;
+    while (run && run.pass && guard++ < 600) {
+      var p = run.pass;
+      if (p.nt >= 0) {
+        var tt = p.t0 + (p.nt / 4 - p.u.from) * BEATC;
+        if (tt > now + LOOK) return;
+        processTick(p, tt);
+        p.nt = KH.nextTick(p.nt);
+        if (p.nt >= p.end) p.nt = -1;
+      } else {
+        finishPass(p);
+      }
+    }
+  }
+
+  function beginLoop() {
+    var T0 = vnow() + 0.25;
+    view.T0 = T0;
+    view.passCount = 0;
+    run = { pass: null, passes: [] };
+    droneStart(T0);
+    newPass(0, T0);
+  }
+
+  function doBegin() {
+    var res = commit({ type: 'begin' });
+    setDev('button main', 'tap', res.ok ? 'ok' : res.reason);
+    if (!res.ok) return;
+    startClock(beginLoop);
+  }
+
+  /* ---------- the drop ---------- */
+
+  function startDrop() {
+    var res = S.result;
+    var tR = vnow() + 0.2;
+    var fail = res.failWave >= 0;
+    var T = function (b) { return tR + secondsAt(song, b) - SEC0; };
+    var rng = mulberry(20261220);
+    var notes = [];
+    var seen = {};
+    var hit = {};
+    var ev = [[], [], []];
+    res.events.forEach(function (e) {
+      if (ev[e.runner]) ev[e.runner].push(e);
+    });
+    res.events.forEach(function (e) {
+      if (e.beat < DROP_START || e.beat >= res.endBeat || !e.sounded) return;
+      var tick = Math.round(e.beat * 4);
+      var key = tick * 8 + e.string;
+      if (seen[key]) return;
+      seen[key] = true;
+      var good = TARGET[tick].indexOf(e.string) >= 0;
+      var sprint = inRange(song.sprints, e.beat);
+      var accent = sprint && e.beat === Math.floor(e.beat);
+      var gain;
+      if (!good) gain = 0.9 * dynAt(e.beat);
+      else if (sprint) gain = 0.5 * dynAt(e.beat) * (accent ? 1.45 : 1) * (0.85 + 0.3 * rng());
+      else gain = 0.6 * dynAt(e.beat);
+      var t = T(e.beat);
+      if (good) hit[key] = t;
+      notes.push({ t: t, beat: e.beat, string: e.string, kind: good ? 'clean' : 'sour', gain: gain, sprint: sprint, accent: accent });
+    });
+    var failBeat = fail ? res.failTick / 4 : -1;
+    var accUntil = fail ? failBeat + 1 : Infinity;
+    var tDrop = T(DROP_BEAT);
+    var accents = [];
+    var lim = function (b) { return b >= DROP_START && b < res.endBeat && b < accUntil; };
+    song.accomp.flute.forEach(function (n) {
+      if (lim(n[0])) accFlute(T(n[0]), secondsAt(song, n[0] + n[1]) - secondsAt(song, n[0]), n[2], dynAt(n[0]));
+    });
+    song.accomp.bass.forEach(function (n) {
+      if (lim(n[0])) accBass(T(n[0]), secondsAt(song, n[0] + n[1]) - secondsAt(song, n[0]), n[2], dynAt(n[0]));
+    });
+    song.accomp.drum.forEach(function (n) {
+      if (!lim(n[0])) return;
+      accDrum(T(n[0]), n[1], n[2]);
+      if (n[1] === 'low' && n[2] >= 0.9 && n[0] >= DROP_BEAT) accents.push(T(n[0]));
+    });
+    sched.drop = [];
+    notes.forEach(function (n) {
+      var cp = { t: n.t, beat: n.beat, string: n.string, kind: n.kind, gain: n.gain, sprint: n.sprint, accent: n.accent };
+      sched.drop.push(cp);
+      lights.push(cp);
+      if (AU.live) { if (n.kind === 'sour') sourSound(n.t, n); else pluckSound(n.t, n); }
+    });
+    var tColl = fail ? T(res.endBeat) : 0;
+    var tLast = notes.reduce(function (m, n) { return Math.max(m, n.t); }, 0);
+    dr = {
+      tR: tR, T: T, res: res, fail: fail, hit: hit, ev: ev, tDrop: tDrop, accents: accents, ai: 0, tColl: tColl, bColl: res.endBeat,
+      tFade: tLast + TAIL, tEnd: tLast + TAIL + FADE, settled: false, failT: fail ? T(failBeat) : 0
+    };
+    if (AU.live) {
+      var g = AU.g;
+      g.acc.gain.cancelScheduledValues(0);
+      g.acc.gain.setValueAtTime(1, tR);
+      if (fail) {
+        g.acc.gain.setValueAtTime(1, dr.failT);
+        g.acc.gain.linearRampToValueAtTime(0, dr.failT + (60 / 144));
+        thud(tColl);
+      }
+      var w = g.wet.gain;
+      w.cancelScheduledValues(0);
+      w.setValueAtTime(0.26, tR);
+      w.setValueAtTime(0.26, tDrop - 0.001);
+      w.setValueAtTime(0.07, tDrop);
+      var tStrike = T(song.parts[3].from);
+      w.setValueAtTime(0.07, tStrike);
+      w.linearRampToValueAtTime(0.22, tStrike + 0.4);
+      g.out.gain.cancelScheduledValues(0);
+      g.out.gain.setValueAtTime(0.92, tR);
+      if (!fail) {
+        g.out.gain.setValueAtTime(0.92, dr.tFade);
+        g.out.gain.linearRampToValueAtTime(0, dr.tEnd);
+      }
+    }
+    lights.sort(function (a, b) { return a.t - b.t; });
+  }
+
+  function doRelease() {
+    var res = commit({ type: 'release' });
+    setDev('button main', 'tap', res.ok ? 'ok' : res.reason);
+    if (!res.ok) return;
+    lights = [];
+    lightI = 0;
+    startClock(startDrop);
+  }
+
+  function doAgain() {
+    var res = commit({ type: 'again' });
+    setDev('button main', 'tap', res.ok ? 'ok' : res.reason);
+    if (!res.ok) return;
+    droneStop(0);
+    run = null;
+    dr = null;
+    lights = [];
+    lightI = 0;
+    sched = { calm: [], drop: [] };
+    view.ghost = null;
+    view.breathAt = 0;
+    sel = null;
+    drain = 0;
+    heatV = 0;
+    if (AU.live) {
+      AU.g.out.gain.cancelScheduledValues(0);
+      AU.g.out.gain.setValueAtTime(0.92, AU.ctx.currentTime);
+      AU.g.acc.gain.cancelScheduledValues(0);
+      AU.g.acc.gain.setValueAtTime(1, AU.ctx.currentTime);
+    }
+  }
+
+  /* ---------- geometry ---------- */
+
+  var cw = 0;
+  var ch = 0;
+  var dpr = 1;
+  var rowC = 40;
+  var pt = 14;
+  var wyT = null;
+  var cam = 0;
+  var TRAYH = 76;
+  var STRIPH = 38;
+  var GM = { m: 22, G: 40, bt: 28, bb: 300, trayTop: 0, stripTop: 0, hasTray: true, hasStrip: false, bh: 300 };
+
+  function fit() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = boardEl.clientWidth;
+    var h = boardEl.clientHeight;
+    if (!w || !h) return;
+    var resized = w !== cw || h !== ch;
+    cw = w;
+    ch = h;
+    var pw = Math.round(w * dpr);
+    var ph = Math.round(h * dpr);
+    if (boardEl.width !== pw) boardEl.width = pw;
+    if (boardEl.height !== ph) boardEl.height = ph;
+    if (!resized && wyT) return;
+    rowC = Math.min(44, (ch - TRAYH - STRIPH - 6 - 22 - 6) / 11.2);
+    var maxW = 1;
+    song.waves.forEach(function (wv) {
+      var s = 0;
+      for (var k = Math.round(wv.from * 4); k < Math.round(wv.to * 4); k++) s += inRange(song.stills, k / 4) ? 0.6 : 1;
+      if (s > maxW) maxW = s;
+    });
+    pt = Math.min(15, (ch - TRAYH - 6 - 28 - 40) / maxW);
+    wyT = new Float64Array(TICKS + 1);
+    var k2;
+    for (k2 = 0; k2 <= DROP_TICK; k2++) wyT[k2] = k2 / 4 * rowC;
+    for (k2 = DROP_TICK; k2 < TICKS; k2++) wyT[k2 + 1] = wyT[k2] + (inRange(song.stills, k2 / 4) ? 0.6 : 1) * pt;
+  }
+
+  function wy(beat) {
+    var x = clamp(beat * 4, 0, TICKS);
+    var i = Math.min(TICKS - 1, Math.floor(x));
+    return wyT[i] + (wyT[i + 1] - wyT[i]) * (x - i);
+  }
+  function beatFromWy(y) {
+    if (y <= wyT[0]) return y / rowC;
+    var lo = 0;
+    var hi = TICKS;
+    while (hi - lo > 1) {
+      var mid = (lo + hi) >> 1;
+      if (wyT[mid] <= y) lo = mid; else hi = mid;
+    }
+    var f = (y - wyT[lo]) / (wyT[lo + 1] - wyT[lo]);
+    return (lo + clamp(f, 0, 1)) / 4;
+  }
+
+  function layoutGeo() {
+    var q = GM;
+    q.m = 22;
+    q.G = (cw - 2 * q.m) / N;
+    q.bt = 28;
+    var inDrop = S.stage === 'drop' || S.stage === 'done';
+    q.hasTray = !inDrop;
+    q.hasStrip = (S.stage === 'place' || S.stage === 'loop') && S.unit === 0;
+    q.trayTop = ch - TRAYH;
+    q.stripTop = q.trayTop - STRIPH - 6;
+    q.bb = inDrop ? ch - 4 : (q.hasStrip ? q.stripTop - 6 : q.trayTop - 6);
+    q.bh = q.bb - q.bt;
+  }
+  function sx(s) { return GM.m + GM.G * (s + 0.5); }
+  function gx(k) { return GM.m + GM.G * k; }
+  function sy(w) { return GM.bb - (w - cam); }
+  function cellX(k) {
+    if (k === 0) return GM.m + GM.G / 4;
+    if (k === N) return GM.m + N * GM.G - GM.G / 4;
+    return GM.m + k * GM.G;
+  }
+  function stripY() { return GM.stripTop + STRIPH / 2; }
+  function gapAt(x) { return clamp(Math.round((x - GM.m) / GM.G), 0, N); }
+
+  function calmCam(ui) { return wy(UNITS[ui].from) - 0.55 * rowC; }
+  function camFor(w) { return wy(song.waves[w].from) - 12; }
+  function planBH() { return ch - TRAYH - 6 - 28 - 6; }
+  function camLimits() {
+    var lo = camFor(0);
+    var hi = wy(song.beats) - planBH() + 14;
+    return { lo: lo, hi: Math.max(lo, hi) };
+  }
+  function waveInView() {
+    var b = beatFromWy(cam + 0.25 * planBH());
+    for (var w = 0; w < song.waves.length; w++) if (b >= song.waves[w].from && b < song.waves[w].to) return w;
+    return b < song.waves[0].from ? 0 : song.waves.length - 1;
+  }
+  function viewUnit() {
+    if (S.stage === 'plan') return NPH + waveInView();
+    return S.unit;
+  }
+
+  /* ---------- items, hit tests ---------- */
+
+  function items() {
+    var out = [];
+    if (S.stage === 'place' || S.stage === 'loop') {
+      if (S.unit === 0 && !S.locked[0]) out.push({ id: 'r0', kind: 'runner', len: 0, placed: !!S.runner });
+    }
+    if (S.stage === 'drop' || S.stage === 'done') return out;
+    var vu = viewUnit();
+    if (S.locked[vu]) return out;
+    S.pieces.forEach(function (p) {
+      if (p.unit === vu) out.push({ id: p.id, kind: p.kind, len: p.len, placed: !!p.at });
+    });
+    return out;
+  }
+  function itemById(id) {
+    var found = items().filter(function (it) { return it.id === id; })[0];
+    if (found) return found;
+    var pc = S.pieces.filter(function (p) { return p.id === id; })[0];
+    return pc ? { id: pc.id, kind: pc.kind, len: pc.len, placed: !!pc.at } : null;
+  }
+  function pitchOf(n) { return Math.min(56, (cw - 16) / Math.max(n, 1)); }
+  function trayX(idx, n) { return (cw - pitchOf(n) * n) / 2 + pitchOf(n) * (idx + 0.5); }
+  function trayY() { return GM.trayTop + TRAYH / 2; }
+
+  function pieceById(id) { return S.pieces.filter(function (p) { return p.id === id; })[0]; }
+
+  function targetFor(item, p) {
+    if (item.kind === 'runner') {
+      var gap = gapAt(p.x);
+      return { action: { type: 'placeRunner', gap: gap }, cell: 'start ' + gap };
+    }
+    var pc = pieceById(item.id);
+    var u = UNITS[pc.unit];
+    var b = beatFromWy(cam + (GM.bb - p.y));
+    var from = clamp(Math.round(b / u.snap) * u.snap, u.from, u.to - pc.len);
+    if (pc.kind === 'wall') {
+      var wg = clamp(Math.round((p.x - GM.m) / GM.G), 1, N - 1);
+      return { action: { type: 'placePiece', id: item.id, at: { gap: wg, from: from } }, cell: 'wall ' + wg + ',' + from };
+    }
+    var st = clamp(Math.round((p.x - GM.m - GM.G / 2) / GM.G), 0, N - 1);
+    return { action: { type: 'placePiece', id: item.id, at: { string: st, from: from } }, cell: 'bridge ' + st + ',' + from };
+  }
+
+  function hitTest(p) {
+    var its = items();
+    var n = its.length;
+    var i;
+    if (GM.hasTray && p.y >= GM.trayTop) {
+      for (i = 0; i < n; i++) {
+        if (!its[i].placed && Math.abs(p.x - trayX(i, n)) <= pitchOf(n) / 2) return { kind: 'tray', id: its[i].id, name: 'tray ' + its[i].id };
+      }
+      return { kind: 'none', name: 'none' };
+    }
+    if (GM.hasStrip && p.y >= GM.stripTop - 4) {
+      if (S.runner && S.runner.gap === gapAt(p.x)) return { kind: 'placed', id: 'r0', name: 'start ' + S.runner.gap };
+      return { kind: 'none', name: 'none' };
+    }
+    var best = null;
+    var bestD = 1e9;
+    S.pieces.forEach(function (pc) {
+      if (!pc.at) return;
+      var yb = sy(wy(pc.at.from));
+      var yt = sy(wy(pc.at.from + pc.len));
+      var kind = S.locked[pc.unit] ? 'locked' : 'placed';
+      if (pc.kind === 'wall') {
+        var dx = Math.abs(p.x - gx(pc.at.gap));
+        if (dx <= 18 && p.y >= yt - 10 && p.y <= yb + 10 && dx < bestD) {
+          bestD = dx;
+          best = { kind: kind, id: pc.id, name: 'wall ' + pc.at.gap + ',' + pc.at.from };
+        }
+      } else {
+        var bx = Math.abs(p.x - sx(pc.at.string));
+        if (bx <= Math.min(22, GM.G / 2) && p.y >= yt - 8 && p.y <= yb + 8 && bx < bestD) {
+          bestD = bx;
+          best = { kind: kind, id: pc.id, name: 'bridge ' + pc.at.string + ',' + pc.at.from };
+        }
+      }
+    });
+    return best || { kind: 'none', name: 'none' };
+  }
+
+  function removeActionFor(item) {
+    return item.kind === 'runner' ? { type: 'removeRunner' } : { type: 'removePiece', id: item.id };
+  }
+  function resText(res) { return res.ok ? 'ok' : res.reason; }
+  function liftNow(info) {
+    if (!info || !info.drag) return 0;
+    var k = Math.min(1, (performance.now() - info.dragAt) / 100);
+    return info.lift * k * k * (3 - 2 * k);
+  }
+  function lifted(info, p) { return { x: p.x, y: p.y - liftNow(info) }; }
+  function updateDragTarget() {
+    var lp = lifted(ptr, ptr.p);
+    if (GM.hasTray && lp.y >= GM.trayTop) {
+      drag.over = 'tray';
+      drag.tgt = null;
+    } else {
+      drag.over = 'board';
+      var t = targetFor(drag.item, lp);
+      t.ok = KH.apply(S, t.action).ok;
+      drag.tgt = t;
+    }
+  }
+  function local(e) {
+    var r = boardEl.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function inputLocked() { return S.stage === 'drop' || S.stage === 'done' || clk.mode === 'wait'; }
+
+  boardEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    var p = local(e);
+    var hit = hitTest(p);
+    if (inputLocked()) { setDev(hit.name, 'tap', 'locked'); return; }
+    try { boardEl.setPointerCapture(e.pointerId); } catch (err) { ptr = null; }
+    ptr = { id: e.pointerId, sx: p.x, sy: p.y, p: p, hit: hit, drag: false, scroll: false, lastY: p.y, lift: e.pointerType === 'mouse' ? 0 : 56, dragAt: 0 };
+  });
+
+  boardEl.addEventListener('pointermove', function (e) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    e.preventDefault();
+    var p = local(e);
+    ptr.p = p;
+    var draggable = ptr.hit.kind === 'tray' || ptr.hit.kind === 'placed';
+    if (!ptr.drag && !ptr.scroll && Math.hypot(p.x - ptr.sx, p.y - ptr.sy) > 8) {
+      if (draggable) {
+        ptr.drag = true;
+        ptr.dragAt = performance.now();
+        drag = { id: ptr.hit.id, item: itemById(ptr.hit.id), origin: ptr.hit.kind, tgt: null, over: 'board' };
+      } else if (S.stage === 'plan' && ptr.hit.kind === 'none' && p.y < GM.trayTop) {
+        ptr.scroll = true;
+      }
+    }
+    if (ptr.scroll) {
+      var lim = camLimits();
+      cam = clamp(cam + (p.y - ptr.lastY), lim.lo, lim.hi);
+      planGoal = cam;
+    }
+    ptr.lastY = p.y;
+    if (ptr.drag && drag && drag.item) updateDragTarget();
+  });
+
+  function endPointer(e, cancelled) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    var p = local(e);
+    var info = ptr;
+    ptr = null;
+    var d = drag;
+    drag = null;
+    if (cancelled || info.scroll) return;
+    var res;
+    if (info.drag && d && d.item) {
+      var lp = lifted(info, p);
+      if (GM.hasTray && lp.y >= GM.trayTop) {
+        if (d.origin === 'placed') {
+          res = commit(removeActionFor(d.item));
+          setDev(info.hit.name, 'drag', resText(res));
+        } else {
+          setDev(info.hit.name, 'drag', 'ok');
+        }
+        return;
+      }
+      var t = targetFor(d.item, lp);
+      res = commit(t.action);
+      if (res.ok && sel === d.item.id) sel = null;
+      setDev(info.hit.name + ' -> ' + t.cell, 'drag', resText(res));
+      return;
+    }
+    var hit = info.hit;
+    if (hit.kind === 'locked') { setDev(hit.name, 'tap', 'locked'); return; }
+    if (hit.kind === 'tray') {
+      sel = sel === hit.id ? null : hit.id;
+      setDev(hit.name, 'select', 'ok');
+      return;
+    }
+    var selItem = sel ? itemById(sel) : null;
+    if (selItem) {
+      if (GM.hasTray && p.y >= GM.trayTop) { sel = null; setDev('none', 'select', 'ok'); return; }
+      var st = targetFor(selItem, p);
+      res = commit(st.action);
+      if (res.ok) sel = null;
+      setDev(hit.kind === 'none' ? st.cell : hit.name + ' -> ' + st.cell, 'tap', resText(res));
+      return;
+    }
+    if (hit.kind === 'placed') {
+      var item = itemById(hit.id) || { id: hit.id, kind: hit.id === 'r0' ? 'runner' : 'piece' };
+      res = commit(item.kind === 'runner' ? { type: 'flipRunner' } : removeActionFor(item));
+      setDev(hit.name, 'tap', resText(res));
+      return;
+    }
+    setDev('none', 'tap', 'ok');
+  }
+  boardEl.addEventListener('pointerup', function (e) { endPointer(e, false); });
+  boardEl.addEventListener('pointercancel', function (e) { endPointer(e, true); });
+
+  mainB.addEventListener('click', function () {
+    if (S.stage === 'place') doBegin();
+    else if (S.stage === 'plan') doRelease();
+    else if (S.stage === 'done') doAgain();
+  });
+  function moveWave(dir) {
+    var w = clamp(waveInView() + dir, 0, song.waves.length - 1);
+    planGoal = camFor(w);
+    var lim = camLimits();
+    planGoal = clamp(planGoal, lim.lo, lim.hi);
+  }
+  upB.addEventListener('click', function () { if (S.stage === 'plan') moveWave(1); });
+  downB.addEventListener('click', function () { if (S.stage === 'plan') moveWave(-1); });
+
+  /* ---------- runner positions ---------- */
+
+  function stepAt(beat) { return inRange(song.sprints, beat) ? 0.25 : 1; }
+  function lerp(a, b, q) { return a + (b - a) * clamp(q, 0, 1); }
+
+  function posU(evs, rs0, b) {
+    var lo = 0;
+    var hi = evs.length - 1;
+    var i = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (evs[mid].beat <= b) { i = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    var gap;
+    var ns;
+    var nb;
+    var nt;
+    if (i < 0) {
+      gap = rs0.gap;
+      ns = rs0.dir > 0 ? rs0.gap : rs0.gap - 1;
+      nt = KH.nextTick(Math.ceil(Math.max(rs0.start, 0) * 4) - 1);
+      nb = nt < 0 ? -1 : nt / 4;
+    } else {
+      var e = evs[i];
+      gap = e.toGap;
+      var dd = e.toGap > e.fromGap ? 1 : -1;
+      var d2 = e.turned ? -dd : dd;
+      ns = d2 > 0 ? gap : gap - 1;
+      nt = KH.nextTick(Math.round(e.beat * 4));
+      nb = nt < 0 ? -1 : nt / 4;
+      var half = stepAt(e.beat) / 2;
+      if (b < e.beat + half) return lerp(e.string + 0.5, gap, (b - e.beat) / half);
+    }
+    if (nb >= 0) {
+      var hb = stepAt(nb) / 2;
+      if (b > nb - hb) return lerp(gap, ns + 0.5, (b - (nb - hb)) / hb);
+    }
+    return gap;
+  }
+
+  /* ---------- drawing ---------- */
+
+  var PAL = 32;
+  var BG = [];
+  var STRC = [];
+  (function () {
+    for (var i = 0; i <= PAL; i++) {
+      var q = i / PAL;
+      BG.push('rgb(' + Math.round(20 + 52 * q) + ',' + Math.round(16 + 20 * q) + ',13)');
+      STRC.push('rgb(' + Math.round(225 + 30 * q) + ',' + Math.round(212 + 8 * q) + ',' + Math.round(186 - 20 * q) + ')');
+    }
+  })();
+  var NOTE_COL = ['#ff7a59', '#ffb347', '#e8e06a', '#6fd6a0', '#6cb8ff', '#b79bff', '#ff8fc0'];
+  var RUN_COL = ['#fff0c8', '#ff7a59', '#3fd0c8'];
+  var BAR_COL = '#c9964a';
+  var BOUNCE_COL = '#ff7a59';
+  var IVORY = '#f4ead2';
+  var GOLD = '#ffcf57';
+  var TR = 18;
+  var trX = new Float64Array(TR + 1);
+  var trY = new Float64Array(TR + 1);
+  var lastHit = new Float64Array(N);
+  var lastSpr = new Uint8Array(N);
+  var lastGain = new Float64Array(N);
+  var frames = 0;
+  var lastFrame = 0;
+  var phaseName = 'idle';
+
+  function drawWall(x, yb, yt, col, alpha) {
+    c.globalAlpha = alpha;
+    c.fillStyle = col;
+    c.fillRect(x - 3.5, yt, 7, Math.max(6, yb - yt));
+    c.globalAlpha = 1;
+  }
+
+  function drawBridge(x, yb, yt, col, alpha) {
+    var h = Math.max(14, yb - yt);
+    var rt = Math.min(13, h * 0.45);
+    c.globalAlpha = alpha;
+    c.strokeStyle = col;
+    c.fillStyle = col;
+    c.lineWidth = 4.5;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(x - 13, yb);
+    c.lineTo(x - 13, yb - h + rt);
+    c.ellipse(x, yb - h + rt, 13, rt, 0, Math.PI, 2 * Math.PI);
+    c.lineTo(x + 13, yb);
+    c.stroke();
+    c.globalAlpha = alpha * 0.22;
+    c.fill();
+    c.globalAlpha = alpha * 0.9;
+    c.fillRect(x - 3, yb - h - 1, 6, 5);
+    c.globalAlpha = 1;
+  }
+
+  function drawDisc(x, y, r, col, dir, alpha, locked) {
+    c.globalAlpha = alpha * 0.4;
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(x, y, r * 1.7, 0, 6.2832);
+    c.fill();
+    c.globalAlpha = alpha;
+    c.beginPath();
+    c.arc(x, y, r, 0, 6.2832);
+    c.fill();
+    if (locked) {
+      c.strokeStyle = '#f4ead2';
+      c.lineWidth = 1.5;
+      c.setLineDash([3, 3]);
+      c.beginPath();
+      c.arc(x, y, r + 3, 0, 6.2832);
+      c.stroke();
+      c.setLineDash([]);
+    }
+    if (dir) {
+      c.fillStyle = '#1a120c';
+      var k = r * 0.5;
+      c.beginPath();
+      c.moveTo(x - dir * k * 0.9, y - k);
+      c.lineTo(x + dir * k * 1.1, y);
+      c.lineTo(x - dir * k * 0.9, y + k);
+      c.closePath();
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  function currentPass(vt) {
+    if (run && run.passes.length) {
+      var ps = run.passes;
+      if (ps.length > 1 && vt >= ps[1].t0) return ps[1];
+      return ps[0];
+    }
+    return view.ghost;
+  }
+
+  function dropBeat(vt) {
+    var sec = SEC0 + (vt - dr.tR);
+    var b = beatAtSec(sec);
+    if (dr.fail && vt > dr.tColl) {
+      var bpm = song.tempo[song.tempo.length - 1][1];
+      var v = bpm / 60;
+      var k = 4;
+      return Math.min(song.beats, dr.bColl + v * (1 - Math.exp(-k * (vt - dr.tColl))) / k);
+    }
+    return b;
+  }
+
+  function draw(vt, now, dt) {
+    if (!cw || !ch || !wyT) return;
+    layoutGeo();
+    var q = GM;
+    var stage = S.stage;
+    var inDrop = stage === 'drop' || stage === 'done';
+    var pass = null;
+    var bt = 0;
+    var sec = 0;
+    var heatT = 0;
+    var dimT = 0;
+    var flash = 0;
+    var shake = 0;
+
+    var camGoal;
+    if (stage === 'place' || stage === 'loop') {
+      camGoal = calmCam(S.unit);
+      pass = currentPass(vt);
+      if (pass && run) bt = clamp(pass.u.from + (vt - pass.t0) / BEATC, pass.u.from, pass.u.evalTo);
+    } else if (stage === 'plan') {
+      var lim = camLimits();
+      var calmGoal = calmCam(NPH - 1);
+      camGoal = (vt < view.breathAt + 0.15) ? calmGoal : clamp(planGoal, lim.lo, lim.hi);
+      pass = view.ghost;
+      if (pass) bt = clamp(pass.u.from + (vt - pass.t0) / BEATC, pass.u.from, pass.u.evalTo);
+      if (vt >= view.breathAt) dimT = Math.min(1, (vt - view.breathAt) / 0.8) * 0.5;
+      if (vt < view.breathAt) camGoal = calmGoal;
+    } else if (dr) {
+      sec = SEC0 + (vt - dr.tR);
+      bt = vt < dr.tR ? DROP_START : dropBeat(vt);
+      camGoal = wy(bt) - 0.3 * q.bh;
+      if (vt < dr.tDrop) dimT = 0.5;
+      if (vt >= dr.tDrop && !(dr.fail && vt > dr.tColl)) heatT = Math.min(1, (vt - dr.tDrop) / 0.5);
+      if (dr.fail && vt > dr.tColl) heatT = 0;
+      if (!dr.fail && vt > dr.tFade) heatT = Math.max(0.4, 1 - Math.min(1, (vt - dr.tFade) / FADE) * 0.6);
+      if (!reduced && vt >= dr.tDrop && vt < dr.tDrop + 0.14) flash = 0.55 * (1 - (vt - dr.tDrop) / 0.14);
+      while (dr.ai < dr.accents.length && dr.accents[dr.ai] <= vt) dr.ai++;
+      if (!reduced && dr.ai > 0 && !(dr.fail && vt > dr.tColl)) shake = 7 * Math.exp(-(vt - dr.accents[dr.ai - 1]) * 16);
+    } else {
+      camGoal = cam;
+    }
+    if (!(ptr && ptr.scroll)) {
+      cam += (camGoal - cam) * (1 - Math.exp(-dt * 9));
+      if (Math.abs(camGoal - cam) < 0.2) cam = camGoal;
+    }
+    heatV += (heatT - heatV) * (1 - Math.exp(-dt * (heatT > heatV ? 9 : 5)));
+    var drainT = (dr && dr.fail && vt > dr.tColl && stage === 'drop') ? 0.85 : 0;
+    drain += (drainT - drain) * (1 - Math.exp(-dt * (drainT > drain ? 3 : 2)));
+    var hi = Math.round(heatV * PAL);
+
+    while (lightI < lights.length && lights[lightI].t <= vt) {
+      var n = lights[lightI++];
+      lastHit[n.string] = n.t;
+      lastSpr[n.string] = n.sprint ? 1 : 0;
+      lastGain[n.string] = Math.min(1.2, n.gain + 0.2);
+    }
+
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = BG[hi];
+    c.fillRect(0, 0, cw, ch);
+    if (shake > 0.05) c.translate(shake * Math.sin(vt * 173), shake * Math.cos(vt * 131));
+
+    c.save();
+    c.beginPath();
+    c.rect(0, q.bt - 2, cw, q.bh + 4);
+    c.clip();
+
+    var kLo = Math.max(0, Math.floor(beatFromWy(cam - 30) * 4));
+    var kHi = Math.min(TICKS, Math.ceil(beatFromWy(cam + q.bh + 30) * 4));
+    var bLo = Math.floor(kLo / 4);
+    var bHi = Math.ceil(kHi / 4);
+    var left = q.m;
+    var right = q.m + N * q.G;
+    var b;
+
+    c.strokeStyle = 'rgba(240, 210, 160, 0.09)';
+    c.lineWidth = 1;
+    for (b = bLo; b <= bHi; b++) {
+      var ly = Math.round(sy(wy(b))) + 0.5;
+      c.beginPath();
+      c.moveTo(left, ly);
+      c.lineTo(right, ly);
+      c.stroke();
+    }
+
+    for (var si = 0; si < song.stills.length; si++) {
+      var st = song.stills[si];
+      if (st.from < song.phrases[NPH - 1].to + 0.2) continue;
+      var yTop = sy(wy(st.to));
+      var yBot = sy(wy(st.from));
+      if (yBot < q.bt - 4 || yTop > q.bb + 4) continue;
+      c.fillStyle = 'rgba(0, 0, 0, 0.62)';
+      c.fillRect(left, yTop, right - left, yBot - yTop);
+      c.fillStyle = 'rgba(240, 217, 168, 0.35)';
+      c.fillRect(left, yTop, right - left, 1);
+      c.fillRect(left, yBot - 1, right - left, 1);
+    }
+
+    c.fillStyle = '#f0d9a8';
+    c.globalAlpha = 0.9;
+    c.fillRect(left - 2, q.bt - 2, 3, q.bh + 4);
+    c.fillRect(right - 1, q.bt - 2, 3, q.bh + 4);
+    c.globalAlpha = 1;
+
+    c.lineCap = 'butt';
+    var s;
+    for (s = 0; s < N; s++) {
+      var x = sx(s);
+      var age = vt - lastHit[s];
+      var amp = age < 0.7 ? (lastSpr[s] ? 5 : 3.5) * Math.min(1, lastGain[s] + 0.3) * Math.exp(-age * (lastSpr[s] ? 9 : 5)) : 0;
+      var blur = lastSpr[s] && age < 0.4 ? 1 : 0;
+      for (var pass2 = blur ? -1 : 0; pass2 <= (blur ? 1 : 0); pass2 += 1) {
+        c.strokeStyle = STRC[hi];
+        c.globalAlpha = blur ? (pass2 === 0 ? 0.6 : 0.28) : 0.6;
+        c.lineWidth = 3 - s * 0.25;
+        c.beginPath();
+        var ox = pass2 * (amp * 0.9 + 1.5);
+        for (var y = q.bt; y <= q.bb; y += 8) {
+          var frac = (y - q.bt) / q.bh;
+          var off = amp * Math.sin(age * 80 - frac * 10) * Math.sin(3.1416 * frac);
+          if (y === q.bt) c.moveTo(x + off + ox, y); else c.lineTo(x + off + ox, y);
+        }
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+
+    if (dimT > 0) {
+      c.globalAlpha = dimT * 0.55;
+      c.fillStyle = '#000';
+      c.fillRect(0, 0, cw, ch);
+      c.globalAlpha = 1;
+    }
+
+    var k;
+    var ring = Math.min(9, rowC * 0.24);
+    var calmEnd = Math.round(UNITS[NPH - 1].evalTo * 4);
+    for (k = kLo; k <= Math.min(kHi, calmEnd - 1); k++) {
+      var row = TARGET[k];
+      if (!row.length) continue;
+      var u0 = k / 4 < UNITS[0].to ? 0 : 1;
+      var cy = sy(wy(k / 4));
+      for (var ri = 0; ri < row.length; ri++) {
+        var st2 = row[ri];
+        var lit = false;
+        if (S.locked[u0]) lit = true;
+        else if (pass && pass.ui === u0) lit = pass.hit[k * 8 + st2] !== undefined && pass.hit[k * 8 + st2] <= vt;
+        c.beginPath();
+        c.arc(sx(st2), cy, ring, 0, 6.2832);
+        if (lit) {
+          c.fillStyle = S.locked[u0] ? GOLD : NOTE_COL[st2];
+          c.fill();
+        } else {
+          c.lineWidth = 2.5;
+          c.strokeStyle = NOTE_COL[st2];
+          c.stroke();
+        }
+      }
+    }
+
+    if (pass && !inDrop) {
+      for (var pe = 0; pe < pass.events.length; pe++) {
+        var ev = pass.events[pe];
+        if (ev.t > vt) continue;
+        var ex = sx(ev.string);
+        var ey = sy(wy(ev.beat));
+        if (ey < q.bt - 10 || ey > q.bb + 10) continue;
+        if (!ev.sounded) {
+          c.fillStyle = 'rgba(240, 225, 195, 0.7)';
+          c.beginPath();
+          c.arc(ex, ey, 2, 0, 6.2832);
+          c.fill();
+        } else if (!ev.good) {
+          var kk = ring * 0.65;
+          c.strokeStyle = '#a0a0a0';
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.moveTo(ex - kk, ey - kk);
+          c.lineTo(ex + kk, ey + kk);
+          c.moveTo(ex + kk, ey - kk);
+          c.lineTo(ex - kk, ey + kk);
+          c.stroke();
+        }
+      }
+    }
+
+    var barW = q.G * 0.84;
+    var barH = Math.max(6, pt * 0.86);
+    var lo2 = Math.max(kLo, DROP_TICK);
+    var hit = dr ? dr.hit : null;
+    for (k = lo2; k <= kHi && k < TICKS; k++) {
+      var row2 = TARGET[k];
+      if (!row2.length) continue;
+      var cy2 = sy(wyT[k]);
+      var tk = dr ? dr.T(k / 4) : 0;
+      var played = dr && vt >= tk && !(dr.fail && k / 4 >= dr.bColl);
+      for (var rj = 0; rj < row2.length; rj++) {
+        var s2 = row2[rj];
+        var bx = sx(s2) - barW / 2;
+        var by = cy2 - barH / 2;
+        var ht = hit ? hit[k * 8 + s2] : undefined;
+        var twice = (k > 0 && TARGET[k - 1].indexOf(s2) >= 0) || (k + 1 < TICKS && TARGET[k + 1].indexOf(s2) >= 0);
+        var barCol = twice ? BOUNCE_COL : BAR_COL;
+        if (played && ht === undefined) {
+          c.strokeStyle = barCol;
+          c.globalAlpha = 0.55;
+          c.lineWidth = 2;
+          c.strokeRect(bx + 1, by + 1, barW - 2, barH - 2);
+          c.globalAlpha = 1;
+        } else if (played) {
+          var ag = vt - ht;
+          c.fillStyle = '#fff4d8';
+          c.fillRect(bx, by, barW, barH);
+          if (ag < 0.4) {
+            c.globalAlpha = (1 - ag / 0.4) * 0.5;
+            c.fillStyle = barCol;
+            c.fillRect(bx - 3, by - 3, barW + 6, barH + 6);
+            c.globalAlpha = 1;
+          }
+        } else {
+          c.fillStyle = barCol;
+          c.fillRect(bx, by, barW, barH);
+        }
+      }
+    }
+
+    if (dr && vt >= dr.tR) {
+      var wlist = dr.res.events;
+      for (var wi = 0; wi < wlist.length; wi++) {
+        var we = wlist[wi];
+        if (we.beat < DROP_START) continue;
+        if (we.beat >= dr.res.endBeat) break;
+        var wt = dr.T(we.beat);
+        if (wt > vt) break;
+        if (!we.sounded || TARGET[Math.round(we.beat * 4)].indexOf(we.string) >= 0) continue;
+        var wx = sx(we.string);
+        var wyy = sy(wy(we.beat));
+        if (wyy < q.bt - 10 || wyy > q.bb + 10) continue;
+        c.strokeStyle = '#b0b0b0';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(wx - 6, wyy - 6);
+        c.lineTo(wx + 6, wyy + 6);
+        c.moveTo(wx + 6, wyy - 6);
+        c.lineTo(wx - 6, wyy + 6);
+        c.stroke();
+      }
+    }
+
+    var dragId = drag && ptr && ptr.drag ? drag.id : null;
+    S.pieces.forEach(function (pc) {
+      if (!pc.at || pc.id === dragId) return;
+      var yb = sy(wy(pc.at.from));
+      var yt = sy(wy(pc.at.from + pc.len));
+      if (yb < q.bt - 20 || yt > q.bb + 20) return;
+      var col = S.locked[pc.unit] ? GOLD : IVORY;
+      var al = 1;
+      if (pc.kind === 'wall') drawWall(gx(pc.at.gap), yb, yt, col, al);
+      else drawBridge(sx(pc.at.string), yb, yt, col, al);
+    });
+
+    var tl = 0.3 + 1.1 * heatV;
+    var showRun = inDrop ? !!dr : ((stage === 'loop' || stage === 'place') && run && pass) || (stage === 'plan' && vt < view.breathAt + 0.1 && pass);
+    var rb = bt;
+    var evsAll = pass ? pass.events : null;
+    if (showRun) {
+      c.globalCompositeOperation = 'lighter';
+      var nr = inDrop ? 3 : 1;
+      for (var rn = 0; rn < nr; rn++) {
+        var rcol = RUN_COL[rn % RUN_COL.length];
+        var evs;
+        var rs0;
+        var started = true;
+        if (inDrop) {
+          evs = dr.ev[rn];
+          rs0 = rn === 0 ? { gap: S.runner ? S.runner.gap : 3, dir: 1, start: 0 } : { gap: song.runners[rn].gap, dir: song.runners[rn].dir, start: song.runners[rn].startBeat || 0 };
+          started = rn === 0 || rb >= rs0.start;
+        } else {
+          evs = evsAll;
+          rs0 = pass.startRs;
+        }
+        if (!started) continue;
+        var alphaR = 1;
+        var restGlide = 0;
+        if (!inDrop && pass) {
+          if (vt > pass.t0 + pass.span * BEATC && run && run.passes.length > 1) restGlide = 1;
+        }
+        for (k = 0; k <= TR; k++) {
+          var bb2 = rb - tl * k / TR;
+          if (bb2 < (pass && !inDrop ? pass.u.from : 0)) bb2 = pass && !inDrop ? pass.u.from : 0;
+          trX[k] = q.m + q.G * posU(evs, rs0, bb2);
+          trY[k] = sy(wy(bb2));
+        }
+        if (restGlide) alphaR = 0.4;
+        c.strokeStyle = rcol;
+        if (heatV > 0.05 || !inDrop) {
+          for (var qq = 0; qq < TR; qq++) {
+            var fa = 1 - qq / TR;
+            c.globalAlpha = fa * (0.25 + 0.55 * heatV) * alphaR;
+            c.lineWidth = 3 + 7 * fa * (0.4 + heatV);
+            c.beginPath();
+            c.moveTo(trX[qq], trY[qq]);
+            c.lineTo(trX[qq + 1], trY[qq + 1]);
+            c.stroke();
+          }
+        }
+        c.globalAlpha = 0.35 * alphaR;
+        c.fillStyle = rcol;
+        c.beginPath();
+        c.arc(trX[0], trY[0], 15, 0, 6.2832);
+        c.fill();
+        c.globalAlpha = alphaR;
+        c.beginPath();
+        c.arc(trX[0], trY[0], 8, 0, 6.2832);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    if (stage === 'plan' || (inDrop && dr)) {
+      var entry = KH.runTo(S, DROP_TICK);
+      for (var er = 0; er < 3; er++) {
+        var rr = entry ? entry.rs[er] : null;
+        if (!rr) continue;
+        var eb = er === 0 ? DROP_BEAT : rr.start;
+        var ex2 = q.m + q.G * (er === 0 ? rr.gap : rr.gap);
+        var ey2 = sy(wy(eb));
+        if (ey2 < q.bt - 20 || ey2 > q.bb + 20) continue;
+        if (inDrop && bt >= eb) continue;
+        c.strokeStyle = RUN_COL[er];
+        c.lineWidth = 2;
+        c.setLineDash([4, 3]);
+        c.beginPath();
+        c.arc(ex2, ey2, 11, 0, 6.2832);
+        c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = RUN_COL[er];
+        c.globalAlpha = 0.85;
+        var dir = rr.dir;
+        c.beginPath();
+        c.moveTo(ex2 - dir * 4, ey2 - 5);
+        c.lineTo(ex2 + dir * 5, ey2);
+        c.lineTo(ex2 - dir * 4, ey2 + 5);
+        c.closePath();
+        c.fill();
+        c.globalAlpha = 1;
+      }
+    }
+
+    c.restore();
+
+    if (flash > 0) {
+      c.globalAlpha = flash;
+      c.fillStyle = '#fff3d9';
+      c.fillRect(-20, -20, cw + 40, ch + 40);
+      c.globalAlpha = 1;
+    }
+    if (drain > 0.02) {
+      c.globalCompositeOperation = 'saturation';
+      c.globalAlpha = Math.min(1, drain);
+      c.fillStyle = '#808080';
+      c.fillRect(0, 0, cw, ch);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    c.fillStyle = BG[0];
+    c.fillRect(0, 0, cw, q.bt - 2);
+    c.fillStyle = 'rgba(240, 225, 195, 0.55)';
+    c.font = '600 10px system-ui, sans-serif';
+    c.textAlign = 'center';
+    for (var nm = 0; nm < N; nm++) c.fillText(song.notes[nm], sx(nm), 18);
+    c.textAlign = 'left';
+    c.font = '600 11px system-ui, sans-serif';
+    c.fillStyle = 'rgba(240, 217, 168, 0.8)';
+    if (stage === 'plan') c.fillText('Wave ' + (waveInView() + 1) + ' of ' + song.waves.length, q.m + 4, q.bt + 12);
+    else if (stage === 'place' || stage === 'loop') c.fillText('Phrase ' + (S.unit + 1) + ' of ' + NPH, q.m + 4, q.bt + 12);
+
+    if (q.hasStrip) {
+      var left2 = q.m;
+      var right2 = q.m + N * q.G;
+      c.fillStyle = 'rgba(255, 235, 200, 0.07)';
+      c.fillRect(left2, q.stripTop, right2 - left2, STRIPH);
+      c.strokeStyle = 'rgba(240, 210, 160, 0.22)';
+      c.lineWidth = 1;
+      c.strokeRect(left2 + 0.5, q.stripTop + 0.5, right2 - left2 - 1, STRIPH - 1);
+      for (var k3 = 0; k3 < N; k3++) {
+        var dxl = Math.round(left2 + k3 * q.G + q.G / 2) + 0.5;
+        c.beginPath();
+        c.moveTo(dxl, q.stripTop + 4);
+        c.lineTo(dxl, q.stripTop + STRIPH - 4);
+        c.stroke();
+      }
+      if (S.runner && !(drag && drag.id === 'r0' && ptr && ptr.drag)) {
+        drawDisc(cellX(S.runner.gap), stripY(), 11, RUN_COL[0], S.runner.dir, 1, S.locked[0]);
+      }
+    }
+
+    if (drag && ptr && ptr.drag && drag.item) {
+      var it = drag.item;
+      var lp = lifted(ptr, ptr.p);
+      if (drag.tgt) {
+        var ok = drag.tgt.ok;
+        var a = drag.tgt.action;
+        var tcol = ok ? '#fff6dc' : '#ff4a4a';
+        if (it.kind === 'runner') drawDisc(cellX(a.gap), stripY(), 11, ok ? RUN_COL[0] : '#ff4a4a', a.gap === N ? -1 : 1, 0.7, false);
+        else if (it.kind === 'wall') drawWall(gx(a.at.gap), sy(wy(a.at.from)), sy(wy(a.at.from + it.len)), tcol, 0.7);
+        else drawBridge(sx(a.at.string), sy(wy(a.at.from)), sy(wy(a.at.from + it.len)), tcol, 0.7);
+      }
+      if (ptr.lift) {
+        c.strokeStyle = 'rgba(240, 217, 168, 0.35)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(ptr.p.x, ptr.p.y);
+        c.lineTo(lp.x, lp.y);
+        c.stroke();
+      }
+      if (it.kind === 'runner') {
+        drawDisc(lp.x, lp.y, 13, RUN_COL[0], 0, 0.95, false);
+      } else {
+        var pcd = pieceById(it.id);
+        var hpx = Math.abs(sy(wy(UNITS[pcd.unit].from)) - sy(wy(UNITS[pcd.unit].from + pcd.len)));
+        if (it.kind === 'wall') drawWall(lp.x, lp.y, lp.y - hpx, '#fff6dc', 0.9);
+        else drawBridge(lp.x, lp.y, lp.y - hpx, '#fff6dc', 0.9);
+      }
+    }
+
+    if (q.hasTray) {
+      var its = items();
+      var nIt = its.length;
+      var maxLen = 1;
+      its.forEach(function (t2) { if (t2.len > maxLen) maxLen = t2.len; });
+      var wscale = Math.min(16, (TRAYH - 34) / maxLen);
+      var pitch = pitchOf(Math.max(nIt, 1));
+      var ty0 = trayY();
+      c.fillStyle = 'rgba(255, 235, 200, 0.04)';
+      c.fillRect(0, q.trayTop, cw, TRAYH);
+      its.forEach(function (t3, i) {
+        var ix = trayX(i, nIt);
+        var bw = pitch - 6;
+        var bh = TRAYH - 10;
+        var faded = drag && ptr && ptr.drag && drag.id === t3.id && drag.origin === 'tray';
+        c.lineWidth = 1.5;
+        if (t3.placed) {
+          c.setLineDash([3, 4]);
+          c.strokeStyle = 'rgba(240, 210, 160, 0.18)';
+          c.strokeRect(ix - bw / 2 + 0.5, q.trayTop + 5.5, bw - 1, bh - 1);
+          c.setLineDash([]);
+          return;
+        }
+        var selected = sel === t3.id;
+        c.fillStyle = selected ? 'rgba(240, 217, 168, 0.22)' : 'rgba(255, 235, 200, 0.07)';
+        c.strokeStyle = selected ? '#f0d9a8' : 'rgba(240, 210, 160, 0.3)';
+        c.lineWidth = selected ? 2.5 : 1.5;
+        c.beginPath();
+        c.rect(ix - bw / 2, q.trayTop + 5, bw, bh);
+        c.fill();
+        c.stroke();
+        c.globalAlpha = faded ? 0.3 : 1;
+        if (t3.kind === 'runner') {
+          drawDisc(ix, ty0, 13, RUN_COL[0], 0, 1, false);
+        } else if (t3.kind === 'wall') {
+          var wl = t3.len * wscale;
+          c.fillStyle = IVORY;
+          c.fillRect(ix - 4, ty0 - wl / 2, 8, wl);
+          c.fillStyle = '#f0d9a8';
+          c.font = '700 11px system-ui, sans-serif';
+          c.textAlign = 'center';
+          c.fillText(String(t3.len), ix + 14, ty0 + 4);
+        } else {
+          var bhh = Math.max(16, t3.len * wscale);
+          drawBridge(ix, ty0 + bhh / 2, ty0 - bhh / 2, IVORY, 1);
+        }
+        c.globalAlpha = 1;
+      });
+    }
+    frames++;
+  }
+
+  /* ---------- frame loop ---------- */
+
+  function syncUI(vt) {
+    var st = S.stage;
+    var label = '';
+    var vis = false;
+    var dis = false;
+    if (st === 'place') { label = 'Begin'; vis = true; dis = !S.runner || clk.mode === 'wait'; }
+    else if (st === 'plan') { label = 'Release'; vis = true; }
+    else if (st === 'done' && dr && vt >= dr.tFade) { label = 'Play again'; vis = true; }
+    if (mainB.textContent !== label && label) mainB.textContent = label;
+    mainB.style.visibility = vis ? 'visible' : 'hidden';
+    mainB.disabled = dis || !vis;
+    var plan = st === 'plan';
+    upB.style.visibility = plan ? 'visible' : 'hidden';
+    downB.style.visibility = plan ? 'visible' : 'hidden';
+    if (plan) {
+      var w = waveInView();
+      upB.disabled = w >= song.waves.length - 1;
+      downB.disabled = w <= 0;
+    }
+    var showEnd = st === 'done' && dr && vt >= dr.tFade;
+    if (endEl.hidden === showEnd) endEl.hidden = !showEnd;
+  }
+
+  function frame(now) {
+    var dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0.016;
+    lastFrame = now;
+    fit();
+    clockTick(now);
+    var vt = vnow();
+    if (run) pump(vt);
+    if (dr && !dr.settled) {
+      if (dr.fail && vt >= dr.tColl + 2.2) {
+        dr.settled = true;
+        var rf = commit({ type: 'settle' });
+        if (rf.ok) {
+          view.failed = dr.res.failWave;
+          planGoal = camFor(dr.res.failWave);
+          dr = null;
+          view.breathAt = 0;
+          lights = [];
+          lightI = 0;
+        }
+      } else if (!dr.fail && vt >= dr.tEnd) {
+        dr.settled = true;
+        commit({ type: 'settle' });
+      }
+    }
+    draw(vt, now, dt);
+    syncUI(vt);
+    if (dev) devEl.textContent = devAction + '\nstage: ' + S.stage + ' | clock: ' + clk.mode + ' | ctx: ' + (AU.ctx ? AU.ctx.state : 'none');
+    requestAnimationFrame(frame);
+  }
+
+  setInterval(function () { if (run) pump(vnow()); }, 25);
+
+  /* ---------- test hooks ---------- */
+
+  function centre(el) {
+    var r = el.getBoundingClientRect();
+    var cs = getComputedStyle(el);
+    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') return null;
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function layout() {
+    fit();
+    layoutGeo();
+    var r = boardEl.getBoundingClientRect();
+    var out = { tray: [], start: [], wall: [], bridge: [], buttons: {}, unit: viewUnit() };
+    var its = items();
+    its.forEach(function (q, i) {
+      if (q.placed) return;
+      out.tray.push({ id: q.id, kind: q.kind, len: q.len, x: r.left + trayX(i, its.length), y: r.top + trayY() });
+    });
+    if (GM.hasStrip) for (var k = 0; k <= N; k++) out.start.push({ gap: k, x: r.left + cellX(k), y: r.top + stripY() });
+    var u = UNITS[out.unit];
+    var b;
+    for (var gp = 1; gp <= N - 1; gp++) {
+      for (b = u.from; b < u.to; b += u.snap) out.wall.push({ gap: gp, from: b, x: r.left + gx(gp), y: r.top + sy(wy(b)) });
+    }
+    for (var s = 0; s < N; s++) {
+      for (b = u.from; b < u.to; b += u.snap) out.bridge.push({ string: s, from: b, x: r.left + sx(s), y: r.top + sy(wy(b)) });
+    }
+    out.buttons = { main: centre(mainB), up: centre(upB), down: centre(downB) };
+    return out;
+  }
+
+  window.KR = {
+    get state() { return clone(S); },
+    act: function (action) { return commit(action); },
+    getLog: function () { return clone({ actions: logArr }); },
+    replay: function (l) { return clone(KH.replay(l)); },
+    layout: layout,
+    view: {
+      get stage() { return S.stage; },
+      get unit() { return S.unit; },
+      get clock() { return clk.mode; },
+      get time() { return vnow(); },
+      get passIdx() { return run && run.pass ? run.pass.idx : view.passCount - 1; },
+      get passUnit() { return run && run.pass ? run.pass.ui : -1; },
+      get passes() { return view.passCount; },
+      get T0() { return view.T0; },
+      get beatSec() { return BEATC; },
+      get dropPhase() {
+        if (!dr) return null;
+        var vt = vnow();
+        if (vt < dr.tR) return 'pre';
+        if (dr.fail && vt >= dr.tColl) return 'collapse';
+        return 'run';
+      },
+      get failWave() { return dr ? dr.res.failWave : view.failed; },
+      get waveInView() { return S.stage === 'plan' ? waveInView() : -1; },
+      get camY() { return cam; },
+      get dragLift() { return liftNow(ptr); },
+      get beat() { return dr && vnow() >= dr.tR ? dropBeat(vnow()) : -1; },
+      get sinceCollapse() { return dr && dr.fail && vnow() >= dr.tColl ? vnow() - dr.tColl : -1; },
+      get planReady() {
+        if (S.stage !== 'plan' || vnow() < view.breathAt + 0.2) return false;
+        var lim = camLimits();
+        return Math.abs(cam - clamp(planGoal, lim.lo, lim.hi)) < 0.6;
+      },
+      get frames() { return frames; },
+      get reduced() { return reduced; },
+      get note() { return note; }
+    },
+    get schedule() { return { calm: sched.calm.slice(), drop: sched.drop.slice(), acc: accCount }; },
+    get lastPass() {
+      var p = run && run.pass ? run.pass : view.ghost;
+      if (!p) return null;
+      return { ui: p.ui, idx: p.idx, events: p.events.map(function (e) { return { beat: e.beat, string: e.string, sounded: e.sounded, good: !!e.good }; }) };
+    }
+  };
+
+  fit();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

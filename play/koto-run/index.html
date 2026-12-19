@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Koto Run</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14100d; overflow: hidden; touch-action: manipulation; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #btn {
+    position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    min-width: 168px; min-height: 56px; padding: 0 32px;
+    font: 600 20px/56px system-ui, sans-serif; letter-spacing: 0.08em;
+    color: #1a120c; background: #f0d9a8; border: 0; border-radius: 28px;
+    box-shadow: 0 4px 18px rgba(240, 190, 110, 0.35);
+    cursor: pointer;
+  }
+  #btn:active { background: #ffe9bd; }
+  #btn.hidden { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="btn" type="button">Play</button>
+<script>
+(function () {
+  'use strict';
+
+  var STRINGS = [
+    { name: 'D4', freq: 293.66 },
+    { name: 'Eb4', freq: 311.13 },
+    { name: 'G4', freq: 392.00 },
+    { name: 'A4', freq: 440.00 },
+    { name: 'Bb4', freq: 466.16 }
+  ];
+  var BPM = 92;
+  var SONG = [[2,1],[3,1],[4,2],[3,1],[2,1],[0,2],[1,1],[2,1],[3,1],[2,1],[0,1],[1,1],[0,2],[2,1],[3,1],[4,2],[4,1],[3,1],[2,2],[1,1],[2,1],[1,1],[0,1],[0,4]];
+  var LEAD_BEATS = 2;
+  var TAIL_SECONDS = 1.5;
+  var COLORS = ['#ff7a59', '#ffb347', '#e8e06a', '#6fd6a0', '#6cb8ff'];
+  var DRONE_FREQ = 146.83;
+
+  function buildRun(song, bpm) {
+    var beat = 60 / bpm;
+    var t = LEAD_BEATS * beat;
+    var run = [];
+    for (var i = 0; i < song.length; i++) {
+      var s = song[i][0];
+      var move = 'start';
+      if (i > 0) {
+        var d = Math.abs(s - song[i - 1][0]);
+        move = d === 0 ? 'hop' : (d === 1 ? 'step' : 'leap');
+      }
+      run.push({ i: i, string: s, time: t, beats: song[i][1], move: move });
+      t += song[i][1] * beat;
+    }
+    return run;
+  }
+
+  function ease(p) { return p * p * (3 - 2 * p); }
+
+  function runnerAt(run, t) {
+    if (!run.length || t <= run[0].time) {
+      return { x: run.length ? run[0].string : 0, lift: 0 };
+    }
+    var k = 1;
+    while (k < run.length && run[k].time < t) k++;
+    if (k >= run.length) {
+      if (t >= run[run.length - 1].time) return { x: run[run.length - 1].string, lift: 0 };
+      k = run.length - 1;
+    }
+    var prev = run[k - 1];
+    var cur = run[k];
+    var gap = cur.time - prev.time;
+    var dur = Math.min(gap * 0.4, 0.35);
+    var start = cur.time - dur;
+    if (t <= start) return { x: prev.string, lift: 0 };
+    var p = Math.min(1, (t - start) / dur);
+    var x = prev.string + (cur.string - prev.string) * ease(p);
+    var lift = (cur.move === 'hop' || cur.move === 'leap') ? Math.sin(Math.PI * p) : 0;
+    if (p >= 1) lift = 0;
+    return { x: x, lift: lift };
+  }
+
+  var run = buildRun(SONG, BPM);
+  var BEAT = 60 / BPM;
+  var last = run[run.length - 1];
+  var END_TIME = last.time + last.beats * BEAT + TAIL_SECONDS;
+
+  var state = { playing: false, t: 0, notesPlayed: 0, done: false };
+  window.KR = {
+    STRINGS: STRINGS, BPM: BPM, SONG: SONG, COLORS: COLORS,
+    buildRun: buildRun, runnerAt: runnerAt,
+    run: run, state: state, endTime: END_TIME
+  };
+
+  var muted = false;
+  try { muted = /(^|[?&])mute=1(&|$)/.test(location.search); } catch (e) { muted = false; }
+
+  var canvas = document.getElementById('c');
+  var ctx2d = canvas.getContext('2d');
+  var btn = document.getElementById('btn');
+  var W = 390, H = 844, dpr = 1;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var audio = null;
+  var buffers = null;
+  var startTime = 0;
+  var sources = [];
+  var silentStart = 0;
+
+  function makePluck(ac, freq) {
+    var sr = ac.sampleRate;
+    var len = Math.round(sr * 2.5);
+    var n = Math.max(2, Math.round(sr / freq));
+    var buf = ac.createBuffer(1, len, sr);
+    var d = buf.getChannelData(0);
+    var seed = 12345;
+    var lp = 0;
+    for (var i = 0; i < n; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      var noise = (seed / 4294967296) * 2 - 1;
+      lp += 0.45 * (noise - lp);
+      d[i] = lp;
+    }
+    var decay = 0.996;
+    for (var j = n; j < len; j++) {
+      d[j] = decay * 0.5 * (d[j - n] + d[j - n + 1 < j ? j - n + 1 : j - n]);
+    }
+    var peak = 0;
+    for (var q = 0; q < len; q++) { var a = Math.abs(d[q]); if (a > peak) peak = a; }
+    var g = peak > 0 ? 0.9 / peak : 1;
+    for (var r = 0; r < len; r++) d[r] *= g;
+    return buf;
+  }
+
+  function startRun() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) {
+      silentStart = performance.now();
+      state.t = 0;
+      state.notesPlayed = 0;
+      state.done = false;
+      state.playing = true;
+      btn.className = 'hidden';
+      return;
+    }
+    silentStart = 0;
+    if (!audio) {
+      audio = new AC();
+      buffers = STRINGS.map(function (s) { return makePluck(audio, s.freq); });
+    }
+    if (audio.resume) audio.resume();
+
+    sources.forEach(function (s) { try { s.stop(); } catch (e) { sources = []; } });
+    sources = [];
+
+    var master = audio.createGain();
+    master.gain.value = muted ? 0 : 0.5;
+    master.connect(audio.destination);
+
+    startTime = audio.currentTime + 0.15;
+    run.forEach(function (e) {
+      var src = audio.createBufferSource();
+      src.buffer = buffers[e.string];
+      var g = audio.createGain();
+      g.gain.value = 0.8;
+      src.connect(g);
+      g.connect(master);
+      src.start(startTime + e.time);
+      sources.push(src);
+    });
+
+    var drone = audio.createOscillator();
+    drone.type = 'triangle';
+    drone.frequency.value = DRONE_FREQ;
+    var dg = audio.createGain();
+    dg.gain.setValueAtTime(0, startTime);
+    dg.gain.linearRampToValueAtTime(0.07, startTime + 1.5);
+    dg.gain.setValueAtTime(0.07, startTime + END_TIME - 2.5);
+    dg.gain.linearRampToValueAtTime(0, startTime + END_TIME);
+    drone.connect(dg);
+    dg.connect(master);
+    drone.start(startTime);
+    drone.stop(startTime + END_TIME + 0.1);
+    sources.push(drone);
+
+    state.t = 0;
+    state.notesPlayed = 0;
+    state.done = false;
+    state.playing = true;
+    btn.className = 'hidden';
+  }
+
+  btn.addEventListener('click', startRun);
+
+  function stringX(u) { return W * (0.1 + 0.8 * (u / (STRINGS.length - 1))); }
+  function worldY(T, t) { return H * 0.72 - (T - t) * (260 * H / 844); }
+
+  function lastStrike(sIdx, t) {
+    var best = null;
+    for (var i = 0; i < run.length; i++) {
+      if (run[i].string === sIdx && run[i].time <= t) best = run[i];
+    }
+    return best;
+  }
+
+  function draw(t) {
+    var c = ctx2d;
+    var runY = H * 0.72;
+    var speed = 260 * H / 844;
+    var scale = Math.min(W / 390, H / 844);
+
+    var bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0e0a08');
+    bg.addColorStop(1, '#241810');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, W, H);
+
+    var firstBeat = Math.max(0, Math.floor((t - (H - runY) / speed) / BEAT));
+    var lastBeat = Math.ceil((t + runY / speed) / BEAT);
+    c.strokeStyle = 'rgba(240, 210, 160, 0.07)';
+    c.lineWidth = 1;
+    for (var b = firstBeat; b <= lastBeat; b++) {
+      var by = worldY(b * BEAT, t);
+      c.beginPath();
+      c.moveTo(W * 0.04, by);
+      c.lineTo(W * 0.96, by);
+      c.stroke();
+    }
+
+    for (var s = 0; s < STRINGS.length; s++) {
+      var sx = stringX(s);
+      var strike = lastStrike(s, t);
+      var age = strike ? t - strike.time : 99;
+      var amp = age < 0.8 ? Math.exp(-age * 5) * 7 * scale : 0;
+      c.strokeStyle = 'rgba(235, 220, 190, 0.55)';
+      c.lineWidth = (3.2 - s * 0.45) * Math.max(0.7, scale);
+      c.beginPath();
+      for (var y = 0; y <= H; y += 12) {
+        var frac = y / H;
+        var off = amp * Math.sin(age * 70 - frac * 9) * Math.sin(Math.PI * frac);
+        if (y === 0) c.moveTo(sx + off, y); else c.lineTo(sx + off, y);
+      }
+      c.stroke();
+    }
+
+    c.strokeStyle = 'rgba(255, 235, 200, 0.18)';
+    c.lineWidth = 1.5;
+    for (var k = 0; k < run.length - 1; k++) {
+      var y1 = worldY(run[k].time, t);
+      var y2 = worldY(run[k + 1].time, t);
+      if (y1 < -20 || y2 > H + 20) continue;
+      if (run[k + 1].time < t) continue;
+      c.beginPath();
+      c.moveTo(stringX(run[k].string), y1);
+      c.lineTo(stringX(run[k + 1].string), y2);
+      c.stroke();
+    }
+
+    var r0 = 17 * scale;
+    for (var n = 0; n < run.length; n++) {
+      var e = run[n];
+      var ey = worldY(e.time, t);
+      var tailLen = e.beats * BEAT * speed;
+      if (ey + r0 < -tailLen - 20 || ey - tailLen > H + 40) continue;
+      var ex = stringX(e.string);
+      var col = COLORS[e.string];
+      var since = t - e.time;
+      if (since < 0) {
+        c.globalAlpha = 0.22;
+        c.fillStyle = col;
+        c.fillRect(ex - 4 * scale, ey - tailLen, 8 * scale, tailLen);
+        c.globalAlpha = 1;
+        c.beginPath();
+        c.arc(ex, ey, r0, 0, Math.PI * 2);
+        c.fillStyle = col;
+        c.fill();
+        c.lineWidth = 2;
+        c.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        c.stroke();
+      } else if (since < 0.6) {
+        var p = since / 0.6;
+        c.globalAlpha = 1 - p;
+        c.strokeStyle = col;
+        c.lineWidth = 4 * (1 - p) + 1;
+        c.beginPath();
+        c.arc(ex, runY, r0 * (1 + p * 2.4), 0, Math.PI * 2);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+      if (since >= 0 && since < 1.1) {
+        var q = since / 1.1;
+        c.globalAlpha = 1 - q;
+        c.fillStyle = '#fff3d8';
+        c.font = '600 ' + Math.round(16 * scale) + 'px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(STRINGS[e.string].name, ex, runY - r0 * 1.6 - q * 60 * scale);
+        c.globalAlpha = 1;
+      }
+    }
+
+    var dt = 0.035;
+    for (var m = 8; m >= 1; m--) {
+      var rp = runnerAt(run, t - m * dt);
+      c.globalAlpha = (1 - m / 9) * 0.35;
+      c.fillStyle = '#ffe9b8';
+      c.beginPath();
+      c.arc(stringX(rp.x), runY + m * dt * speed, 8 * scale * (1 - m / 14), 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+
+    var rn = runnerAt(run, t);
+    var rx = stringX(rn.x);
+    var rr = (11 + rn.lift * 6) * scale;
+    var ry = runY - rn.lift * 34 * scale;
+    if (rn.lift > 0) {
+      c.fillStyle = 'rgba(0, 0, 0, ' + (0.35 * (1 - rn.lift * 0.5)) + ')';
+      c.beginPath();
+      c.ellipse(rx, runY + 6 * scale, 11 * scale * (1 - rn.lift * 0.3), 4 * scale, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    var glow = c.createRadialGradient(rx, ry, 0, rx, ry, rr * 3.2);
+    glow.addColorStop(0, 'rgba(255, 240, 200, 0.75)');
+    glow.addColorStop(1, 'rgba(255, 220, 150, 0)');
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(rx, ry, rr * 3.2, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#fff6e0';
+    c.beginPath();
+    c.arc(rx, ry, rr, 0, Math.PI * 2);
+    c.fill();
+
+    c.fillStyle = 'rgba(255, 240, 215, 0.8)';
+    c.font = '600 ' + Math.round(15 * scale) + 'px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.fillText(state.notesPlayed + ' / ' + run.length, W / 2, 28 * scale + 4);
+    c.strokeStyle = 'rgba(255, 240, 215, 0.2)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(W * 0.1, 40 * scale + 4);
+    c.lineTo(W * 0.9, 40 * scale + 4);
+    c.stroke();
+    c.strokeStyle = 'rgba(255, 220, 150, 0.9)';
+    c.beginPath();
+    c.moveTo(W * 0.1, 40 * scale + 4);
+    c.lineTo(W * (0.1 + 0.8 * state.notesPlayed / run.length), 40 * scale + 4);
+    c.stroke();
+  }
+
+  function frame() {
+    if (state.playing) {
+      var t = silentStart ? (performance.now() - silentStart) / 1000 : audio.currentTime - startTime;
+      if (t < 0) t = 0;
+      state.t = t;
+      var played = 0;
+      for (var i = 0; i < run.length; i++) { if (run[i].time <= t) played++; }
+      state.notesPlayed = played;
+      if (t > END_TIME) {
+        state.t = END_TIME;
+        state.done = true;
+        state.playing = false;
+        btn.textContent = 'Restart';
+        btn.className = '';
+      }
+    }
+    draw(state.t);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1009,6 +1009,7 @@ function voiceBuffer(ctx, inst, f, fast) {
     devAction = kind + ' ' + x.toFixed(2) + ' at ' + t.toFixed(2) + (evs.length ? ': ' + evs.map(function (q) { return q.type + ' ' + song.notes[q.string]; }).join(', ') : '');
   }
   window.addEventListener('pointerdown', function (e) {
+    if (stage === 'hold' && !(e.target.closest && e.target.closest('button, a'))) begin();
     if (stage !== 'run') return;
     e.preventDefault();
     if (pid !== null) return;
@@ -1028,6 +1029,7 @@ function voiceBuffer(ctx, inst, f, fast) {
     return true;
   }
   window.addEventListener('keydown', function (e) {
+    if (stage === 'hold' && !e.repeat && (e.code === 'Space' || e.code === 'ArrowUp')) { e.preventDefault(); begin(); return; }
     if (stage !== 'run' || e.repeat || (e.code !== 'Space' && e.code !== 'ArrowUp')) return;
     e.preventDefault();
     feed('jump', { clientX: boardEl.getBoundingClientRect().left + gx(run.s.x) });
@@ -1051,9 +1053,9 @@ function voiceBuffer(ctx, inst, f, fast) {
     return location.pathname + '?' + ['song=' + e.id].concat(keep).join('&');
   }
   mainB.addEventListener('click', function () {
-    if (stage === 'run' || clk.mode === 'wait') return;
+    if (stage === 'run' || stage === 'hold' || clk.mode === 'wait') return;
     if (stage === 'done' && wantNext) { location.href = songLink(nextEntry); return; }
-    startClock(begin);
+    startClock(function () { stage = 'hold'; });
   });
 
   /* ---------- drawing ---------- */
@@ -1390,6 +1392,13 @@ function voiceBuffer(ctx, inst, f, fast) {
       c.globalAlpha = 1;
     }
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (stage === 'hold') {
+      c.fillStyle = '#fff3d9';
+      c.textAlign = 'center';
+      c.font = '700 20px system-ui, sans-serif';
+      c.fillText('Put your thumb on the strip', cw / 2, ch - 108);
+      c.fillText('to start the song', cw / 2, ch - 84);
+    }
     if (stage === 'run') {
       c.fillStyle = s.flow ? '#f0d9a8' : '#9a938a';
       c.font = '600 14px system-ui, sans-serif';
@@ -1420,9 +1429,9 @@ function voiceBuffer(ctx, inst, f, fast) {
     clockTick(now);
     pump();
     draw(vnow());
-    mainB.style.visibility = stage === 'run' ? 'hidden' : 'visible';
+    mainB.style.visibility = stage === 'run' || stage === 'hold' ? 'hidden' : 'visible';
     mainB.textContent = stage === 'done' ? (wantNext ? 'Next song' : 'Try again') : 'Run';
-    cardEl.hidden = stage === 'run';
+    cardEl.hidden = stage === 'run' || stage === 'hold';
     if (dev) devEl.textContent = devAction + '\n' + stage + ' | clock ' + clk.mode;
     requestAnimationFrame(frame);
   }

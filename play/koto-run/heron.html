@@ -30,6 +30,18 @@
   #note { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); width: max-content; max-width: 90%; box-sizing: border-box; padding: 10px 16px; border: 1px solid #ffb890; border-radius: 10px; background: #15110d; text-align: center; font-size: 16px; color: #ffb890; pointer-events: none; }
   #note:empty { display: none; }
   #endcard { position: absolute; left: 0; right: 0; top: 18%; text-align: center; pointer-events: none; }
+  #times {
+    display: inline-block; margin-top: 12px; padding: 10px 16px; border-radius: 12px; background: rgba(20, 16, 13, 0.92);
+    font-size: 15px; pointer-events: auto;
+  }
+  #times table { border-collapse: collapse; }
+  #times td { padding: 2px 8px; text-align: left; }
+  #times td + td { text-align: right; font-variant-numeric: tabular-nums; }
+  #times tr:first-child { font-weight: 700; color: #ffe2a8; }
+  #copy {
+    margin-top: 8px; width: 100%; min-height: 44px; border-radius: 22px; border: 2px solid #f0d9a8; background: transparent;
+    color: #f0d9a8; font: 600 15px system-ui, sans-serif; cursor: pointer; touch-action: manipulation;
+  }
   #endtitle { font-size: 28px; font-weight: 700; color: #ffe2a8; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
   #bar { flex: none; padding-top: 8px; }
   #main {
@@ -51,7 +63,7 @@
   <div id="stage">
     <canvas id="board"></canvas>
     <div id="note"></div>
-    <div id="endcard" hidden><div id="endtitle"></div></div>
+    <div id="endcard" hidden><div id="endtitle"></div><div id="times"><table><tbody id="timerows"></tbody></table><button type="button" id="copy">Copy times</button></div></div>
     <div id="dev" hidden></div>
   </div>
   <div id="bar"><button type="button" id="main">Begin</button></div>
@@ -93,7 +105,7 @@ function secondsAt(song, beat) {
 
 const SONG =
 /* SONG-BEGIN */
-{"title":"The Heron Turns","strings":7,"notes":["D3","F3","G3","A3","C4","D4","A4"],"beats":63,"tempo":[[0,78],[21,144]],"parts":[{"name":"calm","from":0,"to":18},{"name":"breath","from":18,"to":21},{"name":"drop","from":21,"to":57},{"name":"strike","from":57,"to":63}],"runners":[{"gap":3,"dir":1},{"gap":7,"dir":-1,"startBeat":21},{"gap":3,"dir":1,"startBeat":53}],"sprints":[{"from":21,"to":57}],"stills":[{"from":18.25,"to":21},{"from":27.5,"to":29},{"from":32.5,"to":33},{"from":38,"to":39},{"from":40.75,"to":41},{"from":44.5,"to":45},{"from":52.5,"to":53},{"from":56.5,"to":57},{"from":57.25,"to":63}],"walls":[{"gap":6,"from":2,"to":3},{"gap":2,"from":6,"to":7},{"gap":3,"from":24.5,"to":26.5},{"gap":4,"from":22,"to":25},{"gap":5,"from":29.5,"to":30.5},{"gap":5,"from":35.5,"to":36.5},{"gap":3,"from":34.5,"to":36.5},{"gap":1,"from":40,"to":41},{"gap":4,"from":42.5,"to":44},{"gap":5,"from":46.5,"to":48.5},{"gap":2,"from":48.5,"to":52.5}],"bridges":[{"string":5,"from":3,"to":4},{"string":2,"from":7,"to":8},{"string":6,"from":12,"to":13},{"string":3,"from":15,"to":16},{"string":1,"from":17,"to":18}],"dynamics":[[0,0.4],[1,0.32],[2,0.56],[4,0.35],[6,0.24],[8,0.46],[9,0.36],[11,0.68],[13,0.44],[16,0.26],[18,0.48],[20.75,0.25],[21,1],[23,0.74],[24,0.52],[27,0.94],[29,1],[31,0.66],[33,0.91],[36,0.54],[38,0.82],[39,1],[41,0.86],[44,0.58],[45,1],[48,0.51],[50,0.68],[52,0.96],[53,0.82],[56,1],[57,1],[63,0.1]],"accomp":{"flute":[[21,0.75,"A4"],[22,0.75,"C5"],[23,1.75,"D5"],[25,0.75,"C5"],[26,0.75,"A4"],[27,0.5,"G4"],[29,0.75,"A4"],[30,0.75,"C5"],[31,1,"D5"],[32,1.75,"A5"],[34,0.5,"G5"],[34.5,1.25,"F5"],[36,1.5,"C5"],[38,0.5,"G4"],[39,1.5,"D5"],[41,0.5,"F5"],[41.75,0.25,"G5"],[42,1.5,"A5"],[44,0.5,"F5"],[45,0.75,"A4"],[46,0.75,"C5"],[47,1.75,"D5"],[49,0.5,"C5"],[49.5,0.5,"A4"],[50,1,"G4"],[51,0.5,"A4"],[51.5,0.5,"C5"],[52,0.5,"D5"],[53,1.25,"A5"],[54.5,0.5,"G5"],[55,0.75,"F5"],[56,0.5,"A4"],[57,4,"D5"]],"bass":[[0,3,"D2"],[6,1.5,"G2"],[8,4,"D2"],[14,2,"C2"],[21,3,"D2"],[24,2,"C2"],[26,1.5,"G2"],[29,4,"D2"],[33,3,"F2"],[36,2.5,"C2"],[39,1.75,"D2"],[41,3.5,"F2"],[45,3,"D2"],[48,2,"C2"],[50,2.5,"G2"],[53,2,"D2"],[55,1.5,"F2"],[57,5.75,"D2"]],"drum":[[21,"low",1],[21.75,"high",0.48],[22.5,"low",0.78],[23,"low",0.93],[23.5,"high",0.46],[23.75,"high",0.65],[24,"low",0.82],[25.25,"high",0.5],[25.5,"high",0.64],[26,"low",0.88],[26.75,"high",0.67],[27,"low",1],[29,"low",1],[29.5,"low",0.65],[30.5,"high",0.58],[31,"low",0.89],[31.75,"high",0.56],[32,"low",0.77],[32.75,"high",0.44],[33,"low",0.98],[34.5,"low",0.75],[35,"high",0.61],[35.5,"high",0.43],[36,"low",0.83],[36.75,"high",0.54],[37.5,"low",0.76],[38,"low",0.9],[39,"low",1],[39.75,"high",0.55],[40.5,"high",0.71],[41,"low",0.96],[41.5,"high",0.49],[42,"low",0.87],[43,"high",0.58],[43.25,"high",0.39],[43.5,"low",0.79],[44,"low",0.91],[45,"low",1],[45.75,"high",0.57],[46.5,"low",0.82],[47,"low",0.94],[47.5,"high",0.54],[47.75,"high",0.7],[48,"low",0.72],[49,"high",0.46],[49.5,"high",0.56],[50,"low",0.8],[50.5,"high",0.61],[51,"low",0.84],[51.25,"high",0.58],[51.5,"high",0.71],[51.75,"high",0.83],[52,"low",1],[53,"low",1],[53.5,"high",0.62],[54,"low",0.84],[54.75,"low",0.91],[55.5,"low",0.97],[55.75,"high",0.65],[56,"high",0.79],[56.25,"high",0.92],[57,"low",1]]},"phrases":[{"from":0,"to":10},{"from":10,"to":18}],"waves":[{"from":21,"to":29},{"from":29,"to":33},{"from":33,"to":39},{"from":39,"to":45},{"from":45,"to":53},{"from":53,"to":63}]}
+{"title":"The Heron Turns","strings":7,"notes":["D3","F3","G3","A3","C4","D4","A4"],"beats":63,"tempo":[[0,78],[21,144]],"parts":[{"name":"calm","from":0,"to":18},{"name":"breath","from":18,"to":21},{"name":"drop","from":21,"to":57},{"name":"strike","from":57,"to":63}],"runners":[{"gap":3,"dir":1},{"gap":7,"dir":-1,"startBeat":21},{"gap":3,"dir":1,"startBeat":53}],"sprints":[{"from":21,"to":57}],"stills":[{"from":18.25,"to":21},{"from":27.5,"to":29},{"from":32.5,"to":33},{"from":38,"to":39},{"from":40.75,"to":41},{"from":44.5,"to":45},{"from":52.5,"to":53},{"from":56.5,"to":57},{"from":57.25,"to":63}],"walls":[{"gap":6,"from":2,"to":3},{"gap":2,"from":6,"to":7},{"gap":3,"from":24.5,"to":26.5},{"gap":4,"from":22,"to":25},{"gap":5,"from":29.5,"to":30.5},{"gap":5,"from":35.5,"to":36.5},{"gap":3,"from":34.5,"to":36.5},{"gap":1,"from":40,"to":41},{"gap":4,"from":42.5,"to":44},{"gap":5,"from":46.5,"to":48.5},{"gap":2,"from":48.5,"to":52.5}],"bridges":[{"string":5,"from":3,"to":4},{"string":2,"from":7,"to":8},{"string":6,"from":12,"to":13},{"string":3,"from":15,"to":16},{"string":1,"from":17,"to":18}],"dynamics":[[0,0.4],[1,0.32],[2,0.56],[4,0.35],[6,0.24],[8,0.46],[9,0.36],[11,0.68],[13,0.44],[16,0.26],[18,0.48],[20.75,0.25],[21,1],[23,0.74],[24,0.52],[27,0.94],[29,1],[31,0.66],[33,0.91],[36,0.54],[38,0.82],[39,1],[41,0.86],[44,0.58],[45,1],[48,0.51],[50,0.68],[52,0.96],[53,0.82],[56,1],[57,1],[63,0.1]],"accomp":{"flute":[[21,0.75,"A4"],[22,0.75,"C5"],[23,1.75,"D5"],[25,0.75,"C5"],[26,0.75,"A4"],[27,0.5,"G4"],[29,0.75,"A4"],[30,0.75,"C5"],[31,1,"D5"],[32,1.75,"A5"],[34,0.5,"G5"],[34.5,1.25,"F5"],[36,1.5,"C5"],[38,0.5,"G4"],[39,1.5,"D5"],[41,0.5,"F5"],[41.75,0.25,"G5"],[42,1.5,"A5"],[44,0.5,"F5"],[45,0.75,"A4"],[46,0.75,"C5"],[47,1.75,"D5"],[49,0.5,"C5"],[49.5,0.5,"A4"],[50,1,"G4"],[51,0.5,"A4"],[51.5,0.5,"C5"],[52,0.5,"D5"],[53,1.25,"A5"],[54.5,0.5,"G5"],[55,0.75,"F5"],[56,0.5,"A4"],[57,4,"D5"]],"bass":[[0,3,"D2"],[6,1.5,"G2"],[8,4,"D2"],[14,2,"C2"],[21,3,"D2"],[24,2,"C2"],[26,1.5,"G2"],[29,4,"D2"],[33,3,"F2"],[36,2.5,"C2"],[39,1.75,"D2"],[41,3.5,"F2"],[45,3,"D2"],[48,2,"C2"],[50,2.5,"G2"],[53,2,"D2"],[55,1.5,"F2"],[57,5.75,"D2"]],"drum":[[21,"low",1],[21.75,"high",0.48],[22.5,"low",0.78],[23,"low",0.93],[23.5,"high",0.46],[23.75,"high",0.65],[24,"low",0.82],[25.25,"high",0.5],[25.5,"high",0.64],[26,"low",0.88],[26.75,"high",0.67],[27,"low",1],[29,"low",1],[29.5,"low",0.65],[30.5,"high",0.58],[31,"low",0.89],[31.75,"high",0.56],[32,"low",0.77],[32.75,"high",0.44],[33,"low",0.98],[34.5,"low",0.75],[35,"high",0.61],[35.5,"high",0.43],[36,"low",0.83],[36.75,"high",0.54],[37.5,"low",0.76],[38,"low",0.9],[39,"low",1],[39.75,"high",0.55],[40.5,"high",0.71],[41,"low",0.96],[41.5,"high",0.49],[42,"low",0.87],[43,"high",0.58],[43.25,"high",0.39],[43.5,"low",0.79],[44,"low",0.91],[45,"low",1],[45.75,"high",0.57],[46.5,"low",0.82],[47,"low",0.94],[47.5,"high",0.54],[47.75,"high",0.7],[48,"low",0.72],[49,"high",0.46],[49.5,"high",0.56],[50,"low",0.8],[50.5,"high",0.61],[51,"low",0.84],[51.25,"high",0.58],[51.5,"high",0.71],[51.75,"high",0.83],[52,"low",1],[53,"low",1],[53.5,"high",0.62],[54,"low",0.84],[54.75,"low",0.91],[55.5,"low",0.97],[55.75,"high",0.65],[56,"high",0.79],[56.25,"high",0.92],[57,"low",1]]},"phrases":[{"from":0,"to":10},{"from":10,"to":18}],"waves":[{"from":21,"to":29},{"from":29,"to":33},{"from":33,"to":39},{"from":39,"to":45},{"from":45,"to":53},{"from":53,"to":63}],"given":[3,4]}
 /* SONG-END */
 ;
 
@@ -261,9 +273,10 @@ const KH = (function () {
   }
 
   function newState() {
+    const given = function (ui) { return ui >= NPHRASE && song.given.indexOf(ui - NPHRASE) >= 0; };
     return {
-      stage: 'place', unit: 0, runner: null, locked: UNITS.map(function () { return false; }), result: null,
-      pieces: SOLUTION.map(function (p, i) { return { id: 'p' + i, kind: p.kind, len: p.len, unit: p.unit, at: null }; })
+      stage: 'place', unit: 0, runner: null, locked: UNITS.map(function (u, i) { return given(i); }), result: null,
+      pieces: SOLUTION.map(function (p, i) { return { id: 'p' + i, kind: p.kind, len: p.len, unit: p.unit, at: given(p.unit) ? clone(p.at) : null }; })
     };
   }
 
@@ -985,9 +998,76 @@ globalThis.KH = KH;
   function commit(action) {
     var res = KH.apply(S, action);
     logArr.push({ at: effAt(), action: clone(action) });
-    if (res.ok) S = res.state;
+    if (res.ok) { S = res.state; timeAction(action); }
     return res;
   }
+
+  /* ---------- how long the solve takes ---------- */
+
+  // Real time from the first placement to the end of the song, split by what the player was working on.
+  // Time with the page hidden or the sound stalled is left out.
+  var PLAYWAVES = [];
+  song.waves.forEach(function (w, i) {
+    if (song.given.indexOf(i) < 0 && KH.SOLUTION.some(function (p) { return p.unit === NPH + i; })) PLAYWAVES.push(i);
+  });
+  var SECTIONS = song.phrases.map(function (p, i) { return 'Phrase ' + (i + 1); })
+    .concat(PLAYWAVES.map(function (w, i) { return 'Wave ' + (i + 1); }), ['Looking ahead', 'Watching the drop']);
+  var tm = newTimes();
+  function newTimes() {
+    return { on: false, total: 0, releases: 0, sec: SECTIONS.map(function () { return 0; }), moves: SECTIONS.map(function () { return 0; }), log: [] };
+  }
+  function waveSection(w) {
+    var i = PLAYWAVES.indexOf(w);
+    return i < 0 ? SECTIONS.length - 2 : NPH + i;
+  }
+  function timeAction(a) {
+    if (a.type === 'again') { tm = newTimes(); return; }
+    tm.on = S.stage !== 'done';
+    if (a.type === 'release') tm.releases++;
+    if (!/^(place|remove|flip)/.test(a.type)) return;
+    var pc = a.id ? pieceById(a.id) : null;
+    var s = !pc ? 0 : pc.unit < NPH ? pc.unit : waveSection(pc.unit - NPH);
+    tm.moves[s]++;
+    tm.log.push({ t: tm.total, s: s, what: a.type.indexOf('remove') === 0 ? 'removed' : a.type === 'flipRunner' ? 'runner turned' : pc ? pc.kind : 'runner' });
+  }
+  function timeTick(gap) {
+    if (!tm.on || AU.stalled || gap > 1000) return;
+    var s = S.stage === 'drop' ? SECTIONS.length - 1 : S.stage === 'plan' ? waveSection(waveInView()) : S.unit;
+    tm.sec[s] += gap / 1000;
+    tm.total += gap / 1000;
+  }
+  function clockText(sec) {
+    var r = Math.round(sec);
+    return Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0');
+  }
+  function timeRows() {
+    var rows = [['Total', clockText(tm.total), '']];
+    SECTIONS.forEach(function (n, i) {
+      if (tm.sec[i] < 0.5 && !tm.moves[i]) return;
+      rows.push([n, clockText(tm.sec[i]), tm.moves[i] ? tm.moves[i] + (tm.moves[i] > 1 ? ' moves' : ' move') : '']);
+    });
+    return rows;
+  }
+  function timeText() {
+    return ['Koto Run, ' + song.title + ', waves already built: ' + song.given.length + ', releases: ' + tm.releases]
+      .concat(timeRows().map(function (r) { return r.filter(Boolean).join('  '); }),
+        ['Each move: ' + tm.log.map(function (m) { return clockText(m.t) + ' ' + SECTIONS[m.s] + ' ' + m.what; }).join(', ')]).join('\n');
+  }
+  function showTimes() {
+    var body = document.getElementById('timerows');
+    body.textContent = '';
+    timeRows().forEach(function (r) {
+      var tr = body.insertRow();
+      r.forEach(function (x) { tr.insertCell().textContent = x; });
+    });
+    copyB.textContent = 'Copy times';
+  }
+  var copyB = document.getElementById('copy');
+  copyB.addEventListener('click', function () {
+    var no = function () { copyB.textContent = 'Could not copy: take a screenshot'; };
+    if (!navigator.clipboard) { no(); return; }
+    navigator.clipboard.writeText(timeText()).then(function () { copyB.textContent = 'Copied'; }, no);
+  });
 
   function playNote(n) { snd(n.t, function (w) { if (n.kind === 'sour') sourSound(w, n); else pluckSound(w, n); }); }
 
@@ -2051,7 +2131,7 @@ globalThis.KH = KH;
     c.textAlign = 'left';
     c.font = '600 11px system-ui, sans-serif';
     c.fillStyle = 'rgba(240, 217, 168, 0.8)';
-    if (stage === 'plan') c.fillText('Wave ' + (waveInView() + 1) + ' of ' + song.waves.length, q.m + 4, q.bt + 12);
+    if (stage === 'plan') c.fillText(PLAYWAVES.indexOf(waveInView()) < 0 ? 'Already built' : 'Wave ' + (PLAYWAVES.indexOf(waveInView()) + 1) + ' of ' + PLAYWAVES.length, q.m + 4, q.bt + 12);
     else if (stage === 'place' || stage === 'loop') c.fillText('Phrase ' + (S.unit + 1) + ' of ' + NPH, q.m + 4, q.bt + 12);
 
     if (q.hasStrip) {
@@ -2183,14 +2263,16 @@ globalThis.KH = KH;
       downB.disabled = w <= 0;
     }
     var showEnd = st === 'done' && dr && vt >= dr.tFade;
-    if (endEl.hidden === showEnd) endEl.hidden = !showEnd;
+    if (endEl.hidden === showEnd) { if (showEnd) showTimes(); endEl.hidden = !showEnd; }
   }
 
   function frame(now) {
     var dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0.016;
+    var gap = lastFrame ? now - lastFrame : 0;
     lastFrame = now;
     fit();
     clockTick(now);
+    timeTick(gap);
     var vt = vnow();
     if (run) pump(vt);
     if (dr && !dr.settled) {
@@ -2253,6 +2335,7 @@ globalThis.KH = KH;
   window.KR = {
     get state() { return clone(S); },
     act: function (action) { return commit(action); },
+    get times() { return clone({ total: tm.total, sections: SECTIONS, sec: tm.sec, moves: tm.moves, releases: tm.releases, log: tm.log, text: timeText() }); },
     getLog: function () { return clone({ actions: logArr }); },
     replay: function (l) { return clone(KH.replay(l)); },
     layout: layout,

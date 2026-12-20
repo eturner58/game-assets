@@ -24,7 +24,7 @@
   }
   #note:empty { display: none; }
   #card {
-    position: absolute; left: 50%; top: 22%; transform: translateX(-50%); width: 82%; box-sizing: border-box; padding: 18px 20px;
+    position: absolute; left: 50%; top: 16%; transform: translateX(-50%); width: 86%; box-sizing: border-box; padding: 18px 20px;
     border-radius: 14px; background: rgba(20, 16, 13, 0.94); border: 1px solid rgba(240, 217, 168, 0.35); text-align: center; pointer-events: none;
   }
   #card[hidden] { display: none; }
@@ -47,8 +47,9 @@
   <div id="stage">
     <canvas id="board"></canvas>
     <div id="note"></div>
-    <div id="card"><div id="big">You are the runner</div><div id="small">Tap anywhere when you reach a glowing wall or edge.
-Keep turning in time and the song stays alive.</div></div>
+    <div id="card"><div id="big">You are the runner</div><div id="small">Keep a finger on the screen and slide left and right.
+Follow the line: cross each string through its ring to play it.
+Lift your finger to jump a barred string.</div></div>
     <div id="dev" hidden></div>
   </div>
   <div id="bar"><button type="button" id="main">Run</button></div>
@@ -88,6 +89,7 @@ function secondsAt(song, beat) {
   return s;
 }
 
+
 const SONG =
 /* SONG-BEGIN */
 {"title":"The Heron Turns","strings":7,"notes":["D3","F3","G3","A3","C4","D4","A4"],"beats":63,"tempo":[[0,78],[21,144]],"parts":[{"name":"calm","from":0,"to":18},{"name":"breath","from":18,"to":21},{"name":"drop","from":21,"to":57},{"name":"strike","from":57,"to":63}],"runners":[{"gap":3,"dir":1},{"gap":7,"dir":-1,"startBeat":21},{"gap":3,"dir":1,"startBeat":53}],"sprints":[{"from":21,"to":57}],"stills":[{"from":18.25,"to":21},{"from":27.5,"to":29},{"from":32.5,"to":33},{"from":38,"to":39},{"from":40.75,"to":41},{"from":44.5,"to":45},{"from":52.5,"to":53},{"from":56.5,"to":57},{"from":57.25,"to":63}],"walls":[{"gap":6,"from":2,"to":3},{"gap":2,"from":6,"to":7},{"gap":3,"from":24.5,"to":26.5},{"gap":4,"from":22,"to":25},{"gap":5,"from":29.5,"to":30.5},{"gap":5,"from":35.5,"to":36.5},{"gap":3,"from":34.5,"to":36.5},{"gap":1,"from":40,"to":41},{"gap":4,"from":42.5,"to":44},{"gap":5,"from":46.5,"to":48.5},{"gap":2,"from":48.5,"to":52.5}],"bridges":[{"string":5,"from":3,"to":4},{"string":2,"from":7,"to":8},{"string":6,"from":12,"to":13},{"string":3,"from":15,"to":16},{"string":1,"from":17,"to":18}],"dynamics":[[0,0.4],[1,0.32],[2,0.56],[4,0.35],[6,0.24],[8,0.46],[9,0.36],[11,0.68],[13,0.44],[16,0.26],[18,0.48],[20.75,0.25],[21,1],[23,0.74],[24,0.52],[27,0.94],[29,1],[31,0.66],[33,0.91],[36,0.54],[38,0.82],[39,1],[41,0.86],[44,0.58],[45,1],[48,0.51],[50,0.68],[52,0.96],[53,0.82],[56,1],[57,1],[63,0.1]],"accomp":{"flute":[[21,0.75,"A4"],[22,0.75,"C5"],[23,1.75,"D5"],[25,0.75,"C5"],[26,0.75,"A4"],[27,0.5,"G4"],[29,0.75,"A4"],[30,0.75,"C5"],[31,1,"D5"],[32,1.75,"A5"],[34,0.5,"G5"],[34.5,1.25,"F5"],[36,1.5,"C5"],[38,0.5,"G4"],[39,1.5,"D5"],[41,0.5,"F5"],[41.75,0.25,"G5"],[42,1.5,"A5"],[44,0.5,"F5"],[45,0.75,"A4"],[46,0.75,"C5"],[47,1.75,"D5"],[49,0.5,"C5"],[49.5,0.5,"A4"],[50,1,"G4"],[51,0.5,"A4"],[51.5,0.5,"C5"],[52,0.5,"D5"],[53,1.25,"A5"],[54.5,0.5,"G5"],[55,0.75,"F5"],[56,0.5,"A4"],[57,4,"D5"]],"bass":[[0,3,"D2"],[6,1.5,"G2"],[8,4,"D2"],[14,2,"C2"],[21,3,"D2"],[24,2,"C2"],[26,1.5,"G2"],[29,4,"D2"],[33,3,"F2"],[36,2.5,"C2"],[39,1.75,"D2"],[41,3.5,"F2"],[45,3,"D2"],[48,2,"C2"],[50,2.5,"G2"],[53,2,"D2"],[55,1.5,"F2"],[57,5.75,"D2"]],"drum":[[21,"low",1],[21.75,"high",0.48],[22.5,"low",0.78],[23,"low",0.93],[23.5,"high",0.46],[23.75,"high",0.65],[24,"low",0.82],[25.25,"high",0.5],[25.5,"high",0.64],[26,"low",0.88],[26.75,"high",0.67],[27,"low",1],[29,"low",1],[29.5,"low",0.65],[30.5,"high",0.58],[31,"low",0.89],[31.75,"high",0.56],[32,"low",0.77],[32.75,"high",0.44],[33,"low",0.98],[34.5,"low",0.75],[35,"high",0.61],[35.5,"high",0.43],[36,"low",0.83],[36.75,"high",0.54],[37.5,"low",0.76],[38,"low",0.9],[39,"low",1],[39.75,"high",0.55],[40.5,"high",0.71],[41,"low",0.96],[41.5,"high",0.49],[42,"low",0.87],[43,"high",0.58],[43.25,"high",0.39],[43.5,"low",0.79],[44,"low",0.91],[45,"low",1],[45.75,"high",0.57],[46.5,"low",0.82],[47,"low",0.94],[47.5,"high",0.54],[47.75,"high",0.7],[48,"low",0.72],[49,"high",0.46],[49.5,"high",0.56],[50,"low",0.8],[50.5,"high",0.61],[51,"low",0.84],[51.25,"high",0.58],[51.5,"high",0.71],[51.75,"high",0.83],[52,"low",1],[53,"low",1],[53.5,"high",0.62],[54,"low",0.84],[54.75,"low",0.91],[55.5,"low",0.97],[55.75,"high",0.65],[56,"high",0.79],[56.25,"high",0.92],[57,"low",1]]},"phrases":[{"from":0,"to":10},{"from":10,"to":18}],"waves":[{"from":21,"to":29},{"from":29,"to":33},{"from":33,"to":39},{"from":39,"to":45},{"from":45,"to":53},{"from":53,"to":63}],"given":[3,4]}
@@ -97,8 +99,7 @@ const SONG =
 
 const RR = (function () {
   const song = SONG;
-  const EARLY = 0.15;
-  const LATE = 0.13;
+  const N = song.strings;
   const sec = function (b) { return secondsAt(song, b); };
   const sprint = function (b) { return song.sprints.some(function (s) { return b >= s.from && b < s.to; }); };
 
@@ -106,68 +107,86 @@ const RR = (function () {
   const all = simulateDrop(song);
   const paths = song.runners.map(function (r, ri) {
     const list = all.filter(function (e) { return e.runner === ri; }).map(function (e) {
-      return { beat: e.beat, t: sec(e.beat), string: e.string, gap: e.toGap, sounded: e.sounded, turned: e.turned, half: (sec(e.beat + (sprint(e.beat) ? 0.25 : 1)) - sec(e.beat)) / 2 };
+      const len = sprint(e.beat) ? 0.25 : 1;
+      return { beat: e.beat, len: len, t: sec(e.beat), string: e.string, from: e.fromGap, gap: e.toGap, sounded: e.sounded, turned: e.turned, half: (sec(e.beat + len) - sec(e.beat)) / 2 };
     });
     list.forEach(function (e, i) { if (i + 1 < list.length) e.half = Math.min(e.half, (list[i + 1].t - e.t) / 2); });
     return { start: r.gap, from: sec(r.startBeat || 0), steps: list };
   });
 
-  // The player turns runner 0 at every wall and edge that has a next step.
-  const turns = [];
-  paths[0].steps.forEach(function (e, i, list) {
-    if (!e.turned || i === list.length - 1) return;
-    const at = e.t + e.half;
-    turns.push({ step: i, at: at, gap: e.gap, back: list[i + 1].string < e.gap ? -1 : 1, open: Math.min(e.t - 0.05, at - EARLY), close: at + LATE });
-  });
-  turns.forEach(function (u, i) {
-    if (!i) return;
-    const mid = (turns[i - 1].at + u.at) / 2;
-    turns[i - 1].close = Math.min(turns[i - 1].close, mid);
-    u.open = Math.max(u.open, mid);
+  // The player is the first runner. A gate is a string to cross in time; a hurdle is a string to jump.
+  const gates = [];
+  const hurdles = [];
+  const pathPts = [];
+  paths[0].steps.forEach(function (e) {
+    const w = e.len < 1 ? 0.2 : 0.32;
+    (e.sounded ? gates : hurdles).push({ t: e.t, beat: e.beat, string: e.string, open: e.t - w, close: e.t + w, sprint: e.len < 1, jump: e.half * 0.6 });
+    pathPts.push([e.from, e.beat - e.len / 2], [e.string + 0.5, e.beat], [e.gap, e.beat + e.len / 2]);
   });
 
-  function newRun() { return { next: 0, res: [], streak: 0, best: 0, stray: 0, flow: true }; }
+  function newRun() { return { x: paths[0].start, down: false, next: 0, res: [], tripped: [], streak: 0, best: 0, extra: 0, flow: true }; }
 
-  // Passing time only ever closes turns that were not tapped, so how often it is called does not matter.
+  // Passing time only ever closes gates that were not crossed, so how often it is called does not matter.
   function advance(s, t) {
-    while (s.next < turns.length && turns[s.next].close < t) {
-      s.res.push({ hit: false, at: null });
+    while (s.next < gates.length && (s.res[s.next] || gates[s.next].close < t)) {
+      if (!s.res[s.next]) {
+        s.res[s.next] = { hit: false, at: null };
+        s.streak = 0;
+        s.flow = false;
+      }
       s.next++;
-      s.streak = 0;
-      s.flow = false;
     }
     return s;
   }
-  function tap(s, t) {
+
+  function cross(s, string, t) {
     advance(s, t);
-    if (t < 0 || s.next >= turns.length) return 'ignored';
-    if (t < turns[s.next].open) {
-      s.stray++;
+    for (let i = s.next; i < gates.length && gates[i].open <= t; i++) {
+      const g = gates[i];
+      if (s.res[i] || g.string !== string || g.close < t) continue;
+      s.res[i] = { hit: true, at: t };
+      s.streak++;
+      s.best = Math.max(s.best, s.streak);
+      s.flow = true;
+      return { type: 'hit', string: string, gate: i, at: Math.max(t, g.t) };
+    }
+    for (let i = 0; i < hurdles.length; i++) {
+      const h = hurdles[i];
+      if (s.tripped[i] || h.string !== string || t < h.open || t > h.close) continue;
+      s.tripped[i] = true;
       s.streak = 0;
       s.flow = false;
-      return 'stray';
+      return { type: 'trip', string: string, hurdle: i, at: t };
     }
-    s.res.push({ hit: true, at: t });
-    s.next++;
-    s.streak++;
-    s.best = Math.max(s.best, s.streak);
-    s.flow = true;
-    return 'hit';
+    s.extra++;
+    return { type: 'extra', string: string, at: t };
   }
+
+  // kind is down, move or up; x is in gaps from the left edge. A finger coming down lands the runner there with no string crossed.
+  function input(s, t, kind, x) {
+    const out = [];
+    x = Math.max(0, Math.min(N, x));
+    if (kind === 'down') { s.down = true; s.x = x; return out; }
+    if (kind === 'up') { s.down = false; return out; }
+    if (!s.down) return out;
+    let k;
+    if (x > s.x) { for (k = 0; k < N; k++) if (s.x < k + 0.5 && x >= k + 0.5) out.push(cross(s, k, t)); }
+    else { for (k = N - 1; k >= 0; k--) if (s.x >= k + 0.5 && x < k + 0.5) out.push(cross(s, k, t)); }
+    s.x = x;
+    return out;
+  }
+
   function score(s) {
-    const hits = s.res.filter(function (r) { return r.hit; }).length;
-    let off = 0;
-    s.res.forEach(function (r, i) { if (r.hit) off += r.at - turns[i].at; });
-    return { hits: hits, of: turns.length, best: s.best, stray: s.stray, offMs: hits ? Math.round(off / hits * 1000) : 0 };
+    const trips = s.tripped.filter(Boolean).length;
+    return { hits: s.res.filter(function (r) { return r && r.hit; }).length, of: gates.length, best: s.best, extra: s.extra, jumps: hurdles.length - trips, jumpsOf: hurdles.length };
   }
-  function replay(taps) {
+  function replay(log) {
     const s = newRun();
-    taps.forEach(function (t) { tap(s, t); });
+    log.forEach(function (l) { input(s, l[0], l[1], l[2]); });
     return advance(s, Infinity);
   }
 
-  // Where a runner is, in gaps from the left edge. An early tap turns the player there and then.
-  function posAt(pi, t, s) {
+  function posAt(pi, t) {
     const p = paths[pi];
     const L = p.steps;
     let lo = 0;
@@ -178,21 +197,21 @@ const RR = (function () {
     const nx = L[i + 1];
     if (i < 0) return mix(p.start, nx.string + 0.5, (t - (nx.t - nx.half)) / nx.half);
     const e = L[i];
-    if (s && pi === 0 && e.turned && nx) {
-      const k = turns.findIndex(function (u) { return u.step === i; });
-      const r = s.res[k];
-      if (r && r.hit && r.at < turns[k].at && t > r.at) {
-        const a = Math.max(r.at, e.t);
-        return mix(mix(e.string + 0.5, e.gap, (a - e.t) / e.half), nx.string + 0.5, (t - a) / (nx.t - a));
-      }
-    }
     if (t < e.t + e.half) return mix(e.string + 0.5, e.gap, (t - e.t) / e.half);
     if (!nx) return e.gap;
     const h = Math.min(e.half, nx.half);
     return mix(e.gap, nx.string + 0.5, (t - (nx.t - h)) / h);
   }
 
-  return { SONG: song, paths: paths, turns: turns, simulateDrop: simulateDrop, secondsAt: secondsAt, newRun: newRun, advance: advance, tap: tap, score: score, replay: replay, posAt: posAt };
+  // What a perfect player does at time t. Tests and the demo bot follow it.
+  function ideal(t) {
+    return { x: posAt(0, t), down: !hurdles.some(function (h) { return Math.abs(t - h.t) < h.jump; }) };
+  }
+
+  return {
+    SONG: song, paths: paths, gates: gates, hurdles: hurdles, pathPts: pathPts, simulateDrop: simulateDrop, secondsAt: secondsAt,
+    newRun: newRun, advance: advance, input: input, score: score, replay: replay, posAt: posAt, ideal: ideal
+  };
 })();
 globalThis.RR = RR;
 </script>
@@ -203,11 +222,12 @@ globalThis.RR = RR;
   var song = RR.SONG;
   var secondsAt = RR.secondsAt;
   var N = song.strings;
-  var TURNS = RR.turns;
+  var GATES = RR.gates;
+  var HURDLES = RR.hurdles;
   var BREATH_BEAT = song.parts[1].from;
   var DROP_BEAT = song.parts[2].from;
   var LOOK = 0.1;
-  var LEAD = 60 / song.tempo[0][1] * 3;
+  var LEAD = 60 / song.tempo[0][1] * 4;
   var TAIL = 3;
 
   var muted = /(^|[?&])mute=1(&|$)/.test(location.search);
@@ -724,27 +744,34 @@ globalThis.RR = RR;
 
   var stage = 'ready';
   var run = null;
+  var idle = RR.newRun();
   var devAction = '';
+  var pid = null;
 
-  // Every note once, even when two runners share it. The player's own notes are the ones a miss dulls.
-  var NOTES = [];
+  var rng = mulberry(20261220);
+  function gainOf(beat, sp) {
+    var accent = sp && beat === Math.floor(beat);
+    return sp ? 0.5 * dynAt(beat) * (accent ? 1.45 : 1) * (0.85 + 0.3 * rng()) : 0.6 * dynAt(beat);
+  }
+  var GAIN = GATES.map(function (g) { return gainOf(g.beat, g.sprint); });
+
+  // The other runners play by themselves. A note they share with the player is left to the player.
+  var OTHERS = [];
   (function () {
     var seen = {};
-    var rng = mulberry(20261220);
+    GATES.forEach(function (g) { seen[Math.round(g.beat * 4) * 8 + g.string] = true; });
     RR.paths.forEach(function (p, pi) {
+      if (!pi) return;
       p.steps.forEach(function (e) {
         var key = Math.round(e.beat * 4) * 8 + e.string;
         if (!e.sounded || seen[key]) return;
         seen[key] = true;
-        var sp = inRange(song.sprints, e.beat);
-        var accent = sp && e.beat === Math.floor(e.beat);
-        var gain = sp ? 0.5 * dynAt(e.beat) * (accent ? 1.45 : 1) * (0.85 + 0.3 * rng()) : 0.6 * dynAt(e.beat);
-        NOTES.push({ t: e.t, beat: e.beat, string: e.string, mine: pi === 0, sprint: sp, gain: gain, kind: 'clean', accent: accent });
+        OTHERS.push({ t: e.t, beat: e.beat, string: e.string, sprint: e.len < 1, gain: gainOf(e.beat, e.len < 1) });
       });
     });
-    NOTES.sort(function (a, b) { return a.t - b.t; });
+    OTHERS.sort(function (a, b) { return a.t - b.t; });
   })();
-  var END = NOTES[NOTES.length - 1].t + TAIL;
+  var END = Math.max(GATES[GATES.length - 1].t, OTHERS[OTHERS.length - 1].t) + TAIL;
 
   function setFlow(v) {
     if (!AU.live) return;
@@ -756,11 +783,12 @@ globalThis.RR = RR;
   function begin() {
     var T0 = vnow() + LEAD;
     pend = [];
-    run = { T0: T0, s: RR.newRun(), ni: 0, played: [], taps: [], fx: [], judged: 0, flow: true, strings: [] };
+    pid = null;
+    run = { T0: T0, s: RR.newRun(), oi: 0, log: [], fx: [], flow: true, rang: [], trail: [], tripAt: -9 };
     stage = 'run';
     setFlow(vnow());
     droneStart(T0);
-    for (var i = 0; i < 3; i++) (function (k) { snd(T0 - LEAD + k * LEAD / 3 + 0.02, function (w) { rimTap(w, 0.35); }); })(i);
+    for (var i = 0; i < 4; i++) (function (k) { snd(T0 - LEAD + k * LEAD / 4 + 0.02, function (w) { rimTap(w, 0.35); }); })(i);
     var A = song.accomp;
     var len = function (n) { return secondsAt(song, n[0] + n[1]) - secondsAt(song, n[0]); };
     A.flute.forEach(function (n) { snd(T0 + secondsAt(song, n[0]), function (w) { fluteSound(w, len(n), freqOf(n[2]), dynAt(n[0])); }); });
@@ -768,15 +796,23 @@ globalThis.RR = RR;
     A.drum.forEach(function (n) { snd(T0 + secondsAt(song, n[0]), function (w) { if (n[1] === 'high') rimTap(w, n[2]); else lowDrum(w, n[2]); }); });
   }
 
-  function noticeJudged(v) {
-    var s = run.s;
-    for (; run.judged < s.res.length; run.judged++) {
-      var r = s.res[run.judged];
-      run.fx.push({ t: v, turn: run.judged, hit: r.hit });
-      if (r.hit) snd(v, function (w) { rimTap(w, 0.5); });
-      else snd(v, function (w) { toneHit(AU.g.bus, w, 'sine', 120, 45, 0.15, 0.25, 0.6); });
+  function sync(v) {
+    if (run.s.flow !== run.flow) { run.flow = run.s.flow; setFlow(v); }
+  }
+
+  function react(ev, v) {
+    if (ev.type === 'hit') {
+      var g = GATES[ev.gate];
+      snd(run.T0 + ev.at, function (w) { pluckSound(w, { string: g.string, sprint: g.sprint, gain: GAIN[ev.gate] }); });
+      run.fx.push({ t: run.T0 + ev.at, gate: ev.gate });
+      run.rang[g.string] = ev.at;
+    } else if (ev.type === 'trip') {
+      snd(v, function (w) { sourSound(w, { string: ev.string, sprint: false, gain: 0.7 }); });
+      run.tripAt = v;
+    } else {
+      snd(v, function (w) { pluckSound(w, { string: ev.string, sprint: true, gain: 0.16 }); });
+      run.rang[ev.string] = ev.at;
     }
-    if (s.flow !== run.flow) { run.flow = s.flow; setFlow(v); }
   }
 
   function pump() {
@@ -784,13 +820,13 @@ globalThis.RR = RR;
     var v = vnow();
     var t = v - run.T0;
     RR.advance(run.s, t);
-    noticeJudged(v);
-    while (run.ni < NOTES.length && NOTES[run.ni].t <= t + LOOK) {
-      var n = NOTES[run.ni];
-      var dull = n.mine && !run.s.flow;
-      run.played[run.ni] = dull ? 1 : 2;
-      (function (q) { snd(run.T0 + n.t, function (w) { pluckSound(w, q); }); })({ string: n.string, sprint: n.sprint, gain: dull ? n.gain * 0.25 : n.gain });
-      run.ni++;
+    sync(v);
+    while (run.oi < OTHERS.length && OTHERS[run.oi].t <= t + LOOK) {
+      (function (n) {
+        snd(run.T0 + n.t, function (w) { pluckSound(w, n); });
+        run.rang[n.string] = Math.max(run.rang[n.string] || -9, n.t);
+      })(OTHERS[run.oi]);
+      run.oi++;
     }
     if (drone && t > secondsAt(song, BREATH_BEAT)) droneStop(v);
     if (t > END) finish();
@@ -798,25 +834,45 @@ globalThis.RR = RR;
 
   function finish() {
     stage = 'done';
+    pid = null;
     var r = RR.score(run.s);
-    bigEl.textContent = r.hits + ' of ' + r.of + ' turns';
-    var off = Math.abs(r.offMs) < 15 ? 'right on time' : Math.abs(r.offMs) + ' ms ' + (r.offMs < 0 ? 'early' : 'late');
-    smallEl.textContent = 'Longest streak: ' + r.best + (r.hits ? '\nOn average: ' + off : '') + (r.stray ? '\nTaps with no wall: ' + r.stray : '');
+    bigEl.textContent = r.hits + ' of ' + r.of + ' notes';
+    smallEl.textContent = 'Longest streak: ' + r.best + '\nJumps: ' + r.jumps + ' of ' + r.jumpsOf + (r.extra ? '\nExtra notes: ' + r.extra : '');
   }
 
-  function doTap(e) {
-    if (stage !== 'run' || AU.stalled || clk.mode === 'wait') return;
-    e.preventDefault();
+  function gapX(e) {
+    var r = boardEl.getBoundingClientRect();
+    return clamp((e.clientX - r.left - M) / G, 0, N);
+  }
+  function feed(kind, e) {
     var v = vnow();
     var t = v - run.T0;
-    var out = RR.tap(run.s, t);
-    run.taps.push(t);
-    devAction = 'tap ' + t.toFixed(3) + ': ' + out + (out === 'hit' ? ' ' + Math.round((t - TURNS[run.s.next - 1].at) * 1000) + ' ms' : '');
-    if (out === 'stray') run.fx.push({ t: v, turn: -1, hit: false });
-    noticeJudged(v);
+    var x = gapX(e);
+    run.log.push([t, kind, x]);
+    var evs = RR.input(run.s, t, kind, x);
+    evs.forEach(function (ev) { react(ev, v); });
+    sync(v);
+    devAction = kind + ' ' + x.toFixed(2) + ' at ' + t.toFixed(2) + (evs.length ? ': ' + evs.map(function (q) { return q.type + ' ' + song.notes[q.string]; }).join(', ') : '');
   }
-  window.addEventListener('pointerdown', doTap);
-  window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !e.repeat) doTap(e); });
+  window.addEventListener('pointerdown', function (e) {
+    if (stage !== 'run') return;
+    e.preventDefault();
+    if (pid !== null) return;
+    pid = e.pointerId;
+    feed('down', e);
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (stage !== 'run' || e.pointerId !== pid) return;
+    e.preventDefault();
+    feed('move', e);
+  });
+  function lift(e) {
+    if (stage !== 'run' || e.pointerId !== pid) return;
+    feed('up', e);
+    pid = null;
+  }
+  window.addEventListener('pointerup', lift);
+  window.addEventListener('pointercancel', lift);
   mainB.addEventListener('click', function () { if (stage !== 'run' && clk.mode !== 'wait') startClock(begin); });
 
   /* ---------- drawing ---------- */
@@ -824,6 +880,7 @@ globalThis.RR = RR;
   var NOTE_COL = ['#ff7a59', '#ffb347', '#e8e06a', '#6fd6a0', '#6cb8ff', '#b79bff', '#ff8fc0'];
   var RUN_COL = ['#fff0c8', '#ff7a59', '#3fd0c8'];
   var GOLD = '#ffcf57';
+  var IVORY = '#f4ead2';
   var cw = 0;
   var ch = 0;
   var dpr = 1;
@@ -846,7 +903,7 @@ globalThis.RR = RR;
   }
   function gx(g) { return M + G * g; }
   function wy(b) { return b < DROP_BEAT ? b * ROWC : DROP_BEAT * ROWC + (b - DROP_BEAT) * ROWD; }
-  function beatOf(t) { return t < 0 ? t / LEAD * 3 : beatAtSec(t); }
+  function beatOf(t) { return t < 0 ? t / LEAD * 4 : beatAtSec(t); }
   function diamond(x, y, r) {
     c.beginPath();
     c.moveTo(x, y - r);
@@ -857,41 +914,30 @@ globalThis.RR = RR;
   }
 
   function draw(v) {
-    var s = run ? run.s : RR.newRun();
+    var s = run ? run.s : idle;
     var t = run ? Math.min(v - run.T0, END) : -LEAD;
     var b = beatOf(t);
     var camB = wy(b);
-    var base = ch * 0.74;
+    var base = ch * 0.7;
     var Y = function (beat) { return base - (wy(beat) - camB); };
+    var i;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
     c.fillStyle = 'rgb(20,16,13)';
     c.fillRect(0, 0, cw, ch);
-    if (run && !reduced) {
-      run.fx.forEach(function (f) { if (!f.hit && v - f.t < 0.25) c.translate(5 * Math.sin((v - f.t) * 90) * Math.exp(-(v - f.t) * 14), 0); });
-    }
-    var i;
+    if (run && !reduced && v - run.tripAt < 0.25) c.translate(5 * Math.sin((v - run.tripAt) * 90) * Math.exp(-(v - run.tripAt) * 14), 0);
+
     c.lineWidth = 1;
     c.strokeStyle = 'rgba(240, 210, 160, 0.09)';
-    for (i = Math.floor(b) - 4; i <= b + 14; i++) {
+    for (i = Math.floor(b) - 6; i <= b + 16; i++) {
       c.beginPath();
       c.moveTo(gx(0), Y(i));
       c.lineTo(gx(N), Y(i));
       c.stroke();
     }
-    song.stills.forEach(function (q) {
-      if (q.from < BREATH_BEAT) return;
-      var y1 = Y(q.to);
-      var y0 = Y(q.from);
-      if (y0 < 0 || y1 > ch) return;
-      c.fillStyle = 'rgba(0, 0, 0, 0.5)';
-      c.fillRect(gx(0), y1, G * N, y0 - y1);
-    });
     for (i = 0; i < N; i++) {
-      var age = 9;
-      if (run) for (var h = run.ni - 1; h >= Math.max(0, run.ni - 24); h--) if (NOTES[h].string === i && NOTES[h].t <= t) { age = t - NOTES[h].t; break; }
-      var amp = age < 0.7 ? 4 * Math.exp(-age * 6) : 0;
+      var age = run && run.rang[i] !== undefined ? t - run.rang[i] : 9;
+      var amp = age >= 0 && age < 0.7 ? 4 * Math.exp(-age * 6) : 0;
       c.strokeStyle = 'rgba(225, 212, 186, 0.5)';
       c.lineWidth = 3 - i * 0.25;
       c.beginPath();
@@ -904,103 +950,152 @@ globalThis.RR = RR;
     c.fillStyle = 'rgba(240, 217, 168, 0.55)';
     c.fillRect(gx(0) - 2, 0, 3, ch);
     c.fillRect(gx(N) - 1, 0, 3, ch);
-    song.walls.forEach(function (w) {
-      var y0 = Y(w.from);
-      var y1 = Y(w.to);
-      if (y0 < 0 || y1 > ch) return;
-      c.fillStyle = 'rgba(244, 234, 210, 0.4)';
-      c.fillRect(gx(w.gap) - 3, y1, 6, y0 - y1);
-    });
 
-    NOTES.forEach(function (n, ni) {
+    c.strokeStyle = IVORY;
+    c.globalAlpha = 0.3;
+    c.lineWidth = 2.5;
+    c.lineJoin = 'round';
+    c.beginPath();
+    var open = false;
+    RR.pathPts.forEach(function (p) {
+      if (p[1] < b - 4 || p[1] > b + 16) return;
+      if (open) c.lineTo(gx(p[0]), Y(p[1])); else c.moveTo(gx(p[0]), Y(p[1]));
+      open = true;
+    });
+    c.stroke();
+    c.globalAlpha = 1;
+
+    OTHERS.forEach(function (n) {
       var ny = Y(n.beat);
       if (ny < -10 || ny > ch + 10) return;
-      var p = run && n.t <= t ? run.played[ni] : 0;
-      c.globalAlpha = n.mine ? (p === 1 ? 0.3 : 1) : 0.35;
+      c.globalAlpha = 0.3;
       c.strokeStyle = NOTE_COL[n.string];
       c.fillStyle = NOTE_COL[n.string];
-      c.lineWidth = 2.5;
-      if (n.mine) { c.beginPath(); c.arc(gx(n.string + 0.5), ny, 9, 0, 6.2832); } else diamond(gx(n.string + 0.5), ny, 7);
-      if (p === 2) c.fill(); else c.stroke();
+      c.lineWidth = 2;
+      diamond(gx(n.string + 0.5), ny, 6);
+      if (run && n.t <= t) c.fill(); else c.stroke();
     });
     c.globalAlpha = 1;
 
-    TURNS.forEach(function (u, ui) {
-      var ub = beatAtSec(u.at);
-      var uy = Y(ub);
-      if (uy < -30 || uy > ch + 30) return;
-      var r = s.res[ui];
-      var near = ui === s.next ? 1 : 0;
-      var x = gx(u.gap);
-      var col = r ? (r.hit ? GOLD : '#77706a') : '#fff6dc';
-      c.fillStyle = col;
-      c.globalAlpha = r && !r.hit ? 0.5 : near ? 0.35 : 0.18;
-      c.beginPath();
-      c.arc(x, uy, 20, 0, 6.2832);
-      c.fill();
-      c.globalAlpha = r && !r.hit ? 0.6 : 1;
-      c.fillRect(x - 4, uy - 16, 8, 32);
-      if (!r) {
+    HURDLES.forEach(function (h, hi) {
+      var hy = Y(h.beat);
+      if (hy < -40 || hy > ch + 40) return;
+      var x = gx(h.string + 0.5);
+      var done = t > h.close;
+      c.fillStyle = s.tripped[hi] ? '#77706a' : done ? GOLD : IVORY;
+      c.fillRect(x - 5, hy - 20, 10, 40);
+      c.fillStyle = '#14100d';
+      for (var q = -1; q <= 1; q++) {
         c.beginPath();
-        c.moveTo(x + u.back * 9, uy - 7);
-        c.lineTo(x + u.back * 18, uy);
-        c.lineTo(x + u.back * 9, uy + 7);
+        c.moveTo(x - 4, hy + q * 11 + 3);
+        c.lineTo(x, hy + q * 11 - 3);
+        c.lineTo(x + 4, hy + q * 11 + 3);
         c.closePath();
         c.fill();
       }
-      if (ui < 3 && !r && run) {
-        c.font = '700 14px system-ui, sans-serif';
-        c.textAlign = u.back < 0 ? 'right' : 'left';
-        c.fillText('TAP', x + u.back * 26, uy + 5);
+      if (!done && !s.tripped[hi]) {
+        c.fillStyle = IVORY;
+        c.font = '700 13px system-ui, sans-serif';
+        c.textAlign = h.string > 3 ? 'right' : 'left';
+        c.fillText('LIFT', x + (h.string > 3 ? -12 : 12), hy + 5);
       }
-      c.globalAlpha = 1;
+    });
+
+    GATES.forEach(function (g, gi) {
+      var gy = Y(g.beat);
+      if (gy < -12 || gy > ch + 12) return;
+      var r = s.res[gi];
+      var x = gx(g.string + 0.5);
+      var rad = g.sprint ? 8 : 10;
+      c.beginPath();
+      c.arc(x, gy, rad, 0, 6.2832);
+      if (r && r.hit) {
+        c.fillStyle = NOTE_COL[g.string];
+        c.fill();
+      } else {
+        c.globalAlpha = r ? 0.3 : 1;
+        c.strokeStyle = r ? '#9a938a' : NOTE_COL[g.string];
+        c.lineWidth = 3;
+        c.stroke();
+        c.globalAlpha = 1;
+      }
     });
 
     if (run) {
-      run.fx = run.fx.filter(function (f) { return v - f.t < 0.5; });
+      run.fx = run.fx.filter(function (f) { return v - f.t < 0.45; });
       run.fx.forEach(function (f) {
-        if (f.turn < 0 || !f.hit) return;
-        var u = TURNS[f.turn];
-        var q = (v - f.t) / 0.5;
+        if (v < f.t) return;
+        var g = GATES[f.gate];
+        var q = (v - f.t) / 0.45;
         c.globalAlpha = 1 - q;
-        c.strokeStyle = GOLD;
+        c.strokeStyle = NOTE_COL[g.string];
         c.lineWidth = 4 * (1 - q) + 1;
         c.beginPath();
-        c.arc(gx(u.gap), Y(beatAtSec(u.at)), 14 + 34 * q, 0, 6.2832);
+        c.arc(gx(g.string + 0.5), Y(g.beat), 10 + 26 * q, 0, 6.2832);
         c.stroke();
       });
+      c.globalAlpha = 1;
+    }
+
+    for (i = RR.paths.length - 1; i >= 1; i--) {
+      if (t < RR.paths[i].from) continue;
+      var px = gx(RR.posAt(i, t));
+      c.fillStyle = RUN_COL[i];
+      c.globalAlpha = 0.15;
+      c.beginPath();
+      c.arc(px, base, 12, 0, 6.2832);
+      c.fill();
+      c.globalAlpha = 0.5;
+      c.beginPath();
+      c.arc(px, base, 6, 0, 6.2832);
+      c.fill();
     }
     c.globalAlpha = 1;
 
-    for (i = RR.paths.length - 1; i >= 0; i--) {
-      if (t < RR.paths[i].from && i > 0) continue;
-      var dullMe = i === 0 && !s.flow;
-      var col2 = dullMe ? '#9a938a' : RUN_COL[i];
-      var tl = b >= DROP_BEAT ? 0.5 : 0.9;
-      c.strokeStyle = col2;
+    var me = gx(s.x);
+    var col = s.flow ? RUN_COL[0] : '#9a938a';
+    if (run) {
+      run.trail.unshift([t, s.x, s.down]);
+      if (run.trail.length > 14) run.trail.pop();
+      c.strokeStyle = col;
       c.lineCap = 'round';
-      for (var k = 0; k < 14; k++) {
-        var ta = t - tl * k / 14;
-        var tb = t - tl * (k + 1) / 14;
-        c.globalAlpha = (1 - k / 14) * (i ? 0.25 : dullMe ? 0.25 : 0.7);
-        c.lineWidth = (i ? 4 : 9) * (1 - k / 14) + 1;
+      for (i = 0; i + 1 < run.trail.length; i++) {
+        if (!run.trail[i][2] || !run.trail[i + 1][2]) continue;
+        c.globalAlpha = (1 - i / 14) * 0.6;
+        c.lineWidth = 9 * (1 - i / 14) + 1;
         c.beginPath();
-        c.moveTo(gx(RR.posAt(i, ta, s)), Y(beatOf(ta)));
-        c.lineTo(gx(RR.posAt(i, tb, s)), Y(beatOf(tb)));
+        c.moveTo(gx(run.trail[i][1]), Y(beatOf(run.trail[i][0])));
+        c.lineTo(gx(run.trail[i + 1][1]), Y(beatOf(run.trail[i + 1][0])));
         c.stroke();
       }
-      var px = gx(RR.posAt(i, t, s));
-      c.fillStyle = col2;
-      c.globalAlpha = i ? 0.15 : 0.35;
+    }
+    c.fillStyle = col;
+    if (s.down || !run) {
+      c.globalAlpha = 0.35;
       c.beginPath();
-      c.arc(px, base, i ? 12 : 19, 0, 6.2832);
+      c.arc(me, base, 19, 0, 6.2832);
       c.fill();
-      c.globalAlpha = i ? 0.5 : 1;
+      c.globalAlpha = 1;
       c.beginPath();
-      c.arc(px, base, i ? 6 : 11, 0, 6.2832);
+      c.arc(me, base, 11, 0, 6.2832);
       c.fill();
+    } else {
+      c.globalAlpha = 0.25;
+      c.beginPath();
+      c.ellipse(me, base + 4, 12, 5, 0, 0, 6.2832);
+      c.fill();
+      c.globalAlpha = 1;
+      c.beginPath();
+      c.arc(me, base - 16, 14, 0, 6.2832);
+      c.fill();
+      c.strokeStyle = col;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(me, base - 16, 19, 0, 6.2832);
+      c.stroke();
     }
     c.globalAlpha = 1;
+
     var sinceDrop = t - secondsAt(song, DROP_BEAT);
     if (run && !reduced && sinceDrop >= 0 && sinceDrop < 0.14) {
       c.globalAlpha = 0.5 * (1 - sinceDrop / 0.14);
@@ -1015,7 +1110,8 @@ globalThis.RR = RR;
       c.fillStyle = s.flow ? '#f0d9a8' : '#9a938a';
       c.font = '600 14px system-ui, sans-serif';
       c.textAlign = 'center';
-      c.fillText(s.flow ? (s.streak ? s.streak + ' in a row' : '') : 'Hit the next turn to bring the song back', cw / 2, 18);
+      var msg = !run.log.length ? 'Put a finger down and slide' : s.flow ? (s.streak > 1 ? s.streak + ' in a row' : '') : 'Cross the next ring to bring the song back';
+      c.fillText(msg, cw / 2, 18);
     }
     frames++;
   }
@@ -1038,8 +1134,9 @@ globalThis.RR = RR;
     get time() { return run ? vnow() - run.T0 : null; },
     get run() { return run ? clone(run.s) : null; },
     get score() { return run ? RR.score(run.s) : null; },
-    get taps() { return run ? run.taps.slice() : []; },
-    get dulled() { return run ? run.played.filter(function (p) { return p === 1; }).length : 0; },
+    get log() { return run ? clone(run.log) : []; },
+    get flow() { return run ? run.s.flow : true; },
+    xOf: function (g) { return boardEl.getBoundingClientRect().left + gx(g); },
     get clock() { return clk.mode; },
     get note() { return note; },
     get frames() { return frames; }

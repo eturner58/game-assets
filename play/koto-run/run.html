@@ -49,7 +49,8 @@
     <div id="note"></div>
     <div id="card"><div id="big">You are the runner</div><div id="small">Slide your thumb along the strip at the bottom.
 Follow the line: cross each string through its ring to play it.
-To hop a wall, lift your thumb and put it down on the other side.</div></div>
+Ivory walls stop you: slide into one and turn back.
+Red bars lie on a string: lift your thumb and land on the other side.</div></div>
     <div id="dev" hidden></div>
   </div>
   <div id="bar"><button type="button" id="main">Run</button></div>
@@ -120,11 +121,11 @@ const RR = (function () {
   const pathPts = [];
   paths[0].steps.forEach(function (e) {
     const w = e.len < 1 ? 0.2 : 0.32;
-    (e.sounded ? gates : hurdles).push({ t: e.t, beat: e.beat, string: e.string, open: e.t - w, close: e.t + w, sprint: e.len < 1, jump: e.half * 0.6, from: e.from, gap: e.gap, len: e.len });
+    (e.sounded ? gates : hurdles).push({ t: e.t, beat: e.beat, string: e.string, open: e.t - w, close: e.t + w, sprint: e.len < 1, jump: e.half * 0.6, from: e.from, gap: e.gap, len: e.len, turned: e.turned });
     pathPts.push([e.from, e.beat - e.len / 2], [e.string + 0.5, e.beat], [e.gap, e.beat + e.len / 2]);
   });
 
-  function newRun() { return { x: paths[0].start, down: false, next: 0, res: [], tripped: [], streak: 0, best: 0, extra: 0, flow: true }; }
+  function newRun() { return { x: paths[0].start, down: false, next: 0, res: [], tripped: [], streak: 0, best: 0, extra: 0, flow: true, block: null }; }
 
   // Passing time only ever closes gates that were not crossed, so how often it is called does not matter.
   function advance(s, t) {
@@ -148,6 +149,8 @@ const RR = (function () {
       s.streak++;
       s.best = Math.max(s.best, s.streak);
       s.flow = true;
+      // A wall stands where this step turns: it holds the runner until it turns back, lifts off, or the moment passes.
+      if (g.turned && g.gap > 0 && g.gap < N) s.block = { x: g.gap, dir: g.gap > g.from ? 1 : -1, string: string, until: g.t + (g.sprint ? 0.3 : 0.9) };
       return { type: 'hit', string: string, gate: i, at: Math.max(t, g.t) };
     }
     for (let i = 0; i < hurdles.length; i++) {
@@ -167,11 +170,19 @@ const RR = (function () {
     const out = [];
     x = Math.max(0, Math.min(N, x));
     if (kind === 'down') { s.down = true; s.x = x; return out; }
-    if (kind === 'up') { s.down = false; return out; }
+    if (kind === 'up') { s.down = false; s.block = null; return out; }
     if (!s.down) return out;
+    if (s.block && t > s.block.until) s.block = null;
+    const held = function (v) { return !s.block ? v : s.block.dir > 0 ? Math.min(v, s.block.x - 0.02) : Math.max(v, s.block.x + 0.02); };
+    const go = function (k) {
+      if (s.block && s.block.string === k) s.block = null;
+      out.push(cross(s, k, t));
+      x = held(x);
+    };
     let k;
-    if (x > s.x) { for (k = 0; k < N; k++) if (s.x < k + 0.5 && x >= k + 0.5) out.push(cross(s, k, t)); }
-    else { for (k = N - 1; k >= 0; k--) if (s.x >= k + 0.5 && x < k + 0.5) out.push(cross(s, k, t)); }
+    x = held(x);
+    if (x > s.x) { for (k = 0; k < N; k++) if (s.x < k + 0.5 && x >= k + 0.5) go(k); }
+    else { for (k = N - 1; k >= 0; k--) if (s.x >= k + 0.5 && x < k + 0.5) go(k); }
     s.x = x;
     return out;
   }
@@ -881,6 +892,7 @@ globalThis.RR = RR;
   var RUN_COL = ['#fff0c8', '#ff7a59', '#3fd0c8'];
   var GOLD = '#ffcf57';
   var IVORY = '#f4ead2';
+  var RED = '#ff6b4a';
   var flat = /(^|[?&])view=top(&|$)/.test(location.search);
   var cw = 0;
   var ch = 0;
@@ -900,6 +912,7 @@ globalThis.RR = RR;
   // Gates and hurdles together, farthest first, so nearer ones are drawn over them.
   var ITEMS = GATES.map(function (g, i) { return { g: g, i: i, gate: true }; })
     .concat(HURDLES.map(function (h, i) { return { g: h, i: i, gate: false }; }))
+    .concat(song.walls.map(function (w) { return { g: { beat: w.from }, wall: w }; }))
     .sort(function (a, b) { return b.g.beat - a.g.beat; });
 
   function fit() {
@@ -928,6 +941,27 @@ globalThis.RR = RR;
   }
   function P(x, beat, h) { return Pd(x, wy(beat) - camB, h); }
   function seen(beat) { var d = wy(beat) - camB; return d > NEAR && d < FAR; }
+  function face(pts, fill, alpha) {
+    c.globalAlpha = alpha;
+    c.fillStyle = fill;
+    c.beginPath();
+    pts.forEach(function (z, zi) { if (zi) c.lineTo(z.x, z.y); else c.moveTo(z.x, z.y); });
+    c.closePath();
+    c.fill();
+    c.globalAlpha = 1;
+  }
+  // A piece standing on the instrument between two beats: flat from above, a box from behind the runner.
+  function box(x, beat0, beat1, hw, ht, col, topCol) {
+    var d0 = Math.max(wy(beat0) - camB, NEAR);
+    var d1 = Math.min(wy(beat1) - camB, FAR);
+    if (d1 <= d0) return;
+    if (flat) { face([Pd(x - hw, d0), Pd(x + hw, d0), Pd(x + hw, d1), Pd(x - hw, d1)], col, 1); return; }
+    var a = Pd(x, d0).a;
+    var side = x < N / 2 ? hw : -hw;
+    face([Pd(x + side, d0), Pd(x + side, d1), Pd(x + side, d1, ht), Pd(x + side, d0, ht)], col, 0.55 * a);
+    face([Pd(x - hw, d0, ht), Pd(x + hw, d0, ht), Pd(x + hw, d1, ht), Pd(x - hw, d1, ht)], topCol, 0.9 * a);
+    face([Pd(x - hw, d0), Pd(x + hw, d0), Pd(x + hw, d0, ht), Pd(x - hw, d0, ht)], col, a);
+  }
   function line(a, b) {
     c.beginPath();
     c.moveTo(a.x, a.y);
@@ -1017,34 +1051,16 @@ globalThis.RR = RR;
 
     ITEMS.forEach(function (it) {
       var g = it.g;
-      if (!seen(g.beat)) return;
+      if (it.wall) { box(it.wall.gap, it.wall.from, it.wall.to, 0.07, 56, IVORY, '#fffaf0'); return; }
+      if (!seen(g.beat) && !seen(g.beat + 1)) return;
       var q = P(g.string + 0.5, g.beat);
       if (!it.gate) {
-        // A low wall along the string, with the hop over it and the spot to land on.
+        // A hurdle lies on its string where the builder put it, with the hop over it and the spot to land on.
         var done = t > g.close;
         var tripped = s.tripped[it.i];
-        var colH = tripped ? '#77706a' : done ? GOLD : '#ff6b4a';
-        var b0 = beatAtSec(g.open);
-        var b1 = beatAtSec(g.close);
         var xs = g.string + 0.5;
-        var side = xs < N / 2 ? 0.1 : -0.1;
-        var HT = 30;
-        var quad = function (pts, fill, alpha) {
-          c.globalAlpha = alpha * q.a;
-          c.fillStyle = fill;
-          c.beginPath();
-          pts.forEach(function (z, zi) { if (zi) c.lineTo(z.x, z.y); else c.moveTo(z.x, z.y); });
-          c.closePath();
-          c.fill();
-        };
-        if (flat) {
-          quad([P(xs - 0.1, b0), P(xs + 0.1, b0), P(xs + 0.1, b1), P(xs - 0.1, b1)], colH, 1);
-        } else {
-          quad([P(xs + side, b0), P(xs + side, b1), P(xs + side, b1, HT), P(xs + side, b0, HT)], colH, 0.55);
-          quad([P(xs - 0.1, b0, HT), P(xs + 0.1, b0, HT), P(xs + 0.1, b1, HT), P(xs - 0.1, b1, HT)], IVORY, 0.9);
-          quad([P(xs - 0.1, b0), P(xs + 0.1, b0), P(xs + 0.1, b0, HT), P(xs - 0.1, b0, HT)], colH, 1);
-        }
-        if (!done && !tripped) {
+        box(xs, g.beat, g.beat + g.len, 0.1, 18, tripped ? '#77706a' : done ? GOLD : RED, tripped ? '#9a938a' : done ? '#ffe7a3' : '#ff9d86');
+        if (!done && !tripped && seen(g.beat)) {
           var l0 = P(g.from, g.beat - g.len / 2);
           var l1 = P(g.gap, g.beat + g.len / 2);
           var top = P(xs, g.beat, flat ? 0 : 110);

@@ -1709,24 +1709,11 @@ globalThis.KH = KH;
     c.closePath();
   }
 
+  // A hurdle lies on a string and silences it: the same red bar the runner hops in run.html.
   function drawBridge(x, yb, yt, col, alpha) {
-    var h = Math.max(14, yb - yt);
-    var rt = Math.min(13, h * 0.45);
     c.globalAlpha = alpha;
-    c.strokeStyle = col;
-    c.fillStyle = col;
-    c.lineWidth = 4.5;
-    c.lineJoin = 'round';
-    c.beginPath();
-    c.moveTo(x - 13, yb);
-    c.lineTo(x - 13, yb - h + rt);
-    c.ellipse(x, yb - h + rt, 13, rt, 0, Math.PI, 2 * Math.PI);
-    c.lineTo(x + 13, yb);
-    c.stroke();
-    c.globalAlpha = alpha * 0.22;
-    c.fill();
-    c.globalAlpha = alpha * 0.9;
-    c.fillRect(x - 3, yb - h - 1, 6, 5);
+    c.fillStyle = col === IVORY ? '#ff6b4a' : col;
+    c.fillRect(x - 5, yt, 10, Math.max(8, yb - yt));
     c.globalAlpha = 1;
   }
 

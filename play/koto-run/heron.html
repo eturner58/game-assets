@@ -455,6 +455,9 @@ globalThis.KH = KH;
   var DROP_START = Math.max(BREATH_BEAT, DROP_BEAT - 2);
   var SEC0 = secondsAt(song, DROP_START);
   var DROP_TICK = Math.round(DROP_BEAT * 4);
+  // Notes only the later runners play are drawn as diamonds, so two overlapping tunes can be told apart.
+  var FIRST = {};
+  KH.simulateDrop(song).forEach(function (e) { if (e.runner === 0 && e.sounded) FIRST[Math.round(e.beat * 4) * 8 + e.string] = true; });
 
   var muted = false;
   var dev = false;
@@ -1297,6 +1300,7 @@ globalThis.KH = KH;
     sched = { calm: [], drop: [] };
     pend = [];
     view.ghost = null;
+    view.failed = -1;
     view.breathAt = 0;
     sel = null;
     drain = 0;
@@ -1694,6 +1698,17 @@ globalThis.KH = KH;
     c.globalAlpha = 1;
   }
 
+  function notePath(x, y, r, first) {
+    c.beginPath();
+    if (first) { c.arc(x, y, r, 0, 6.2832); return; }
+    var d = r * 1.25;
+    c.moveTo(x, y - d);
+    c.lineTo(x + d, y);
+    c.lineTo(x, y + d);
+    c.lineTo(x - d, y);
+    c.closePath();
+  }
+
   function drawBridge(x, yb, yt, col, alpha) {
     var h = Math.max(14, yb - yt);
     var rt = Math.min(13, h * 0.45);
@@ -1713,6 +1728,26 @@ globalThis.KH = KH;
     c.globalAlpha = alpha * 0.9;
     c.fillRect(x - 3, yb - h - 1, 6, 5);
     c.globalAlpha = 1;
+  }
+
+  // After a failed release, the wave in view shows where the runners go with the walls as they stand now.
+  function traceNow() {
+    var w = S.stage === 'plan' && view.failed >= 0 ? waveInView() : -1;
+    if (w < 0 || S.locked[NPH + w]) return null;
+    var wv = song.waves[w];
+    var out = { lines: [[], [], []], hit: {}, wrong: [] };
+    KH.runTo(S, wv.to * 4).events.forEach(function (e) {
+      if (e.beat < wv.from) return;
+      var tick = Math.round(e.beat * 4);
+      var line = out.lines[e.runner];
+      if (!line.length) line.push([e.fromGap, e.beat - 0.125]);
+      line.push([e.string + 0.5, e.beat]);
+      if (e.turned) line.push([e.toGap, e.beat + 0.125]);
+      if (!e.sounded) return;
+      if (TARGET[tick].indexOf(e.string) >= 0) out.hit[tick * 8 + e.string] = true;
+      else out.wrong.push([e.string, e.beat]);
+    });
+    return out;
   }
 
   function drawDisc(x, y, r, col, dir, alpha, locked) {
@@ -1958,6 +1993,18 @@ globalThis.KH = KH;
     var ringD = Math.min(ring, pt * 0.42);
     var lo2 = Math.max(kLo, DROP_TICK);
     var hit = dr ? dr.hit : null;
+    var trace = traceNow();
+    if (trace) trace.lines.forEach(function (line, li) {
+      c.strokeStyle = RUN_COL[li];
+      c.globalAlpha = 0.6;
+      c.lineWidth = 3;
+      c.lineJoin = 'round';
+      c.beginPath();
+      line.forEach(function (p, pi) { c[pi ? 'lineTo' : 'moveTo'](gx(p[0]), sy(wy(p[1]))); });
+      c.stroke();
+      c.globalAlpha = 1;
+    });
+    var focus = stage === 'plan' && !inDrop ? song.waves[waveInView()] : null;
     for (k = lo2; k <= kHi && k < TICKS; k++) {
       var row2 = TARGET[k];
       if (!row2.length) continue;
@@ -1966,13 +2013,12 @@ globalThis.KH = KH;
       var played = dr && vt >= tk && !(dr.fail && k / 4 >= dr.bColl);
       for (var rj = 0; rj < row2.length; rj++) {
         var s2 = row2[rj];
-        c.beginPath();
-        c.arc(sx(s2), cy2, ringD, 0, 6.2832);
-        if (played && hit && hit[k * 8 + s2] !== undefined) {
+        notePath(sx(s2), cy2, ringD, FIRST[k * 8 + s2]);
+        if ((played && hit && hit[k * 8 + s2] !== undefined) || (trace && trace.hit[k * 8 + s2])) {
           c.fillStyle = NOTE_COL[s2];
           c.fill();
         } else {
-          c.globalAlpha = played ? 0.45 : 1;
+          c.globalAlpha = played ? 0.45 : focus && (k / 4 < focus.from || k / 4 >= focus.to) ? 0.22 : 1;
           c.lineWidth = 2;
           c.strokeStyle = NOTE_COL[s2];
           c.stroke();
@@ -1980,6 +2026,21 @@ globalThis.KH = KH;
         }
       }
     }
+
+    if (trace) trace.wrong.forEach(function (p) {
+      var qx = sx(p[0]);
+      var qy = sy(wy(p[1]));
+      [['#14100d', 7], ['#ff4a4a', 3.5]].forEach(function (z) {
+        c.strokeStyle = z[0];
+        c.lineWidth = z[1];
+        c.beginPath();
+        c.moveTo(qx - 6, qy - 6);
+        c.lineTo(qx + 6, qy + 6);
+        c.moveTo(qx + 6, qy - 6);
+        c.lineTo(qx - 6, qy + 6);
+        c.stroke();
+      });
+    });
 
     if (dr && vt >= dr.tR) {
       var wlist = dr.res.events;
@@ -2088,8 +2149,7 @@ globalThis.KH = KH;
         c.strokeStyle = RUN_COL[er];
         c.lineWidth = 2;
         c.setLineDash([4, 3]);
-        c.beginPath();
-        c.arc(ex2, ey2, 11, 0, 6.2832);
+        notePath(ex2, ey2, 11, er === 0);
         c.stroke();
         c.setLineDash([]);
         c.fillStyle = RUN_COL[er];
@@ -2124,6 +2184,7 @@ globalThis.KH = KH;
 
     c.fillStyle = BG;
     c.fillRect(0, 0, cw, q.bt - 2);
+    c.fillRect(0, q.bb + 2, cw, ch - q.bb - 2);
     c.fillStyle = 'rgba(240, 225, 195, 0.55)';
     c.font = '600 10px system-ui, sans-serif';
     c.textAlign = 'center';
@@ -2367,6 +2428,7 @@ globalThis.KH = KH;
         var lim = camLimits();
         return Math.abs(cam - clamp(planGoal, lim.lo, lim.hi)) < 0.6;
       },
+      get trace() { return traceNow(); },
       get frames() { return frames; },
       get reduced() { return reduced; },
       get stalled() { return AU.stalled; },

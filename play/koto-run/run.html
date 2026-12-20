@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Koto Run - Run The Heron Turns</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14100d; }
+  body {
+    color: #f0e4cc; font: 16px/1.35 system-ui, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #app {
+    height: 100vh; height: 100dvh; max-width: 430px; margin: 0 auto; padding: 6px 10px 8px;
+    box-sizing: border-box; display: flex; flex-direction: column;
+  }
+  header { flex: none; height: 36px; display: flex; align-items: center; justify-content: center; }
+  h1 { margin: 0; font-size: 16px; font-weight: 600; color: #f0d9a8; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  #board { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; border-radius: 8px; }
+  #note {
+    position: absolute; left: 50%; top: 48px; transform: translateX(-50%); width: max-content; max-width: 90%; box-sizing: border-box;
+    padding: 10px 16px; border: 1px solid #ffb890; border-radius: 10px; background: #15110d; text-align: center; color: #ffb890; pointer-events: none;
+  }
+  #note:empty { display: none; }
+  #card {
+    position: absolute; left: 50%; top: 22%; transform: translateX(-50%); width: 82%; box-sizing: border-box; padding: 18px 20px;
+    border-radius: 14px; background: rgba(20, 16, 13, 0.94); border: 1px solid rgba(240, 217, 168, 0.35); text-align: center; pointer-events: none;
+  }
+  #card[hidden] { display: none; }
+  #big { font-size: 26px; font-weight: 700; color: #ffe2a8; }
+  #small { margin-top: 8px; white-space: pre-line; }
+  #dev {
+    position: absolute; right: 2px; top: 2px; font: 10px/1.3 monospace; color: #9fe8c8; white-space: pre-line;
+    background: rgba(0, 0, 0, 0.6); padding: 2px 4px; border-radius: 4px; pointer-events: none;
+  }
+  #bar { flex: none; padding-top: 8px; }
+  #main {
+    display: block; width: 100%; min-height: 52px; border-radius: 26px; border: 2px solid #f0d9a8; cursor: pointer;
+    background: #f0d9a8; color: #1a120c; font: 600 18px system-ui, sans-serif; touch-action: manipulation;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1 id="title"></h1></header>
+  <div id="stage">
+    <canvas id="board"></canvas>
+    <div id="note"></div>
+    <div id="card"><div id="big">You are the runner</div><div id="small">Tap anywhere when you reach a glowing wall or edge.
+Keep turning in time and the song stays alive.</div></div>
+    <div id="dev" hidden></div>
+  </div>
+  <div id="bar"><button type="button" id="main">Run</button></div>
+</div>
+<script id="rules">
+'use strict';
+function simulateDrop(song) {
+  const N = song.strings;
+  const inside = (list, beat) => list.some((x) => beat >= x.from && beat < x.to);
+  const rs = song.runners.map((r) => ({ gap: r.gap, dir: r.dir, start: r.startBeat || 0 }));
+  const events = [];
+  for (let t = 0; t < song.beats * 4; t++) {
+    const beat = t / 4;
+    if (inside(song.stills, beat)) continue;
+    if (!inside(song.sprints, beat) && t % 4 !== 0) continue;
+    rs.forEach((r, i) => {
+      if (beat < r.start) return;
+      const s = r.dir > 0 ? r.gap : r.gap - 1;
+      const fromGap = r.gap;
+      r.gap += r.dir;
+      const silent = song.bridges.some((b) => b.string === s && beat >= b.from && beat < b.to);
+      const turned = r.gap === 0 || r.gap === N
+        || song.walls.some((w) => w.gap === r.gap && beat >= w.from && beat < w.to);
+      if (turned) r.dir = -r.dir;
+      events.push({ beat, runner: i, string: s, fromGap, toGap: r.gap, sounded: !silent, turned });
+    });
+  }
+  return events;
+}
+
+function secondsAt(song, beat) {
+  let s = 0;
+  song.tempo.forEach(([from, bpm], i) => {
+    const to = i + 1 < song.tempo.length ? song.tempo[i + 1][0] : Infinity;
+    if (beat > from) s += (Math.min(beat, to) - from) * 60 / bpm;
+  });
+  return s;
+}
+
+const SONG =
+/* SONG-BEGIN */
+{"title":"The Heron Turns","strings":7,"notes":["D3","F3","G3","A3","C4","D4","A4"],"beats":63,"tempo":[[0,78],[21,144]],"parts":[{"name":"calm","from":0,"to":18},{"name":"breath","from":18,"to":21},{"name":"drop","from":21,"to":57},{"name":"strike","from":57,"to":63}],"runners":[{"gap":3,"dir":1},{"gap":7,"dir":-1,"startBeat":21},{"gap":3,"dir":1,"startBeat":53}],"sprints":[{"from":21,"to":57}],"stills":[{"from":18.25,"to":21},{"from":27.5,"to":29},{"from":32.5,"to":33},{"from":38,"to":39},{"from":40.75,"to":41},{"from":44.5,"to":45},{"from":52.5,"to":53},{"from":56.5,"to":57},{"from":57.25,"to":63}],"walls":[{"gap":6,"from":2,"to":3},{"gap":2,"from":6,"to":7},{"gap":3,"from":24.5,"to":26.5},{"gap":4,"from":22,"to":25},{"gap":5,"from":29.5,"to":30.5},{"gap":5,"from":35.5,"to":36.5},{"gap":3,"from":34.5,"to":36.5},{"gap":1,"from":40,"to":41},{"gap":4,"from":42.5,"to":44},{"gap":5,"from":46.5,"to":48.5},{"gap":2,"from":48.5,"to":52.5}],"bridges":[{"string":5,"from":3,"to":4},{"string":2,"from":7,"to":8},{"string":6,"from":12,"to":13},{"string":3,"from":15,"to":16},{"string":1,"from":17,"to":18}],"dynamics":[[0,0.4],[1,0.32],[2,0.56],[4,0.35],[6,0.24],[8,0.46],[9,0.36],[11,0.68],[13,0.44],[16,0.26],[18,0.48],[20.75,0.25],[21,1],[23,0.74],[24,0.52],[27,0.94],[29,1],[31,0.66],[33,0.91],[36,0.54],[38,0.82],[39,1],[41,0.86],[44,0.58],[45,1],[48,0.51],[50,0.68],[52,0.96],[53,0.82],[56,1],[57,1],[63,0.1]],"accomp":{"flute":[[21,0.75,"A4"],[22,0.75,"C5"],[23,1.75,"D5"],[25,0.75,"C5"],[26,0.75,"A4"],[27,0.5,"G4"],[29,0.75,"A4"],[30,0.75,"C5"],[31,1,"D5"],[32,1.75,"A5"],[34,0.5,"G5"],[34.5,1.25,"F5"],[36,1.5,"C5"],[38,0.5,"G4"],[39,1.5,"D5"],[41,0.5,"F5"],[41.75,0.25,"G5"],[42,1.5,"A5"],[44,0.5,"F5"],[45,0.75,"A4"],[46,0.75,"C5"],[47,1.75,"D5"],[49,0.5,"C5"],[49.5,0.5,"A4"],[50,1,"G4"],[51,0.5,"A4"],[51.5,0.5,"C5"],[52,0.5,"D5"],[53,1.25,"A5"],[54.5,0.5,"G5"],[55,0.75,"F5"],[56,0.5,"A4"],[57,4,"D5"]],"bass":[[0,3,"D2"],[6,1.5,"G2"],[8,4,"D2"],[14,2,"C2"],[21,3,"D2"],[24,2,"C2"],[26,1.5,"G2"],[29,4,"D2"],[33,3,"F2"],[36,2.5,"C2"],[39,1.75,"D2"],[41,3.5,"F2"],[45,3,"D2"],[48,2,"C2"],[50,2.5,"G2"],[53,2,"D2"],[55,1.5,"F2"],[57,5.75,"D2"]],"drum":[[21,"low",1],[21.75,"high",0.48],[22.5,"low",0.78],[23,"low",0.93],[23.5,"high",0.46],[23.75,"high",0.65],[24,"low",0.82],[25.25,"high",0.5],[25.5,"high",0.64],[26,"low",0.88],[26.75,"high",0.67],[27,"low",1],[29,"low",1],[29.5,"low",0.65],[30.5,"high",0.58],[31,"low",0.89],[31.75,"high",0.56],[32,"low",0.77],[32.75,"high",0.44],[33,"low",0.98],[34.5,"low",0.75],[35,"high",0.61],[35.5,"high",0.43],[36,"low",0.83],[36.75,"high",0.54],[37.5,"low",0.76],[38,"low",0.9],[39,"low",1],[39.75,"high",0.55],[40.5,"high",0.71],[41,"low",0.96],[41.5,"high",0.49],[42,"low",0.87],[43,"high",0.58],[43.25,"high",0.39],[43.5,"low",0.79],[44,"low",0.91],[45,"low",1],[45.75,"high",0.57],[46.5,"low",0.82],[47,"low",0.94],[47.5,"high",0.54],[47.75,"high",0.7],[48,"low",0.72],[49,"high",0.46],[49.5,"high",0.56],[50,"low",0.8],[50.5,"high",0.61],[51,"low",0.84],[51.25,"high",0.58],[51.5,"high",0.71],[51.75,"high",0.83],[52,"low",1],[53,"low",1],[53.5,"high",0.62],[54,"low",0.84],[54.75,"low",0.91],[55.5,"low",0.97],[55.75,"high",0.65],[56,"high",0.79],[56.25,"high",0.92],[57,"low",1]]},"phrases":[{"from":0,"to":10},{"from":10,"to":18}],"waves":[{"from":21,"to":29},{"from":29,"to":33},{"from":33,"to":39},{"from":39,"to":45},{"from":45,"to":53},{"from":53,"to":63}],"given":[3,4]}
+/* SONG-END */
+;
+
+
+const RR = (function () {
+  const song = SONG;
+  const EARLY = 0.15;
+  const LATE = 0.13;
+  const sec = function (b) { return secondsAt(song, b); };
+  const sprint = function (b) { return song.sprints.some(function (s) { return b >= s.from && b < s.to; }); };
+
+  // One path per runner: when each string is crossed, and how long the runner takes to reach the gap after it.
+  const all = simulateDrop(song);
+  const paths = song.runners.map(function (r, ri) {
+    const list = all.filter(function (e) { return e.runner === ri; }).map(function (e) {
+      return { beat: e.beat, t: sec(e.beat), string: e.string, gap: e.toGap, sounded: e.sounded, turned: e.turned, half: (sec(e.beat + (sprint(e.beat) ? 0.25 : 1)) - sec(e.beat)) / 2 };
+    });
+    list.forEach(function (e, i) { if (i + 1 < list.length) e.half = Math.min(e.half, (list[i + 1].t - e.t) / 2); });
+    return { start: r.gap, from: sec(r.startBeat || 0), steps: list };
+  });
+
+  // The player turns runner 0 at every wall and edge that has a next step.
+  const turns = [];
+  paths[0].steps.forEach(function (e, i, list) {
+    if (!e.turned || i === list.length - 1) return;
+    const at = e.t + e.half;
+    turns.push({ step: i, at: at, gap: e.gap, back: list[i + 1].string < e.gap ? -1 : 1, open: Math.min(e.t - 0.05, at - EARLY), close: at + LATE });
+  });
+  turns.forEach(function (u, i) {
+    if (!i) return;
+    const mid = (turns[i - 1].at + u.at) / 2;
+    turns[i - 1].close = Math.min(turns[i - 1].close, mid);
+    u.open = Math.max(u.open, mid);
+  });
+
+  function newRun() { return { next: 0, res: [], streak: 0, best: 0, stray: 0, flow: true }; }
+
+  // Passing time only ever closes turns that were not tapped, so how often it is called does not matter.
+  function advance(s, t) {
+    while (s.next < turns.length && turns[s.next].close < t) {
+      s.res.push({ hit: false, at: null });
+      s.next++;
+      s.streak = 0;
+      s.flow = false;
+    }
+    return s;
+  }
+  function tap(s, t) {
+    advance(s, t);
+    if (t < 0 || s.next >= turns.length) return 'ignored';
+    if (t < turns[s.next].open) {
+      s.stray++;
+      s.streak = 0;
+      s.flow = false;
+      return 'stray';
+    }
+    s.res.push({ hit: true, at: t });
+    s.next++;
+    s.streak++;
+    s.best = Math.max(s.best, s.streak);
+    s.flow = true;
+    return 'hit';
+  }
+  function score(s) {
+    const hits = s.res.filter(function (r) { return r.hit; }).length;
+    let off = 0;
+    s.res.forEach(function (r, i) { if (r.hit) off += r.at - turns[i].at; });
+    return { hits: hits, of: turns.length, best: s.best, stray: s.stray, offMs: hits ? Math.round(off / hits * 1000) : 0 };
+  }
+  function replay(taps) {
+    const s = newRun();
+    taps.forEach(function (t) { tap(s, t); });
+    return advance(s, Infinity);
+  }
+
+  // Where a runner is, in gaps from the left edge. An early tap turns the player there and then.
+  function posAt(pi, t, s) {
+    const p = paths[pi];
+    const L = p.steps;
+    let lo = 0;
+    let hi = L.length - 1;
+    let i = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].t <= t) { i = m; lo = m + 1; } else hi = m - 1; }
+    const mix = function (a, b, q) { return a + (b - a) * Math.max(0, Math.min(1, q)); };
+    const nx = L[i + 1];
+    if (i < 0) return mix(p.start, nx.string + 0.5, (t - (nx.t - nx.half)) / nx.half);
+    const e = L[i];
+    if (s && pi === 0 && e.turned && nx) {
+      const k = turns.findIndex(function (u) { return u.step === i; });
+      const r = s.res[k];
+      if (r && r.hit && r.at < turns[k].at && t > r.at) {
+        const a = Math.max(r.at, e.t);
+        return mix(mix(e.string + 0.5, e.gap, (a - e.t) / e.half), nx.string + 0.5, (t - a) / (nx.t - a));
+      }
+    }
+    if (t < e.t + e.half) return mix(e.string + 0.5, e.gap, (t - e.t) / e.half);
+    if (!nx) return e.gap;
+    const h = Math.min(e.half, nx.half);
+    return mix(e.gap, nx.string + 0.5, (t - (nx.t - h)) / h);
+  }
+
+  return { SONG: song, paths: paths, turns: turns, simulateDrop: simulateDrop, secondsAt: secondsAt, newRun: newRun, advance: advance, tap: tap, score: score, replay: replay, posAt: posAt };
+})();
+globalThis.RR = RR;
+</script>
+<script>
+(function () {
+  'use strict';
+  var RR = window.RR;
+  var song = RR.SONG;
+  var secondsAt = RR.secondsAt;
+  var N = song.strings;
+  var TURNS = RR.turns;
+  var BREATH_BEAT = song.parts[1].from;
+  var DROP_BEAT = song.parts[2].from;
+  var LOOK = 0.1;
+  var LEAD = 60 / song.tempo[0][1] * 3;
+  var TAIL = 3;
+
+  var muted = /(^|[?&])mute=1(&|$)/.test(location.search);
+  var dev = /(^|[?&])dev=1(&|$)/.test(location.search);
+  var fm = /(^|[?&])fast=(\d+)/.exec(location.search);
+  var fast = fm && muted ? Math.max(1, Math.min(20, +fm[2])) : 1;
+  var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var boardEl = document.getElementById('board');
+  var c = boardEl.getContext('2d');
+  var mainB = document.getElementById('main');
+  var noteEl = document.getElementById('note');
+  var cardEl = document.getElementById('card');
+  var bigEl = document.getElementById('big');
+  var smallEl = document.getElementById('small');
+  var devEl = document.getElementById('dev');
+  document.getElementById('title').textContent = song.title;
+  devEl.hidden = !dev;
+
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function inRange(list, beat) {
+    for (var i = 0; i < list.length; i++) if (beat >= list[i].from && beat < list[i].to) return true;
+    return false;
+  }
+  function mulberry(a) {
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function freqOf(name) {
+    var m = /^([A-G])([#b]?)([1-6])$/.exec(name);
+    var semi = SEMI[m[1]] + (m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0)) + 12 * (+m[3] - 4) - 9;
+    return 440 * Math.pow(2, semi / 12);
+  }
+  var FREQS = song.notes.map(freqOf);
+  function dynAt(beat) {
+    var d = song.dynamics;
+    if (!d.length) return 1;
+    if (beat <= d[0][0]) return d[0][1];
+    for (var i = 1; i < d.length; i++) {
+      if (beat <= d[i][0]) {
+        var q = (beat - d[i - 1][0]) / (d[i][0] - d[i - 1][0]);
+        return d[i - 1][1] + (d[i][1] - d[i - 1][1]) * q;
+      }
+    }
+    return d[d.length - 1][1];
+  }
+  function beatAtSec(sec) {
+    if (sec <= 0) return 0;
+    var acc = 0;
+    var T = song.tempo;
+    for (var i = 0; i < T.length; i++) {
+      var from = T[i][0];
+      var to = i + 1 < T.length ? T[i + 1][0] : Infinity;
+      var spb = 60 / T[i][1];
+      var segSec = (to - from) * spb;
+      if (sec <= acc + segSec) return Math.min(song.beats, from + (sec - acc) / spb);
+      acc += segSec;
+    }
+    return song.beats;
+  }
+
+  /* ---------- audio ---------- */
+
+  var AU = { ctx: null, g: null, bufs: null, live: false, base: 0, probe: null, stalled: false, nudged: 0 };
+  var pend = [];
+  var sched = { calm: [], drop: [] };
+  var accCount = 0;
+
+  function makePluck(ctx, f, sprint) {
+    var sr = ctx.sampleRate;
+    var len = Math.round(sr * (sprint ? 0.7 : 3.6));
+    var n = Math.max(2, Math.round(sr / f));
+    var buf = ctx.createBuffer(1, len, sr);
+    var d = buf.getChannelData(0);
+    var rng = mulberry(1000 + Math.round(f));
+    var lp = 0;
+    var k = sprint ? 0.92 : 0.45;
+    var i;
+    for (i = 0; i < n; i++) {
+      lp += k * ((rng() * 2 - 1) - lp);
+      d[i] = lp;
+    }
+    if (sprint) {
+      for (i = 0; i < 64 && i < n; i++) d[i] += (rng() * 2 - 1) * 0.6 * (1 - i / 64);
+    }
+    var decay = sprint ? 0.992 : 0.9988;
+    for (i = n; i < len; i++) d[i] = decay * 0.5 * (d[i - n] + d[i - n + 1]);
+    var peak = 0;
+    for (i = 0; i < len; i++) {
+      if (sprint) d[i] *= Math.exp(-i / sr / 0.17);
+      var a = Math.abs(d[i]);
+      if (a > peak) peak = a;
+    }
+    var gn = peak > 0 ? 0.9 / peak : 1;
+    var tailN = Math.round(len * 0.06);
+    for (i = 0; i < len; i++) {
+      d[i] *= gn;
+      if (i > len - tailN) d[i] *= (len - i) / tailN;
+    }
+    return buf;
+  }
+
+  function makeBuffers(ctx) {
+    var b = { walk: [], sprint: [], noise: null, impulse: null };
+    FREQS.forEach(function (f) { b.walk.push(makePluck(ctx, f, false)); b.sprint.push(makePluck(ctx, f, true)); });
+    var sr = ctx.sampleRate;
+    b.noise = ctx.createBuffer(1, sr, sr);
+    var nd = b.noise.getChannelData(0);
+    var rng = mulberry(777);
+    var i;
+    for (i = 0; i < nd.length; i++) nd[i] = rng() * 2 - 1;
+    var ilen = Math.round(sr * 1.1);
+    b.impulse = ctx.createBuffer(2, ilen, sr);
+    for (var ch = 0; ch < 2; ch++) {
+      var id = b.impulse.getChannelData(ch);
+      var r2 = mulberry(31 + ch);
+      for (i = 0; i < ilen; i++) id[i] = (r2() * 2 - 1) * Math.exp(-i / sr * 5.5) * (i < sr * 0.008 ? i / (sr * 0.008) : 1);
+    }
+    return b;
+  }
+
+  function buildGraph(ctx, bufs) {
+    var g = {};
+    g.bus = ctx.createGain();
+    g.acc = ctx.createGain();
+    g.drone = ctx.createGain();
+    g.drone.gain.value = 0;
+    g.comp = ctx.createDynamicsCompressor();
+    g.comp.threshold.value = -10;
+    g.comp.knee.value = 12;
+    g.comp.ratio.value = 5;
+    g.comp.attack.value = 0.002;
+    g.comp.release.value = 0.12;
+    g.shaper = ctx.createWaveShaper();
+    var curve = new Float32Array(2049);
+    for (var i = 0; i < curve.length; i++) {
+      var x = i / 1024 - 1;
+      curve[i] = Math.tanh(1.5 * x) / Math.tanh(1.5);
+    }
+    g.shaper.curve = curve;
+    g.out = ctx.createGain();
+    g.out.gain.value = 0.92;
+    g.conv = ctx.createConvolver();
+    g.conv.buffer = bufs.impulse;
+    g.wet = ctx.createGain();
+    g.wet.gain.value = 0.1;
+    g.acc.connect(g.bus);
+    g.drone.connect(g.bus);
+    g.bus.connect(g.comp);
+    g.bus.connect(g.conv);
+    g.conv.connect(g.wet);
+    g.wet.connect(g.comp);
+    g.comp.connect(g.shaper);
+    g.shaper.connect(g.out);
+    g.out.connect(ctx.destination);
+    return g;
+  }
+
+  function noiseHit(dest, when, dur, type, freq, q, peak) {
+    var ctx = AU.ctx;
+    var src = ctx.createBufferSource();
+    src.buffer = AU.bufs.noise;
+    var fl = ctx.createBiquadFilter();
+    fl.type = type;
+    fl.frequency.value = freq;
+    fl.Q.value = q;
+    var e = ctx.createGain();
+    e.gain.setValueAtTime(peak, when);
+    e.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    src.connect(fl);
+    fl.connect(e);
+    e.connect(dest);
+    src.start(when, 0, dur + 0.02);
+  }
+
+  function toneHit(dest, when, type, f0, f1, fdur, dur, peak) {
+    var ctx = AU.ctx;
+    var o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, when);
+    o.frequency.exponentialRampToValueAtTime(f1, when + fdur);
+    var e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, when);
+    e.gain.linearRampToValueAtTime(peak, when + 0.004);
+    e.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    o.connect(e);
+    e.connect(dest);
+    o.start(when);
+    o.stop(when + dur + 0.05);
+  }
+
+  function lowDrum(when, v) {
+    var d = AU.g.acc;
+    toneHit(d, when, 'sine', 110, 50, 0.5, 0.5, 1.0 * v);
+    toneHit(d, when, 'triangle', 320, 140, 0.12, 0.18, 0.6 * v);
+    noiseHit(d, when, 0.09, 'bandpass', 260, 0.9, 0.7 * v);
+    noiseHit(d, when, 0.025, 'highpass', 1800, 0.7, 0.25 * v);
+  }
+
+  function rimTap(when, v) {
+    var d = AU.g.acc;
+    noiseHit(d, when, 0.05, 'highpass', 2400, 0.7, 0.6 * v);
+    toneHit(d, when, 'sine', 1700, 1500, 0.03, 0.04, 0.35 * v);
+    toneHit(d, when, 'sine', 950, 900, 0.03, 0.03, 0.25 * v);
+  }
+
+  function thud(when) {
+    var ctx = AU.ctx;
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 220;
+    lp.connect(AU.g.bus);
+    toneHit(lp, when, 'sine', 90, 34, 0.6, 1.1, 1.1);
+    noiseHit(lp, when, 0.35, 'lowpass', 200, 0.7, 0.5);
+  }
+
+  function pluckSound(when, n) {
+    var ctx = AU.ctx;
+    var src = ctx.createBufferSource();
+    src.buffer = n.sprint ? AU.bufs.sprint[n.string] : AU.bufs.walk[n.string];
+    var gn = ctx.createGain();
+    gn.gain.value = n.gain;
+    src.connect(gn);
+    gn.connect(AU.g.bus);
+    src.start(when);
+  }
+
+  function sourSound(when, n) {
+    var ctx = AU.ctx;
+    var env = ctx.createGain();
+    env.gain.setValueAtTime(n.gain, when);
+    env.gain.exponentialRampToValueAtTime(0.001, when + 0.55);
+    var lfo = ctx.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = 38;
+    var lg = ctx.createGain();
+    lg.gain.value = n.gain * 0.3;
+    lfo.connect(lg);
+    lg.connect(env.gain);
+    [Math.pow(2, -0.5 / 12), Math.pow(2, 1 / 12)].forEach(function (rate) {
+      var src = ctx.createBufferSource();
+      src.buffer = n.sprint ? AU.bufs.sprint[n.string] : AU.bufs.walk[n.string];
+      src.playbackRate.value = rate;
+      var sg = ctx.createGain();
+      sg.gain.value = 0.55;
+      src.connect(sg);
+      sg.connect(env);
+      src.start(when);
+      src.stop(when + 0.6);
+    });
+    env.connect(AU.g.bus);
+    lfo.start(when);
+    lfo.stop(when + 0.6);
+  }
+
+  function fluteSound(when, dur, f, lv) {
+    var ctx = AU.ctx;
+    var env = ctx.createGain();
+    var hold = when + Math.max(0.31, dur - 0.1);
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(0.09 * lv, when + 0.3);
+    env.gain.setValueAtTime(0.09 * lv, hold);
+    env.gain.linearRampToValueAtTime(0, hold + 0.25);
+    env.connect(AU.g.acc);
+    var osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    var lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.3;
+    var depth = ctx.createGain();
+    depth.gain.value = f * 0.006;
+    lfo.connect(depth);
+    depth.connect(osc.frequency);
+    osc.connect(env);
+    var nz = ctx.createBufferSource();
+    nz.buffer = AU.bufs.noise;
+    nz.loop = true;
+    var bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = f;
+    bp.Q.value = 4;
+    var ng = ctx.createGain();
+    ng.gain.value = 0.35;
+    nz.connect(bp);
+    bp.connect(ng);
+    ng.connect(env);
+    var stop = hold + 0.3;
+    osc.start(when);
+    osc.stop(stop);
+    lfo.start(when);
+    lfo.stop(stop);
+    nz.start(when);
+    nz.stop(stop);
+  }
+
+  function bassSound(when, dur, f, lv) {
+    var ctx = AU.ctx;
+    var env = ctx.createGain();
+    var t1 = when + 0.03;
+    var t2 = when + Math.max(0.06, Math.min(0.5, dur * 0.4));
+    var t3 = Math.max(t2 + 0.01, when + dur - 0.1);
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(0.16 * lv, t1);
+    env.gain.linearRampToValueAtTime(0.1 * lv, t2);
+    env.gain.setValueAtTime(0.1 * lv, t3);
+    env.gain.linearRampToValueAtTime(0, t3 + 0.2);
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2200;
+    lp.connect(env);
+    env.connect(AU.g.acc);
+    [['triangle', 1, 1], ['sine', 2, 0.55], ['sine', 3, 0.35], ['sine', 4, 0.18]].forEach(function (p) {
+      var o = ctx.createOscillator();
+      o.type = p[0];
+      o.frequency.value = f * p[1];
+      var og = ctx.createGain();
+      og.gain.value = p[2];
+      o.connect(og);
+      og.connect(lp);
+      o.start(when);
+      o.stop(t3 + 0.25);
+    });
+  }
+
+  var drone = null;
+  function droneStart(when) {
+    if (!AU.live || drone) return;
+    var ctx = AU.ctx;
+    drone = [];
+    [['triangle', 73.42, 0.05], ['triangle', 110, 0.03], ['sine', 146.83, 0.02], ['sine', 220, 0.012]].forEach(function (p) {
+      var o = ctx.createOscillator();
+      o.type = p[0];
+      o.frequency.value = p[1];
+      var og = ctx.createGain();
+      og.gain.value = p[2];
+      o.connect(og);
+      og.connect(AU.g.drone);
+      o.start(at(when));
+      drone.push(o);
+    });
+    AU.g.drone.gain.cancelScheduledValues(0);
+    AU.g.drone.gain.setValueAtTime(0, at(when));
+    AU.g.drone.gain.linearRampToValueAtTime(1, at(when + 0.8));
+  }
+  function droneStop(when) {
+    if (!AU.live || !drone) return;
+    var g = AU.g.drone.gain;
+    g.cancelScheduledValues(0);
+    var from = Math.max(when, vnow());
+    g.setValueAtTime(g.value, at(from));
+    g.linearRampToValueAtTime(0, at(from + 1.5));
+    var stopAt = at(from + 1.6);
+    drone.forEach(function (o) { try { o.stop(stopAt); } catch (e) { o = null; } });
+    drone = null;
+  }
+
+  /* ---------- clock ---------- */
+
+  // Game time runs on the audio clock. AU.base is game time when the current context read zero, so a
+  // replacement context carries on from the same beat. If the audio stalls, the song waits for it.
+  var clk = { mode: 'none', perfStart: 0, startT: 0, lastCt: 0, lastAdv: 0, lastTick: 0, lastResume: 0, then: null };
+  var note = '';
+  var NOTE_TAP = 'Tap to bring the sound back';
+  function setNote(t) { note = t; noteEl.textContent = t; }
+
+  function vnow() {
+    if (clk.mode === 'audio') return AU.base + AU.ctx.currentTime;
+    if (clk.mode === 'perf') return (performance.now() - clk.perfStart) / 1000 * fast;
+    return 0;
+  }
+  function at(vt) { return Math.max(0, vt - AU.base); }
+
+  function snd(vt, fn) {
+    if (pend.length > 600) { var v = vnow(); pend = pend.filter(function (q) { return q.t > v; }); }
+    pend.push({ t: vt, fn: fn });
+    if (AU.live) fn(at(vt));
+  }
+
+  function wake(ctx) {
+    var rp = ctx.resume();
+    if (rp && rp.catch) rp.catch(function () { return undefined; });
+  }
+  function shut(ctx) {
+    if (!ctx || ctx.state === 'closed') return;
+    var cp = ctx.close();
+    if (cp && cp.catch) cp.catch(function () { return undefined; });
+  }
+
+  function openProbe() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (AU.probe) { shut(AU.probe.ctx); AU.probe = null; }
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      var ctx = new AC();
+      var us = ctx.createBufferSource();
+      us.buffer = ctx.createBuffer(1, 1, 22050);
+      us.connect(ctx.destination);
+      us.start(0);
+      wake(ctx);
+      if (!AU.bufs || AU.bufs.noise.sampleRate !== ctx.sampleRate) AU.bufs = makeBuffers(ctx);
+      AU.probe = { ctx: ctx, g: buildGraph(ctx, AU.bufs), ct0: ctx.currentTime, t: performance.now() };
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function adopt(now) {
+    var v = vnow();
+    var old = AU.ctx;
+    AU.ctx = AU.probe.ctx;
+    AU.g = AU.probe.g;
+    AU.probe = null;
+    AU.base = v - AU.ctx.currentTime;
+    AU.live = true;
+    AU.stalled = false;
+    AU.nudged = 0;
+    clk.mode = 'audio';
+    clk.lastCt = AU.ctx.currentTime;
+    clk.lastAdv = now;
+    setNote('');
+    shut(old);
+    drone = null;
+    if (run && v < run.T0 + secondsAt(song, BREATH_BEAT)) droneStart(v);
+    if (run) setFlow(v);
+    pend = pend.filter(function (q) { return q.t > v; });
+    pend.forEach(function (q) { q.fn(at(q.t)); });
+  }
+
+  function runThen() {
+    var th = clk.then;
+    clk.then = null;
+    if (th) th();
+  }
+
+  function startClock(then) {
+    if (clk.mode === 'audio' || clk.mode === 'perf') { then(); return; }
+    clk.then = then;
+    if (muted || !openProbe()) {
+      toPerf(muted ? '' : 'No sound on this device', 0);
+      runThen();
+      return;
+    }
+    clk.mode = 'wait';
+    clk.startT = performance.now();
+  }
+
+  function toPerf(why, fromV) {
+    AU.live = false;
+    AU.stalled = false;
+    clk.mode = 'perf';
+    clk.perfStart = performance.now() - (fromV || 0) * 1000 / fast;
+    setNote(why);
+  }
+
+  function clockTick(now) {
+    var gap = now - clk.lastTick;
+    clk.lastTick = now;
+    var q = AU.probe;
+    if (q && q.ctx.state === 'running' && q.ctx.currentTime > q.ct0 + 0.03) {
+      adopt(now);
+      runThen();
+      return;
+    }
+    if (clk.mode === 'wait' && now - clk.startT > 1200) {
+      toPerf('No sound yet: tap to turn it on', 0);
+      runThen();
+    } else if (clk.mode === 'audio') {
+      var ct = AU.ctx.currentTime;
+      if (ct !== clk.lastCt) {
+        clk.lastCt = ct;
+        clk.lastAdv = now;
+        if (AU.stalled) { AU.stalled = false; AU.nudged = 0; setNote(''); }
+        return;
+      }
+      if (gap > 250) clk.lastAdv = now;
+      if (now - clk.lastAdv > 150 && now - clk.lastResume > 500) { clk.lastResume = now; wake(AU.ctx); }
+      if (now - clk.lastAdv > 500 && !AU.stalled) { AU.stalled = true; setNote(NOTE_TAP); }
+      if (AU.stalled && q && now - q.t > 1500) toPerf('No sound yet: tap to turn it on', vnow());
+    }
+  }
+
+  // Phones only let sound start from a finished tap, so every one is a chance to repair it.
+  function tapSound() {
+    if (muted || clk.mode === 'none') return;
+    var now = performance.now();
+    if (AU.probe) {
+      wake(AU.probe.ctx);
+      if (clk.mode === 'wait' || now - AU.probe.t < 600) return;
+    }
+    if (clk.mode === 'audio') {
+      if (!AU.stalled && AU.ctx.state === 'running') return;
+      wake(AU.ctx);
+      if (!AU.stalled) return;
+      if (AU.ctx.state !== 'running' && !AU.nudged) { AU.nudged = now; return; }
+      if (now - AU.nudged < 600) return;
+    }
+    openProbe();
+  }
+  ['pointerup', 'touchend', 'click'].forEach(function (t) { window.addEventListener(t, tapSound, true); });
+  function backAgain() { if (!document.hidden && clk.mode === 'audio') wake(AU.ctx); }
+  document.addEventListener('visibilitychange', backAgain);
+  window.addEventListener('pageshow', backAgain);
+
+
+  /* ---------- the run ---------- */
+
+  var stage = 'ready';
+  var run = null;
+  var devAction = '';
+
+  // Every note once, even when two runners share it. The player's own notes are the ones a miss dulls.
+  var NOTES = [];
+  (function () {
+    var seen = {};
+    var rng = mulberry(20261220);
+    RR.paths.forEach(function (p, pi) {
+      p.steps.forEach(function (e) {
+        var key = Math.round(e.beat * 4) * 8 + e.string;
+        if (!e.sounded || seen[key]) return;
+        seen[key] = true;
+        var sp = inRange(song.sprints, e.beat);
+        var accent = sp && e.beat === Math.floor(e.beat);
+        var gain = sp ? 0.5 * dynAt(e.beat) * (accent ? 1.45 : 1) * (0.85 + 0.3 * rng()) : 0.6 * dynAt(e.beat);
+        NOTES.push({ t: e.t, beat: e.beat, string: e.string, mine: pi === 0, sprint: sp, gain: gain, kind: 'clean', accent: accent });
+      });
+    });
+    NOTES.sort(function (a, b) { return a.t - b.t; });
+  })();
+  var END = NOTES[NOTES.length - 1].t + TAIL;
+
+  function setFlow(v) {
+    if (!AU.live) return;
+    var g = AU.g.acc.gain;
+    g.cancelScheduledValues(0);
+    g.setTargetAtTime(run.s.flow ? 1 : 0.2, at(v), 0.06);
+  }
+
+  function begin() {
+    var T0 = vnow() + LEAD;
+    pend = [];
+    run = { T0: T0, s: RR.newRun(), ni: 0, played: [], taps: [], fx: [], judged: 0, flow: true, strings: [] };
+    stage = 'run';
+    setFlow(vnow());
+    droneStart(T0);
+    for (var i = 0; i < 3; i++) (function (k) { snd(T0 - LEAD + k * LEAD / 3 + 0.02, function (w) { rimTap(w, 0.35); }); })(i);
+    var A = song.accomp;
+    var len = function (n) { return secondsAt(song, n[0] + n[1]) - secondsAt(song, n[0]); };
+    A.flute.forEach(function (n) { snd(T0 + secondsAt(song, n[0]), function (w) { fluteSound(w, len(n), freqOf(n[2]), dynAt(n[0])); }); });
+    A.bass.forEach(function (n) { snd(T0 + secondsAt(song, n[0]), function (w) { bassSound(w, len(n), freqOf(n[2]), dynAt(n[0])); }); });
+    A.drum.forEach(function (n) { snd(T0 + secondsAt(song, n[0]), function (w) { if (n[1] === 'high') rimTap(w, n[2]); else lowDrum(w, n[2]); }); });
+  }
+
+  function noticeJudged(v) {
+    var s = run.s;
+    for (; run.judged < s.res.length; run.judged++) {
+      var r = s.res[run.judged];
+      run.fx.push({ t: v, turn: run.judged, hit: r.hit });
+      if (r.hit) snd(v, function (w) { rimTap(w, 0.5); });
+      else snd(v, function (w) { toneHit(AU.g.bus, w, 'sine', 120, 45, 0.15, 0.25, 0.6); });
+    }
+    if (s.flow !== run.flow) { run.flow = s.flow; setFlow(v); }
+  }
+
+  function pump() {
+    if (stage !== 'run') return;
+    var v = vnow();
+    var t = v - run.T0;
+    RR.advance(run.s, t);
+    noticeJudged(v);
+    while (run.ni < NOTES.length && NOTES[run.ni].t <= t + LOOK) {
+      var n = NOTES[run.ni];
+      var dull = n.mine && !run.s.flow;
+      run.played[run.ni] = dull ? 1 : 2;
+      (function (q) { snd(run.T0 + n.t, function (w) { pluckSound(w, q); }); })({ string: n.string, sprint: n.sprint, gain: dull ? n.gain * 0.25 : n.gain });
+      run.ni++;
+    }
+    if (drone && t > secondsAt(song, BREATH_BEAT)) droneStop(v);
+    if (t > END) finish();
+  }
+
+  function finish() {
+    stage = 'done';
+    var r = RR.score(run.s);
+    bigEl.textContent = r.hits + ' of ' + r.of + ' turns';
+    var off = Math.abs(r.offMs) < 15 ? 'right on time' : Math.abs(r.offMs) + ' ms ' + (r.offMs < 0 ? 'early' : 'late');
+    smallEl.textContent = 'Longest streak: ' + r.best + (r.hits ? '\nOn average: ' + off : '') + (r.stray ? '\nTaps with no wall: ' + r.stray : '');
+  }
+
+  function doTap(e) {
+    if (stage !== 'run' || AU.stalled || clk.mode === 'wait') return;
+    e.preventDefault();
+    var v = vnow();
+    var t = v - run.T0;
+    var out = RR.tap(run.s, t);
+    run.taps.push(t);
+    devAction = 'tap ' + t.toFixed(3) + ': ' + out + (out === 'hit' ? ' ' + Math.round((t - TURNS[run.s.next - 1].at) * 1000) + ' ms' : '');
+    if (out === 'stray') run.fx.push({ t: v, turn: -1, hit: false });
+    noticeJudged(v);
+  }
+  window.addEventListener('pointerdown', doTap);
+  window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !e.repeat) doTap(e); });
+  mainB.addEventListener('click', function () { if (stage !== 'run' && clk.mode !== 'wait') startClock(begin); });
+
+  /* ---------- drawing ---------- */
+
+  var NOTE_COL = ['#ff7a59', '#ffb347', '#e8e06a', '#6fd6a0', '#6cb8ff', '#b79bff', '#ff8fc0'];
+  var RUN_COL = ['#fff0c8', '#ff7a59', '#3fd0c8'];
+  var GOLD = '#ffcf57';
+  var cw = 0;
+  var ch = 0;
+  var dpr = 1;
+  var M = 24;
+  var G = 40;
+  var TOP = 26;
+  var ROWC = 46;
+  var ROWD = 80;
+  var frames = 0;
+
+  function fit() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cw = boardEl.clientWidth;
+    ch = boardEl.clientHeight;
+    var pw = Math.round(cw * dpr);
+    var ph = Math.round(ch * dpr);
+    if (boardEl.width !== pw) boardEl.width = pw;
+    if (boardEl.height !== ph) boardEl.height = ph;
+    G = (cw - 2 * M) / N;
+  }
+  function gx(g) { return M + G * g; }
+  function wy(b) { return b < DROP_BEAT ? b * ROWC : DROP_BEAT * ROWC + (b - DROP_BEAT) * ROWD; }
+  function beatOf(t) { return t < 0 ? t / LEAD * 3 : beatAtSec(t); }
+  function diamond(x, y, r) {
+    c.beginPath();
+    c.moveTo(x, y - r);
+    c.lineTo(x + r, y);
+    c.lineTo(x, y + r);
+    c.lineTo(x - r, y);
+    c.closePath();
+  }
+
+  function draw(v) {
+    var s = run ? run.s : RR.newRun();
+    var t = run ? Math.min(v - run.T0, END) : -LEAD;
+    var b = beatOf(t);
+    var camB = wy(b);
+    var base = ch * 0.74;
+    var Y = function (beat) { return base - (wy(beat) - camB); };
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = 'rgb(20,16,13)';
+    c.fillRect(0, 0, cw, ch);
+    if (run && !reduced) {
+      run.fx.forEach(function (f) { if (!f.hit && v - f.t < 0.25) c.translate(5 * Math.sin((v - f.t) * 90) * Math.exp(-(v - f.t) * 14), 0); });
+    }
+    var i;
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(240, 210, 160, 0.09)';
+    for (i = Math.floor(b) - 4; i <= b + 14; i++) {
+      c.beginPath();
+      c.moveTo(gx(0), Y(i));
+      c.lineTo(gx(N), Y(i));
+      c.stroke();
+    }
+    song.stills.forEach(function (q) {
+      if (q.from < BREATH_BEAT) return;
+      var y1 = Y(q.to);
+      var y0 = Y(q.from);
+      if (y0 < 0 || y1 > ch) return;
+      c.fillStyle = 'rgba(0, 0, 0, 0.5)';
+      c.fillRect(gx(0), y1, G * N, y0 - y1);
+    });
+    for (i = 0; i < N; i++) {
+      var age = 9;
+      if (run) for (var h = run.ni - 1; h >= Math.max(0, run.ni - 24); h--) if (NOTES[h].string === i && NOTES[h].t <= t) { age = t - NOTES[h].t; break; }
+      var amp = age < 0.7 ? 4 * Math.exp(-age * 6) : 0;
+      c.strokeStyle = 'rgba(225, 212, 186, 0.5)';
+      c.lineWidth = 3 - i * 0.25;
+      c.beginPath();
+      for (var y = 0; y <= ch; y += 8) {
+        var ox = amp * Math.sin(age * 80 - y / ch * 10) * Math.sin(3.1416 * y / ch);
+        if (y) c.lineTo(gx(i + 0.5) + ox, y); else c.moveTo(gx(i + 0.5) + ox, y);
+      }
+      c.stroke();
+    }
+    c.fillStyle = 'rgba(240, 217, 168, 0.55)';
+    c.fillRect(gx(0) - 2, 0, 3, ch);
+    c.fillRect(gx(N) - 1, 0, 3, ch);
+    song.walls.forEach(function (w) {
+      var y0 = Y(w.from);
+      var y1 = Y(w.to);
+      if (y0 < 0 || y1 > ch) return;
+      c.fillStyle = 'rgba(244, 234, 210, 0.4)';
+      c.fillRect(gx(w.gap) - 3, y1, 6, y0 - y1);
+    });
+
+    NOTES.forEach(function (n, ni) {
+      var ny = Y(n.beat);
+      if (ny < -10 || ny > ch + 10) return;
+      var p = run && n.t <= t ? run.played[ni] : 0;
+      c.globalAlpha = n.mine ? (p === 1 ? 0.3 : 1) : 0.35;
+      c.strokeStyle = NOTE_COL[n.string];
+      c.fillStyle = NOTE_COL[n.string];
+      c.lineWidth = 2.5;
+      if (n.mine) { c.beginPath(); c.arc(gx(n.string + 0.5), ny, 9, 0, 6.2832); } else diamond(gx(n.string + 0.5), ny, 7);
+      if (p === 2) c.fill(); else c.stroke();
+    });
+    c.globalAlpha = 1;
+
+    TURNS.forEach(function (u, ui) {
+      var ub = beatAtSec(u.at);
+      var uy = Y(ub);
+      if (uy < -30 || uy > ch + 30) return;
+      var r = s.res[ui];
+      var near = ui === s.next ? 1 : 0;
+      var x = gx(u.gap);
+      var col = r ? (r.hit ? GOLD : '#77706a') : '#fff6dc';
+      c.fillStyle = col;
+      c.globalAlpha = r && !r.hit ? 0.5 : near ? 0.35 : 0.18;
+      c.beginPath();
+      c.arc(x, uy, 20, 0, 6.2832);
+      c.fill();
+      c.globalAlpha = r && !r.hit ? 0.6 : 1;
+      c.fillRect(x - 4, uy - 16, 8, 32);
+      if (!r) {
+        c.beginPath();
+        c.moveTo(x + u.back * 9, uy - 7);
+        c.lineTo(x + u.back * 18, uy);
+        c.lineTo(x + u.back * 9, uy + 7);
+        c.closePath();
+        c.fill();
+      }
+      if (ui < 3 && !r && run) {
+        c.font = '700 14px system-ui, sans-serif';
+        c.textAlign = u.back < 0 ? 'right' : 'left';
+        c.fillText('TAP', x + u.back * 26, uy + 5);
+      }
+      c.globalAlpha = 1;
+    });
+
+    if (run) {
+      run.fx = run.fx.filter(function (f) { return v - f.t < 0.5; });
+      run.fx.forEach(function (f) {
+        if (f.turn < 0 || !f.hit) return;
+        var u = TURNS[f.turn];
+        var q = (v - f.t) / 0.5;
+        c.globalAlpha = 1 - q;
+        c.strokeStyle = GOLD;
+        c.lineWidth = 4 * (1 - q) + 1;
+        c.beginPath();
+        c.arc(gx(u.gap), Y(beatAtSec(u.at)), 14 + 34 * q, 0, 6.2832);
+        c.stroke();
+      });
+    }
+    c.globalAlpha = 1;
+
+    for (i = RR.paths.length - 1; i >= 0; i--) {
+      if (t < RR.paths[i].from && i > 0) continue;
+      var dullMe = i === 0 && !s.flow;
+      var col2 = dullMe ? '#9a938a' : RUN_COL[i];
+      var tl = b >= DROP_BEAT ? 0.5 : 0.9;
+      c.strokeStyle = col2;
+      c.lineCap = 'round';
+      for (var k = 0; k < 14; k++) {
+        var ta = t - tl * k / 14;
+        var tb = t - tl * (k + 1) / 14;
+        c.globalAlpha = (1 - k / 14) * (i ? 0.25 : dullMe ? 0.25 : 0.7);
+        c.lineWidth = (i ? 4 : 9) * (1 - k / 14) + 1;
+        c.beginPath();
+        c.moveTo(gx(RR.posAt(i, ta, s)), Y(beatOf(ta)));
+        c.lineTo(gx(RR.posAt(i, tb, s)), Y(beatOf(tb)));
+        c.stroke();
+      }
+      var px = gx(RR.posAt(i, t, s));
+      c.fillStyle = col2;
+      c.globalAlpha = i ? 0.15 : 0.35;
+      c.beginPath();
+      c.arc(px, base, i ? 12 : 19, 0, 6.2832);
+      c.fill();
+      c.globalAlpha = i ? 0.5 : 1;
+      c.beginPath();
+      c.arc(px, base, i ? 6 : 11, 0, 6.2832);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    var sinceDrop = t - secondsAt(song, DROP_BEAT);
+    if (run && !reduced && sinceDrop >= 0 && sinceDrop < 0.14) {
+      c.globalAlpha = 0.5 * (1 - sinceDrop / 0.14);
+      c.fillStyle = '#fff3d9';
+      c.fillRect(0, 0, cw, ch);
+      c.globalAlpha = 1;
+    }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = 'rgb(20,16,13)';
+    c.fillRect(0, 0, cw, TOP);
+    if (stage === 'run') {
+      c.fillStyle = s.flow ? '#f0d9a8' : '#9a938a';
+      c.font = '600 14px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText(s.flow ? (s.streak ? s.streak + ' in a row' : '') : 'Hit the next turn to bring the song back', cw / 2, 18);
+    }
+    frames++;
+  }
+
+  function frame(now) {
+    fit();
+    clockTick(now);
+    pump();
+    draw(vnow());
+    mainB.style.visibility = stage === 'run' ? 'hidden' : 'visible';
+    mainB.textContent = stage === 'done' ? 'Run again' : 'Run';
+    cardEl.hidden = stage === 'run';
+    if (dev) devEl.textContent = devAction + '\n' + stage + ' | clock ' + clk.mode;
+    requestAnimationFrame(frame);
+  }
+  setInterval(pump, 25);
+
+  window.KR = {
+    get stage() { return stage; },
+    get time() { return run ? vnow() - run.T0 : null; },
+    get run() { return run ? clone(run.s) : null; },
+    get score() { return run ? RR.score(run.s) : null; },
+    get taps() { return run ? run.taps.slice() : []; },
+    get dulled() { return run ? run.played.filter(function (p) { return p === 1; }).length : 0; },
+    get clock() { return clk.mode; },
+    get note() { return note; },
+    get frames() { return frames; }
+  };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

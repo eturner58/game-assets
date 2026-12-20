@@ -50,7 +50,7 @@
     <div id="card"><div id="big">You are the runner</div><div id="small">Slide your thumb along the strip at the bottom.
 Follow the line: cross each string through its ring to play it.
 Ivory walls stop you: slide into one and turn back.
-Red bars lie on a string: lift your thumb and land on the other side.</div></div>
+Red bars lie on a string: flick your thumb up to hop, and keep sliding.</div></div>
     <div id="dev" hidden></div>
   </div>
   <div id="bar"><button type="button" id="main">Run</button></div>
@@ -101,6 +101,7 @@ const SONG =
 const RR = (function () {
   const song = SONG;
   const N = song.strings;
+  const AIR = 0.5;
   const sec = function (b) { return secondsAt(song, b); };
   const sprint = function (b) { return song.sprints.some(function (s) { return b >= s.from && b < s.to; }); };
 
@@ -125,7 +126,7 @@ const RR = (function () {
     pathPts.push([e.from, e.beat - e.len / 2], [e.string + 0.5, e.beat], [e.gap, e.beat + e.len / 2]);
   });
 
-  function newRun() { return { x: paths[0].start, down: false, next: 0, res: [], tripped: [], streak: 0, best: 0, extra: 0, flow: true, block: null }; }
+  function newRun() { return { x: paths[0].start, down: false, next: 0, res: [], tripped: [], streak: 0, best: 0, extra: 0, flow: true, block: null, airUntil: -1 }; }
 
   // Passing time only ever closes gates that were not crossed, so how often it is called does not matter.
   function advance(s, t) {
@@ -142,6 +143,7 @@ const RR = (function () {
 
   function cross(s, string, t) {
     advance(s, t);
+    if (t < s.airUntil) return { type: 'air', string: string, at: t };
     for (let i = s.next; i < gates.length && gates[i].open <= t; i++) {
       const g = gates[i];
       if (s.res[i] || g.string !== string || g.close < t) continue;
@@ -165,11 +167,13 @@ const RR = (function () {
     return { type: 'extra', string: string, at: t };
   }
 
-  // kind is down, move or up; x is in gaps from the left edge. A finger coming down lands the runner there with no string crossed.
+  // kind is down, move, up or jump; x is in gaps from the left edge. The runner runs to wherever the thumb is, crossing
+  // every string on the way. A jump puts it in the air for a moment, and a string crossed in the air is not touched.
   function input(s, t, kind, x) {
     const out = [];
     x = Math.max(0, Math.min(N, x));
-    if (kind === 'down') { s.down = true; s.x = x; return out; }
+    if (kind === 'jump') { if (t >= s.airUntil) s.airUntil = t + AIR; return out; }
+    if (kind === 'down') s.down = true;
     if (kind === 'up') { s.down = false; s.block = null; return out; }
     if (!s.down) return out;
     if (s.block && t > s.block.until) s.block = null;
@@ -216,12 +220,13 @@ const RR = (function () {
 
   // What a perfect player does at time t. Tests and the demo bot follow it.
   function ideal(t) {
-    return { x: posAt(0, t), down: !hurdles.some(function (h) { return Math.abs(t - h.t) < h.jump; }) };
+    return { x: posAt(0, t), down: true };
   }
+  const jumps = hurdles.map(function (h) { return h.t - 0.2; });
 
   return {
     SONG: song, paths: paths, gates: gates, hurdles: hurdles, pathPts: pathPts, simulateDrop: simulateDrop, secondsAt: secondsAt,
-    newRun: newRun, advance: advance, input: input, score: score, replay: replay, posAt: posAt, ideal: ideal
+    newRun: newRun, advance: advance, input: input, score: score, replay: replay, posAt: posAt, ideal: ideal, jumps: jumps, AIR: AIR
   };
 })();
 globalThis.RR = RR;
@@ -820,7 +825,7 @@ globalThis.RR = RR;
     } else if (ev.type === 'trip') {
       snd(v, function (w) { sourSound(w, { string: ev.string, sprint: false, gain: 0.7 }); });
       run.tripAt = v;
-    } else {
+    } else if (ev.type === 'extra') {
       snd(v, function (w) { pluckSound(w, { string: ev.string, sprint: true, gain: 0.16 }); });
       run.rang[ev.string] = ev.at;
     }
@@ -870,11 +875,29 @@ globalThis.RR = RR;
     e.preventDefault();
     if (pid !== null) return;
     pid = e.pointerId;
+    track = [];
     feed('down', e);
+  });
+  // A quick upward flick of the thumb, more up than sideways, is a jump.
+  var track = [];
+  function flick(e) {
+    var now = performance.now();
+    track.push([now, e.clientX, e.clientY]);
+    while (now - track[0][0] > 140) track.shift();
+    var dy = track[0][2] - e.clientY;
+    if (dy < 24 || dy < 0.6 * Math.abs(e.clientX - track[0][1])) return false;
+    track = [];
+    return true;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (stage !== 'run' || e.repeat || (e.code !== 'Space' && e.code !== 'ArrowUp')) return;
+    e.preventDefault();
+    feed('jump', { clientX: boardEl.getBoundingClientRect().left + gx(run.s.x) });
   });
   window.addEventListener('pointermove', function (e) {
     if (stage !== 'run' || e.pointerId !== pid) return;
     e.preventDefault();
+    if (flick(e)) feed('jump', e);
     feed('move', e);
   });
   function lift(e) {
@@ -1083,7 +1106,7 @@ globalThis.RR = RR;
             c.globalAlpha = q.a;
             c.font = '700 ' + Math.round(13 * Math.min(1.3, q.s)) + 'px system-ui, sans-serif';
             c.textAlign = 'center';
-            c.fillText('HOP', (l0.x + l1.x) / 2, (flat ? q.y - 14 : (top.y + q.y) / 2 - 6 * q.s));
+            c.fillText('HOP \u2191', (l0.x + l1.x) / 2, (flat ? q.y - 14 : (top.y + q.y) / 2 - 6 * q.s));
           }
         }
         c.globalAlpha = 1;
@@ -1157,8 +1180,9 @@ globalThis.RR = RR;
       }
       c.lineCap = 'butt';
     }
-    var up = run && !s.down;
-    var lift = up ? (flat ? 16 : 46) : (flat ? 0 : 12);
+    var up = run && t < s.airUntil;
+    var lift = up ? (flat ? 6 : 14) + (flat ? 14 : 56) * Math.sin(3.1416 * clamp(1 - (s.airUntil - t) / RR.AIR, 0, 1)) : (flat ? 0 : 12);
+    var off = !run || !s.down;
     c.fillStyle = '#000';
     c.globalAlpha = 0.45;
     c.beginPath();
@@ -1194,12 +1218,12 @@ globalThis.RR = RR;
     c.globalAlpha = 0.3;
     c.lineWidth = 2;
     line({ x: me, y: base + 8 }, { x: me, y: stripY });
-    c.globalAlpha = up || !run ? 0.35 : 1;
+    c.globalAlpha = off ? 0.35 : 1;
     c.lineWidth = 3;
     disc(me, stripY + 30, 20);
     c.stroke();
     c.fillStyle = col;
-    c.globalAlpha = up || !run ? 0.1 : 0.3;
+    c.globalAlpha = off ? 0.1 : 0.3;
     c.fill();
     c.globalAlpha = 1;
 

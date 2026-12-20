@@ -47,9 +47,9 @@
   <div id="stage">
     <canvas id="board"></canvas>
     <div id="note"></div>
-    <div id="card"><div id="big">You are the runner</div><div id="small">Keep a finger on the screen and slide left and right.
+    <div id="card"><div id="big">You are the runner</div><div id="small">Slide your thumb along the strip at the bottom.
 Follow the line: cross each string through its ring to play it.
-Lift your finger to jump a barred string.</div></div>
+To hop a wall, lift your thumb and put it down on the other side.</div></div>
     <div id="dev" hidden></div>
   </div>
   <div id="bar"><button type="button" id="main">Run</button></div>
@@ -120,7 +120,7 @@ const RR = (function () {
   const pathPts = [];
   paths[0].steps.forEach(function (e) {
     const w = e.len < 1 ? 0.2 : 0.32;
-    (e.sounded ? gates : hurdles).push({ t: e.t, beat: e.beat, string: e.string, open: e.t - w, close: e.t + w, sprint: e.len < 1, jump: e.half * 0.6 });
+    (e.sounded ? gates : hurdles).push({ t: e.t, beat: e.beat, string: e.string, open: e.t - w, close: e.t + w, sprint: e.len < 1, jump: e.half * 0.6, from: e.from, gap: e.gap, len: e.len });
     pathPts.push([e.from, e.beat - e.len / 2], [e.string + 0.5, e.beat], [e.gap, e.beat + e.len / 2]);
   });
 
@@ -911,7 +911,7 @@ globalThis.RR = RR;
     if (boardEl.width !== pw) boardEl.width = pw;
     if (boardEl.height !== ph) boardEl.height = ph;
     G = (cw - 2 * M) / N;
-    base = ch * (flat ? 0.7 : 0.74);
+    base = ch * 0.62;
     hor = ch * 0.15;
     if (flat) { FAR = base + 20; NEAR = base - ch - 20; }
   }
@@ -1020,16 +1020,55 @@ globalThis.RR = RR;
       if (!seen(g.beat)) return;
       var q = P(g.string + 0.5, g.beat);
       if (!it.gate) {
+        // A low wall along the string, with the hop over it and the spot to land on.
         var done = t > g.close;
-        var w = 10 * q.s;
-        var hgt = 44 * q.s;
-        c.globalAlpha = q.a;
-        c.fillStyle = s.tripped[it.i] ? '#77706a' : done ? GOLD : IVORY;
-        c.fillRect(q.x - w / 2, flat ? q.y - hgt / 2 : q.y - hgt, w, hgt);
-        if (!done && !s.tripped[it.i] && q.s > 0.45) {
-          c.font = '700 ' + Math.round(13 * Math.min(1.3, q.s)) + 'px system-ui, sans-serif';
-          c.textAlign = g.string > 3 ? 'right' : 'left';
-          c.fillText('LIFT', q.x + (g.string > 3 ? -1 : 1) * (w / 2 + 6), q.y - (flat ? -5 : hgt / 2 - 4));
+        var tripped = s.tripped[it.i];
+        var colH = tripped ? '#77706a' : done ? GOLD : '#ff6b4a';
+        var b0 = beatAtSec(g.open);
+        var b1 = beatAtSec(g.close);
+        var xs = g.string + 0.5;
+        var side = xs < N / 2 ? 0.1 : -0.1;
+        var HT = 30;
+        var quad = function (pts, fill, alpha) {
+          c.globalAlpha = alpha * q.a;
+          c.fillStyle = fill;
+          c.beginPath();
+          pts.forEach(function (z, zi) { if (zi) c.lineTo(z.x, z.y); else c.moveTo(z.x, z.y); });
+          c.closePath();
+          c.fill();
+        };
+        if (flat) {
+          quad([P(xs - 0.1, b0), P(xs + 0.1, b0), P(xs + 0.1, b1), P(xs - 0.1, b1)], colH, 1);
+        } else {
+          quad([P(xs + side, b0), P(xs + side, b1), P(xs + side, b1, HT), P(xs + side, b0, HT)], colH, 0.55);
+          quad([P(xs - 0.1, b0, HT), P(xs + 0.1, b0, HT), P(xs + 0.1, b1, HT), P(xs - 0.1, b1, HT)], IVORY, 0.9);
+          quad([P(xs - 0.1, b0), P(xs + 0.1, b0), P(xs + 0.1, b0, HT), P(xs - 0.1, b0, HT)], colH, 1);
+        }
+        if (!done && !tripped) {
+          var l0 = P(g.from, g.beat - g.len / 2);
+          var l1 = P(g.gap, g.beat + g.len / 2);
+          var top = P(xs, g.beat, flat ? 0 : 110);
+          c.globalAlpha = q.a;
+          c.strokeStyle = IVORY;
+          c.fillStyle = IVORY;
+          c.lineWidth = Math.max(1, 2.5 * q.s);
+          c.setLineDash([5 * q.s + 1, 4 * q.s + 1]);
+          c.beginPath();
+          c.moveTo(l0.x, l0.y);
+          c.quadraticCurveTo(top.x, top.y, l1.x, l1.y);
+          c.stroke();
+          c.setLineDash([]);
+          c.beginPath();
+          c.ellipse(l1.x, l1.y, Math.max(1, 15 * l1.s), Math.max(0.5, (flat ? 15 : 6) * l1.s), 0, 0, 6.2832);
+          c.stroke();
+          c.globalAlpha = 0.25 * q.a;
+          c.fill();
+          if (q.s > 0.4) {
+            c.globalAlpha = q.a;
+            c.font = '700 ' + Math.round(13 * Math.min(1.3, q.s)) + 'px system-ui, sans-serif';
+            c.textAlign = 'center';
+            c.fillText('HOP', (l0.x + l1.x) / 2, (flat ? q.y - 14 : (top.y + q.y) / 2 - 6 * q.s));
+          }
         }
         c.globalAlpha = 1;
         return;
@@ -1123,6 +1162,31 @@ globalThis.RR = RR;
       c.stroke();
     }
 
+    // The thumb strip: the finger slides here, below the runner, so it never covers it.
+    var stripY = ch - 66;
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgb(20,16,13)';
+    c.fillRect(0, stripY - 8, cw, 74);
+    c.fillStyle = 'rgba(255, 235, 200, 0.08)';
+    c.strokeStyle = 'rgba(240, 217, 168, 0.4)';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.rect(gx(0) - 14, stripY, gx(N) - gx(0) + 28, 60);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = col;
+    c.globalAlpha = 0.3;
+    c.lineWidth = 2;
+    line({ x: me, y: base + 8 }, { x: me, y: stripY });
+    c.globalAlpha = up || !run ? 0.35 : 1;
+    c.lineWidth = 3;
+    disc(me, stripY + 30, 20);
+    c.stroke();
+    c.fillStyle = col;
+    c.globalAlpha = up || !run ? 0.1 : 0.3;
+    c.fill();
+    c.globalAlpha = 1;
+
     var sinceDrop = t - secondsAt(song, DROP_BEAT);
     if (run && !reduced && sinceDrop >= 0 && sinceDrop < 0.14) {
       c.globalAlpha = 0.5 * (1 - sinceDrop / 0.14);
@@ -1135,7 +1199,7 @@ globalThis.RR = RR;
       c.fillStyle = s.flow ? '#f0d9a8' : '#9a938a';
       c.font = '600 14px system-ui, sans-serif';
       c.textAlign = 'center';
-      var msg = !run.log.length ? 'Put a finger down and slide' : s.flow ? (s.streak > 1 ? s.streak + ' in a row' : '') : 'Cross the next ring to bring the song back';
+      var msg = !run.log.length ? 'Slide your thumb along the strip' : s.flow ? (s.streak > 1 ? s.streak + ' in a row' : '') : 'Cross the next ring to bring the song back';
       c.fillText(msg, cw / 2, 18);
     }
     frames++;
